@@ -16,8 +16,19 @@ const DECISION_RE = new RegExp([
   String.raw`\btoujours\b`, String.raw`\bjamais\b`, String.raw`\bon a décidé\b`, String.raw`\bplutôt que\b`, String.raw`\bau lieu de\b`, String.raw`\bla règle\b`,
 ].join('|'), 'i');
 
+// A rule with an end: "until the redesign merges", "until we ship v2", "once X is merged", "until 2027-01-31".
+const UNTIL_RE = new RegExp([
+  String.raw`\b(?:until|till|until after)\b[\w ./'-]{0,50}?\b(?:ship|ships|shipped|merge|merges|merged|release|releases|released|launch|launches|launched|land|lands|landed|go(?:es)? live|is out|are out|is done|is removed|exists)\b`,
+  String.raw`\bonce\b[\w ./'-]{0,50}?\b(?:is merged|merges|ships|is shipped|is released|is out|lands|goes live)\b`,
+  String.raw`\buntil \d{4}-\d{2}-\d{2}\b`, String.raw`\bjusqu'(?:à|a)\b[\w ./'-]{0,50}?\b(?:merge|fusion|livr|sortie|release)`,
+].join('|'), 'i');
+
+function hasEnd(prompt) {
+  return UNTIL_RE.test(String(prompt || ''));
+}
+
 function isDecision(prompt) {
-  return DECISION_RE.test(String(prompt || ''));
+  return DECISION_RE.test(String(prompt || '')) || hasEnd(prompt);
 }
 
 // Did the assistant end its turn on a question to the user?
@@ -26,4 +37,4 @@ function askedQuestion(message) {
   return /\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'));
 }
 
-module.exports = { isDecision, askedQuestion, DECISION_RE };
+module.exports = { isDecision, hasEnd, askedQuestion, DECISION_RE, UNTIL_RE };

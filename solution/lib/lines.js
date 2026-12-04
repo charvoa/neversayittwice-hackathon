@@ -39,9 +39,10 @@ function format(l) {
   let prov = `${safe(clean(l.role))}, ${clean(l.date)}, ${safe(lowerSituation(l.situation))}`;
   if (l.commit) prov += `, at commit ${clean(l.commit)}`;
   prov += `; applies to ${safe(stripEnd(l.scope))}`;
-  if (l.ends && l.ends.kind) prov += `; ends when ${safe(stripEnd(l.endsText || `${l.ends.kind} ${l.ends.value}`))}`;
+  if (l.ends && l.ends.kind) prov += `; ends when ${safe(stripEnd(l.endsText || require('./conditions').describe(l.ends)))}`;
   let meta = `m:${l.id}`;
   if (l.ends && l.ends.kind) meta += ` ends:${l.ends.kind}=${String(l.ends.value).replace(/\s+/g, '_')}`;
+  if (l.ends && l.ends.tip) meta += ` tip:${l.ends.tip}`;
   return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
 }
 
@@ -68,6 +69,8 @@ function parse(text) {
   let ends = null;
   const em = /ends:([a-z_]+)=(\S+)/.exec(metaRest || '');
   if (em) ends = { kind: em[1], value: em[2] };
+  const tm = /tip:([0-9a-f]{4,40})/.exec(metaRest || '');
+  if (ends && tm) ends.tip = tm[1];
   const out = { rule, because, role, date, situation, scope, id, ends, commit, raw: text };
   if (endsText) out.endsText = endsText;
   return out;

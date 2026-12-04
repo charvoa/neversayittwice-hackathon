@@ -5,11 +5,15 @@ const HOW = 'run `nsit similar "<rule>"`; if it lists a contradiction or duplica
   '`nsit edit <ref> --rule "…" --because "…" --situation "…" --why "…"`, otherwise run ' +
   '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>"`';
 
+const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=YYYY-MM-DD`, `file_exists=<path>`, ' +
+  '`file_absent=<path>`, `commit_matches=<words>`)';
+
 const STANDING =
   'never-say-it-twice (project memory) is active in this project.\n' +
   '- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, ' +
   'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
   '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
+  'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
   'The role is "user" (or "user, citing the tech lead"), never a personal name. Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
   '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
   '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
@@ -17,6 +21,9 @@ const STANDING =
 
 const DECISION = 'never-say-it-twice: this message states a decision or a convention. Before you finish, keep it with its reason: ' +
   '`nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it).';
+
+const UNTIL = 'never-say-it-twice: this message sets a rule that ends ("until …"). Keep it with its end condition so the plugin retires it by itself ' +
+  'when that happens: `nsit similar "<rule>"`, then `nsit remember … ' + ENDS_HOW + '`. Use the exact branch name or version.';
 
 const ANSWER = 'never-say-it-twice: this message answers the question you asked. If the answer settles a choice for this project, ' +
   'keep it with its reason before you finish: `nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`.';
@@ -35,4 +42,4 @@ const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered y
 
 const P = 'never-say-it-twice: ';
 
-module.exports = { STANDING, DECISION, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
+module.exports = { STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };

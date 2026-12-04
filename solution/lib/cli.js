@@ -6,11 +6,14 @@ const store = require('./store');
 const git = require('./git');
 const { findSecrets } = require('./secrets');
 const { rank, conflicts } = require('./similarity');
+const conditions = require('./conditions');
 
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
-  nsit remember --rule R --because B --situation S [--role user] [--paths "src/api/**"] [--scope S] [--new]
-  nsit edit <m:id | file:line> --rule R --because B --situation S [--role user] [--why W]
+  nsit remember --rule R --because B --situation S [--role user] [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
+  nsit edit <m:id | file:line> --rule R --because B --situation S [--role user] [--ends kind=value|none] [--why W]
+      --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
+              file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
   nsit forget <m:id | file:line> --why W
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
@@ -42,7 +45,18 @@ function str(v) {
   return typeof v === 'string' ? v.trim() : '';
 }
 
-function buildLine(opt, id, dir) {
+function endsFor(opt, dir, keep) {
+  const spec = str(opt.ends);
+  if (!spec) return keep || null;
+  if (/^none$/i.test(spec)) return null;
+  let ends;
+  try { ends = conditions.parseSpec(spec); } catch (e) { fail(2, 'refused: ' + e.message); }
+  const v = conditions.validate(dir, ends);
+  if (!v.ok) fail(2, v.error);
+  return v.ends;
+}
+
+function buildLine(opt, id, dir, keepEnds) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
     rule: str(opt.rule),
@@ -54,6 +68,8 @@ function buildLine(opt, id, dir) {
     commit: git.headSha(dir),
     id,
   };
+  const ends = endsFor(opt, dir, keepEnds);
+  if (ends) l.ends = ends;
   const miss = lines.missing(l);
   if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
@@ -95,7 +111,7 @@ function cmdRemember(pos, opt, out) {
     }
   }
   const r = paths ? store.addScopedLine(dir, paths, text) : store.addProjectLine(dir, text);
-  out(`kept m:${l.id} in ${r.file}:${r.line}`);
+  out(`kept m:${l.id} in ${r.file}:${r.line}` + (l.ends ? ` (ends when ${conditions.describe(l.ends)}: the plugin retires it by itself)` : ''));
   return 0;
 }
 
@@ -104,7 +120,7 @@ function cmdEdit(pos, opt, out) {
   if (!ref) fail(2, USAGE);
   const dir = projectDir();
   const target = store.find(dir, ref);
-  const { text, l } = buildLine(opt, target.id || lines.newId(), dir);
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text));
   const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
   out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}`);
   return 0;

@@ -5,6 +5,7 @@ const state = require('../state');
 const store = require('../store');
 const { conflicts } = require('../similarity');
 const T = require('../text');
+const expiry = require('../expiry');
 
 function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
@@ -33,6 +34,12 @@ module.exports = function postToolUse(input, { dir }) {
     return ctx(T.ASKED);
   }
   if (tool === 'Bash') {
+    if (expiry.GIT_RE.test(String(ti.command || ''))) {
+      const st = state.load(dir);
+      const ended = expiry.sweep(dir, st);
+      state.save(dir, st);
+      return ended ? ctx(ended) : null;
+    }
     if (!/(^|[\s/])nsit\s+(remember|edit|forget)\b/.test(String(ti.command || ''))) return null;
     markRecorded(dir);
     return recheck(dir);

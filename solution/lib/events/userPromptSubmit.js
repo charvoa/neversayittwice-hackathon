@@ -4,6 +4,7 @@ const capture = require('../capture');
 const scope = require('../scope');
 const { findSecrets } = require('../secrets');
 const T = require('../text');
+const expiry = require('../expiry');
 
 const QUESTION_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -13,12 +14,20 @@ module.exports = function userPromptSubmit(input, { dir }) {
   const parts = [];
   const now = Date.now();
 
+  const ended = expiry.sweepIfDue(dir, st);
+  if (ended) parts.push(ended);
+  const said = expiry.saidEnded(dir, prompt);
+  if (said) parts.push(said);
+
   const sec = findSecrets(prompt, { projectDir: dir });
   const answered = st.question && typeof st.question.at === 'number' && now - st.question.at < QUESTION_TTL_MS;
   if (sec.length) {
     parts.push(T.secretWarning([...new Set(sec.map((s) => s.kind))]));
   } else if (answered) {
     parts.push(T.ANSWER);
+    st.pending = { kind: 'decision', at: now };
+  } else if (capture.hasEnd(prompt)) {
+    parts.push(T.UNTIL);
     st.pending = { kind: 'decision', at: now };
   } else if (capture.isDecision(prompt)) {
     parts.push(T.DECISION);

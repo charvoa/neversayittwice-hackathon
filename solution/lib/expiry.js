@@ -1,0 +1,58 @@
+'use strict';
+// What the hooks say about rules that end: the plugin retires met rules itself (conditions.sweep) and tells Claude
+// once; when the user only *says* it happened and nothing can be checked, Claude is asked to confirm and retire it.
+const conditions = require('./conditions');
+const store = require('./store');
+const lines = require('./lines');
+
+const SWEEP_TTL_MS = 60 * 1000;
+const GIT_RE = /(^|[\s;&|(])git\s+(?:-C\s+\S+\s+)?(merge|pull|commit|checkout|switch|branch|tag|rebase|reset|cherry-pick|revert|fetch|rm|mv|restore)\b|\b(?:npm|pnpm|yarn)\s+version\b/;
+const SAID_RE = /\b(merged|shipped|released|launched|went live|is live|is out|are out|landed|done with|finished with|deployed)\b/i;
+
+function endedText(ended) {
+  if (!ended.length) return null;
+  const head = ended.length === 1 ? 'a kept rule ended' : `${ended.length} kept rules ended`;
+  return `never-say-it-twice: ${head}, so the plugin removed it from the project's instructions and recorded it in ${store.HISTORY}. ` +
+    'Do not follow it any more; mention this to the user in one line if it matters for the task:\n' +
+    ended.map((e) => `- "${e.rule}" (was in ${e.file}): ${e.why}`).join('\n');
+}
+
+function sweep(dir, st) {
+  st.sweptAt = Date.now();
+  const ended = conditions.sweep(dir).map((e) => {
+    const p = lines.parse(e.text || '');
+    return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') };
+  });
+  return endedText(ended);
+}
+
+function sweepIfDue(dir, st) {
+  if (typeof st.sweptAt === 'number' && Date.now() - st.sweptAt < SWEEP_TTL_MS) return null;
+  return sweep(dir, st);
+}
+
+function words(v) {
+  return String(v).toLowerCase().split(/[_\s/.-]+/).filter((w) => w.length >= 2 && !/^(the|and|of|to|is)$/.test(w));
+}
+
+// The user says something happened ("we merged the redesign") that matches an active end condition.
+function saidEnded(dir, prompt) {
+  if (!SAID_RE.test(prompt)) return null;
+  const low = prompt.toLowerCase();
+  const hits = [];
+  for (const e of store.entries(dir)) {
+    if (!e.id) continue;
+    const ends = conditions.endsOf(e.text);
+    if (!ends || ends.kind === 'date_after') continue;
+    const w = words(ends.value);
+    if (w.length && w.every((x) => new RegExp(`(^|[^a-z0-9])${x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`).test(low))) hits.push({ e, ends });
+    if (hits.length >= 3) break;
+  }
+  if (!hits.length) return null;
+  return 'never-say-it-twice: the user says something happened that may end a kept rule:\n' +
+    hits.map(({ e, ends }) => `- "${lines.visible(e.text).replace(/, because[\s\S]*$/, '')}" (in ${e.file}, ends when ${conditions.describe(ends)}): ` +
+      `retire it with \`nsit forget m:${e.id} --why "<what happened, in your words>"\``).join('\n') +
+    '\nIf it really happened, run that now and tell the user in one line; if not, leave the rule.';
+}
+
+module.exports = { sweep, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS };
