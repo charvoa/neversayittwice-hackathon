@@ -129,12 +129,12 @@ test('a soft rule: reminder at the first break, deny at the second', () => {
   assert.match(reason(second), /pnpm test/);
 });
 
-test("the project's own never-lines get matchers automatically, at the reminder level first", () => {
+test("the project's own never-lines get matchers automatically, as reminders only", () => {
   const dir = project(OWN);
   const first = bash(dir, 'docker compose down -v');
   assert.equal(decision(first), undefined);
   assert.match(context(first), /CLAUDE\.md:3/);
-  assert.equal(decision(bash(dir, 'docker  compose down -v')), 'deny');
+  assert.equal(decision(bash(dir, 'docker  compose down -v')), undefined, 'the person wrote it, not the plugin: never a deny');
   assert.equal(bash(dir, 'npm run test:unit'), null, 'a positive line guards nothing');
 });
 

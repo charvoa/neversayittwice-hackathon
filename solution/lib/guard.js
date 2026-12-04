@@ -77,11 +77,16 @@ function words(cmd) {
 
 // "Don't change src/api without review" is a condition, not a ban: no matcher for it.
 const CONDITIONAL = /\b(without|unless|except|only if|only when|before|first ask|check with)\b/i;
+// In the project's own lines, a ban that holds only somewhere or sometimes ("in CI", "to main", "with --watch",
+// "until the redesign merges", "on Fridays") is left to Claude: a matcher would catch every normal use too.
+const QUALIFIED = /\b(?:in|on|to|into|against|from)\s+(?:the\s+)?(?:ci|cd|main|master|prod|production|staging|release|live|remote|origin|fridays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|saturdays?|sundays?)\b|\bwith\s+--?[a-z]|\b(?:when|whenever|while|during|if|until|till|after|outside|in the middle of)\b/i;
 
-// Matchers a line's own words imply.
-function derive(text, dir) {
+// Matchers a line's own words imply. own: the line is the person's own (unmarked), so only an explicit,
+// unqualified object counts: no pronoun fallback ("edit them"), no qualifier.
+function derive(text, dir, { own = false } = {}) {
   const raw = String(text || '');
   if (CONDITIONAL.test(raw)) return { bash: [], paths: [] };
+  if (own && QUALIFIED.test(raw.split(/;|\s[—–-]\s|,?\s+because\b|,?\s+since\b|:\s/i)[0])) return { bash: [], paths: [] };
   const masked = mask(raw);
   const bash = [], paths = [];
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
@@ -116,6 +121,7 @@ function derive(text, dir) {
     if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
   }
   // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
+  if (own) return { bash, paths };
   if (!paths.length && pathsSeen.length === 1 && NEG.test(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
   // a backticked path with "untouched" / "read-only" around it
   for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length) add(paths, toGlob(dir, m[1]));
@@ -129,7 +135,7 @@ function keyOf(entry) {
 
 function matchersOf(entry, dir) {
   const { p, rule } = ruleText(entry);
-  const d = derive(rule, dir);
+  const d = derive(rule, dir, { own: !entry.id });
   const explicit = (p && p.guard) || (entry.id ? lines.guardOf((/<!--([\s\S]*?)-->/.exec(entry.text) || [])[1]) : null);
   if (explicit) {
     for (const b of explicit.bash) if (!d.bash.some((x) => x.join(' ') === b.join(' '))) d.bash.push(b);
@@ -224,6 +230,12 @@ function denyText(m, n, what) {
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
 }
 
+// The person's own line: they wrote it for Claude, not for the plugin, so it is never turned into a refusal.
+function ownRemindText(m, what) {
+  return P + `${what} goes against the project's own instructions (${m.entry.file}:${m.entry.line}): ${quoteRule(m)}. ` +
+    `Follow them: ${alternative(m)}. If the line does not apply to this case, say why to the person in one line before going on.`;
+}
+
 function remindText(m, what) {
   return P + `${what} breaks a project rule (${m.key}, ${m.entry.file}:${m.entry.line}): ${quoteRule(m)}${provenance(m)}. ` +
     `Follow it instead: ${alternative(m)}. This is the first break; the next one is refused.`;
@@ -258,8 +270,9 @@ function check(dir, st, input) {
     what = `this change to ${relTo(dir, file)}`;
   }
   if (!hits.length) return null;
-  hits.sort((a, b) => Number(b.hard) - Number(a.hard));
+  hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
   const m = hits[0];
+  if (!m.entry.id) return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what) } };
   const grant = st.allow && st.allow[m.key];
   if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
     delete st.allow[m.key];
@@ -310,6 +323,10 @@ function correction(dir, st, prompt) {
     'Add `--blocks \'<command>\'` when the lesson rules out a command, `--blocks-path \'<glob>\'` when it rules out editing some files.' };
   const out = [];
   for (const m of hits) {
+    if (!m.entry.id) {
+      out.push(`this corrects you against the project's own instructions (${m.entry.file}:${m.entry.line}): ${quoteRule(m)}. Follow them from now on.`);
+      continue;
+    }
     const n = bump(st, m.key);
     let t = `this corrects you against a rule the project already keeps (${m.key}, ${m.entry.file}:${m.entry.line}): ${quoteRule(m)}${provenance(m)}. ` +
       `That counts as break ${n} of it: follow it from now on; the next break is refused.`;
