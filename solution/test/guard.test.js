@@ -229,3 +229,15 @@ test('no state file ever holds a raw command, error text or a prompt quote', () 
   assert.ok(!all.includes(tok));
   assert.ok(!/--token|--url|bad token|that's wrong/.test(all), all);
 });
+
+test('derivation handles the ways people phrase a ban', () => {
+  const d = (t) => G.derive(t, '/nonexistent');
+  assert.deepEqual(d('Files in generated/ come from `pnpm gen`; never edit them by hand').paths, ['generated/**']);
+  assert.deepEqual(d('Treat generated/ as read-only: regenerate it with `pnpm gen`').paths, ['generated/**']);
+  assert.deepEqual(d('Leave `src/ui/checkout/` untouched until the redesign merges').paths, ['src/ui/checkout/**']);
+  assert.deepEqual(d('Do not run prisma migrate reset').bash, [['prisma', 'migrate', 'reset']]);
+  assert.deepEqual(d('Use pnpm for every command (tests: `pnpm test`), not npm').bash, [['npm']]);
+  assert.deepEqual(d("Don't use moment; use date-fns").bash, [], 'a library is not a command');
+  assert.deepEqual(d('In src/api, validate input with Zod and never trust the body').paths, [], 'no edit verb about the folder');
+  assert.deepEqual(d('Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.'), { bash: [], paths: [] });
+});

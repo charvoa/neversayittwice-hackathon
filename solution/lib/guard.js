@@ -15,10 +15,11 @@ const sim = require('./similarity');
 const { P } = require('./text');
 
 const NEG = /\b(never|not|don'?t|do not|doesn'?t|must not|mustn'?t|avoid|instead of|rather than|stop)\b/i;
-const LEAVE = /\bleave\b[\s\S]*\balone\b/i;
-const EDIT_CUE = /\b(edit|edits|editing|edited|touch|modify|modifies|change|changes|write|writes|overwrite|delete|remove|alone|rename|move)\b/i;
+const LEAVE = /\bleave\b[\s\S]*\b(alone|untouched|as it is|as is)\b|\bread-only\b|\buntouched\b|\boff-limits\b|\bhands off\b/i;
+const EDIT_CUE = /\b(edit|edits|editing|edited|hand-edit|touch|touched|untouched|modify|modifies|change|changes|write|writes|overwrite|delete|remove|alone|rename|move|read-only|off-limits)\b/i;
+const STOPW = new Set(['in', 'on', 'at', 'the', 'a', 'an', 'here', 'there', 'because', 'unless', 'without', 'for', 'with', 'against', 'by', 'to', 'or', 'and', 'ever', 'again', 'anymore', 'locally', 'now', 'is', 'are', 'it', 'this', 'that']);
 const RUN_CUE = /\b(run|runs|running|execute|call|invoke|use)\b/i;
-const HARD = /\bnever\b|\bleave\b[\s\S]*\balone\b|\b(do not|don'?t) (ever )?touch\b|\bmust not\b|\bmustn'?t\b|\bunder no circumstances\b/i;
+const HARD = /\bnever\b|\bleave\b[\s\S]*\b(alone|untouched)\b|\boff-limits\b|\b(do not|don'?t) (ever )?touch\b|\bmust not\b|\bmustn'?t\b|\bunder no circumstances\b/i;
 const CLI = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pip', 'pip3', 'poetry', 'uv', 'pipenv', 'conda', 'docker', 'kubectl', 'terraform', 'prisma']);
 const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const BOUNDARY = /[,;:.(—]|\s-\s/g;
@@ -91,16 +92,29 @@ function derive(text, dir) {
     else if (!pathy && looksLikeCommand(span)) add(bash, words(span));
   }
   // bare CLI names ("pnpm, never npm") and bare paths ("never edit generated/ by hand"), outside backticks
-  const plain = masked.replace(/`x*`/g, ' ');
+  const plain = masked.replace(/`x*`/g, (x) => ' '.repeat(x.length)); // same length: indexes stay valid
   for (const m of plain.matchAll(/(^|[\s(])([a-z][\w-]*)(?=$|[\s,.;:)])/g)) {
     const w = m[2];
-    if (CLI.has(w) && isNegative(masked, raw, m.index + m[1].length)) add(bash, [w]);
-  }
-  for (const m of plain.matchAll(/(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/?)*)(?=$|[\s,;:)]|\.(?:\s|$))/g)) {
     const at = m.index + m[1].length;
+    if (!CLI.has(w) || !isNegative(masked, raw, at)) continue;
+    // "never npm" -> npm; "do not run prisma migrate reset" -> prisma migrate reset (up to 3 subcommand words)
+    const ws = [w];
+    const after = /^((?:[ \t]+[a-z][\w:-]*){0,3})/.exec(plain.slice(at + w.length))[1];
+    for (const x of after.trim().split(/\s+/).filter(Boolean)) { if (STOPW.has(x) || CLI.has(x)) break; ws.push(x); }
+    add(bash, ws);
+  }
+  const pathRe = /(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/?)*)(?=$|[\s,;:)]|\.(?:\s|$))/g;
+  const pathsSeen = [];
+  for (const m of plain.matchAll(pathRe)) {
+    const at = m.index + m[1].length;
+    pathsSeen.push(m[2]);
     const { start, end } = clauseAt(masked, at);
     if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
   }
+  // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
+  if (!paths.length && pathsSeen.length === 1 && NEG.test(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
+  // a backticked path with "untouched" / "read-only" around it
+  for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length) add(paths, toGlob(dir, m[1]));
   return { bash, paths };
 }
 

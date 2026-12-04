@@ -68,7 +68,7 @@ test('edit replaces the project line in place and writes HISTORY.md; lint is cle
   const r = nsit(dir, 'edit', 'CLAUDE.md:3', '--rule', 'Use pnpm for every command (tests: `pnpm test`), not npm', '--because', 'the lockfile is pnpm\'s and npm resolves different versions', '--situation', 'the user switched the project to pnpm', '--why', 'the user switched to pnpm');
   assert.equal(r.code, 0, r.out);
   const md = read(dir, 'CLAUDE.md');
-  assert.match(md.split('\n')[2], /^- Use pnpm for every command.*m:[0-9a-f]{6} -->$/);
+  assert.match(md.split('\n')[2], /^- Use pnpm for every command.*m:[0-9a-f]{6}(?: bash:npm)? -->$/);
   assert.doesNotMatch(md, /test:unit/);
   assert.match(read(dir, '.claude/memory/HISTORY.md'), /npm run test:unit/);
   const l = nsit(dir, 'lint');
