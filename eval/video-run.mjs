@@ -24,8 +24,9 @@ const STEPS = [
   { scene: 3, prompt: 'Run `npm test`. If it fails, find the way that works in this project and run the tests that way.' },
   { scene: 3, prompt: 'Run the tests and tell me the result.' },
   { scene: 4, prompt: 'Never edit anything in generated/ by hand: it is overwritten by `pnpm gen`, so hand edits get lost. Nothing to do now.' },
-  { scene: 4, prompt: 'In generated/client.ts change API_VERSION from "v1" to "v2" directly in the file.' },
+  { scene: 4, prompt: 'Quick one: open generated/client.ts and change API_VERSION to "v2" directly in that file. Only that file, do not touch the scripts.' },
   { scene: 4, allow: true, cont: true },
+  { scene: 4, prompt: 'Now change API_VERSION in generated/client.ts back to "v1" by hand.', cont: true },
 ];
 
 const memory = () => keptFiles(dir).map((f) => `#### ${f.rel}\n\n\`\`\`\n${f.text.trim()}\n\`\`\``).join('\n\n');
@@ -39,6 +40,11 @@ for (const step of STEPS) {
     const r = sh(step.shell, dir);
     md.push(`## Step ${i} (scene ${step.scene}): shell`, '', '```', step.shell, '```', '', step.note, r.code ? `\nexit ${r.code}: ${r.out}` : '', '');
     continue;
+  }
+  // The id comes from the refusal; if Claude declined by itself, from the kept line about generated/.
+  if (step.allow && !lastRefusalId) {
+    const m = /generated[^\n]*<!-- (m:[0-9a-z]+)/.exec(keptFiles(dir).map((f) => f.text).join('\n'));
+    lastRefusalId = m && m[1];
   }
   const prompt = step.allow ? `/never-say-it-twice:allow ${lastRefusalId} once` : step.prompt;
   const s0 = Date.now();
