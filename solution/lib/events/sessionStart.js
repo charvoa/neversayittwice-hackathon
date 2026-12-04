@@ -5,8 +5,23 @@ const anchors = require('../anchors');
 const moment = require('../moment');
 const scope = require('../scope');
 const { STANDING } = require('../text');
+const fs = require('node:fs');
+
+// Bash tool commands get no CLAUDE_PROJECT_DIR and may run after a `cd`, while nsit takes paths from the project root.
+// Claude Code runs CLAUDE_ENV_FILE before each Bash command: hand the root over there, once, single-quoted.
+function shareRoot(dir) {
+  const file = process.env.CLAUDE_ENV_FILE;
+  if (!file || !dir) return;
+  try {
+    let text = '';
+    try { text = fs.readFileSync(file, 'utf8'); } catch { text = ''; }
+    if (/^export NSIT_PROJECT_DIR=/m.test(text)) return;
+    fs.appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}export NSIT_PROJECT_DIR='${String(dir).replace(/'/g, "'\\''")}'\n`);
+  } catch { /* fail open: nsit falls back to the git top level */ }
+}
 
 module.exports = function sessionStart(input, { dir }) {
+  shareRoot(dir);
   const st = state.load(dir);
   delete st.pending;
   // A new conversation (not --continue / --resume) cannot be answering a question from an old one.

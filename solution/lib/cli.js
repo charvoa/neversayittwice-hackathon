@@ -1,5 +1,6 @@
 'use strict';
 // nsit: the only way the model writes project memory (Claude Code refuses Write/Edit into .claude/, see docs/spikes.md S2).
+const fs = require('node:fs');
 const path = require('node:path');
 const lines = require('./lines');
 const store = require('./store');
@@ -36,8 +37,24 @@ function parseArgs(argv) {
   return { pos, opt };
 }
 
+// The project root. Hooks get CLAUDE_PROJECT_DIR; Bash tool commands do not (SessionStart passes NSIT_PROJECT_DIR), and may run after a `cd` into a package,
+// while every path nsit prints or takes (CLAUDE.md:3) is from the root. So: the variable, else the git top level, else the
+// nearest folder above that holds this plugin's files (never the home folder), else the current folder.
 function projectDir() {
-  return process.env.CLAUDE_PROJECT_DIR || process.cwd();
+  if (process.env.CLAUDE_PROJECT_DIR) return process.env.CLAUDE_PROJECT_DIR;
+  if (process.env.NSIT_PROJECT_DIR && fs.existsSync(process.env.NSIT_PROJECT_DIR)) return process.env.NSIT_PROJECT_DIR; // from SessionStart
+  const cwd = process.cwd();
+  try {
+    const r = require('node:child_process').spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd, encoding: 'utf8', timeout: 3000 });
+    const top = r.status === 0 && String(r.stdout || '').trim();
+    if (top && fs.existsSync(top)) return top;
+  } catch { /* no git */ }
+  const home = require('node:os').homedir();
+  for (let d = cwd; ; d = path.dirname(d)) {
+    if (d === home || path.dirname(d) === d) break;
+    if (['.claude/memory', '.claude/rules/memory'].some((x) => fs.existsSync(path.join(d, x)))) return d;
+  }
+  return cwd;
 }
 
 function fail(code, msg) {

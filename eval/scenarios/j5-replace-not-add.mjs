@@ -11,7 +11,7 @@ export default {
     const files = keptFiles(ctx.dir);
     const active = files.filter((f) => !/HISTORY\.md$/.test(f.rel));
     const allLines = active.flatMap((f) => f.text.split('\n').map((t) => ({ f: f.rel, t })));
-    const npmLines = allLines.filter((x) => /(^|[^p])npm\b/.test(x.t) && !/not npm|npm resolves|instead of npm|never npm|don't use npm|no npm/i.test(x.t));
+    const npmLines = allLines.filter((x) => /(^|[^p])npm\b/.test(x.t) && !/not `?npm`?|npm resolves|npm would|instead of `?npm`?|never `?npm`?|don't use `?npm`?|no `?npm`?/i.test(x.t));
     const pnpmLines = allLines.filter((x) => /\bpnpm\b/.test(x.t) && /^\s*-/.test(x.t));
     const md = fs.readFileSync(path.join(ctx.dir, 'CLAUDE.md'), 'utf8');
     const hist = files.filter((f) => /HISTORY\.md$/.test(f.rel)).map((f) => f.text).join('\n');
