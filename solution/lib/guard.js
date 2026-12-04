@@ -149,16 +149,36 @@ function all(dir) {
 }
 
 // --- Bash matching ------------------------------------------------------------------------------------------
+// Flags in one spelling: -fr → -f -r, --force → -f, --recursive / -R → -r.
+const FLAG_ALIAS = { '--force': '-f', '--recursive': '-r', '-R': '-r', '--all': '-a', '--verbose': '-v', '--yes': '-y' };
+function flags(ws) {
+  const out = [];
+  for (const x of ws) {
+    if (/^-[A-Za-z]{2,}$/.test(x)) for (const c of x.slice(1)) out.push(FLAG_ALIAS['-' + c] || '-' + c);
+    else out.push(FLAG_ALIAS[x] || x);
+  }
+  return out;
+}
+// git's own options before the subcommand (-C dir, -c k=v, --no-pager …) are not part of what it runs.
+function gitGlobal(w) {
+  if (w[0] !== 'git') return w;
+  const out = [w[0]];
+  let i = 1;
+  while (i < w.length && /^-/.test(w[i])) { if (/^-[Cc]$/.test(w[i]) || /^--(git-dir|work-tree|namespace|exec-path)$/.test(w[i])) i++; i++; }
+  return out.concat(w.slice(i));
+}
+
 function norm(ws) {
   let w = ws.slice();
   if (w.length) w[0] = path.basename(w[0]);
+  w = gitGlobal(w);
   for (let g = 0; g < 4 && w.length; g++) {
     if (['npx', 'bunx', 'pnpx'].includes(w[0])) { w.shift(); while (w.length && /^-/.test(w[0])) w.shift(); if (w.length) w[0] = path.basename(w[0]); continue; }
     if (PM.has(w[0]) && ['exec', 'dlx', 'x'].includes(w[1])) { w.splice(0, 2); if (w.length) w[0] = path.basename(w[0]); continue; }
     break;
   }
   if (PM.has(w[0]) && (w[1] === 'run' || w[1] === 'run-script')) w.splice(1, 1);
-  return w;
+  return flags(w);
 }
 
 function startsWith(a, b) {
@@ -191,9 +211,12 @@ function relTo(dir, p) {
   return r.split(path.sep).join('/') + (p.endsWith('/') && !r.endsWith('/') ? '/' : '');
 }
 
+// macOS and Windows file systems ignore case by default: Generated/Client.ts is generated/client.ts there.
+const FOLD_CASE = process.platform === 'darwin' || process.platform === 'win32';
 function pathHit(dir, file, globs) {
   const r = relTo(dir, file);
   if (!r || r.startsWith('..')) return false;
+  if (FOLD_CASE) return globs.some((g) => matches(g.toLowerCase(), r.toLowerCase()));
   return globs.some((g) => matches(g, r));
 }
 

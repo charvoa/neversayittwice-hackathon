@@ -51,7 +51,7 @@ test('writeTargets finds what a Bash command writes, moves or removes', () => {
   assert.deepEqual(t('mv tmp.ts generated/client.ts'), ['generated/client.ts', 'tmp.ts']);
   assert.deepEqual(t('cp -r src/x generated/'), ['generated/', 'generated/x']);
   assert.deepEqual(t('rm -rf generated'), ['generated']);
-  assert.deepEqual(t('cd app && echo x > out.txt'), ['out.txt']);
+  assert.deepEqual(t('cd app && echo x > out.txt'), ['app/out.txt'], 'a relative write after cd lands in that folder');
   assert.deepEqual(t('bash -c "echo x > generated/c.ts"'), ['generated/c.ts']);
   assert.deepEqual(t('sed -n 1,5p generated/client.ts'), [], 'sed without -i only reads');
   assert.deepEqual(t('cat generated/client.ts 2>&1 >&2'), []);
