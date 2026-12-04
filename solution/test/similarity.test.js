@@ -57,3 +57,11 @@ test('a new rule that settles a tool choice covers an existing line using that t
   const build = { file: 'CLAUDE.md', line: 5, text: '- Build with `pnpm build` before a release.' };
   assert.deepEqual(conflicts([other, build]), []);
 });
+
+test('conflicts stops after its comparison budget', () => {
+  const { conflicts } = require('../lib/similarity');
+  const e = (i, text) => ({ file: 'CLAUDE.md', line: i, text });
+  const list = [e(1, '- Use pnpm for every command.'), e(2, '- Use npm for every command.'), e(3, '- Use pnpm for every command.')];
+  assert.ok(conflicts(list).length >= 1);
+  assert.equal(conflicts(list, 0).length, 0);
+});

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Scenario harness: node eval/run.mjs [ids...] [--runs 3] [--jobs 3] [--mode acceptEdits|default] [--no-plugin] [--strict]
+// Scenario harness: node eval/run.mjs [ids...] [--runs 3] [--jobs 3] [--mode acceptEdits|default] [--no-plugin|--installed] [--strict]
 //   --strict   default permission mode and no Bash pre-approval (only what the plugin itself allows)
 //   --no-plugin  ablation: the same scenarios without the plugin
+//   --installed  the copy installed in $CLAUDE_CONFIG_DIR (README steps), enabled in each run dir with --scope local
 import fs from 'node:fs';
 import path from 'node:path';
-import { REPO, makeWorkdir, runClaude, lint } from './lib.mjs';
+import { REPO, makeWorkdir, runClaude, lint, installLocal } from './lib.mjs';
 
 const argv = process.argv.slice(2);
 const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
@@ -13,7 +14,11 @@ const runs = Number(opt('--runs', 3));
 const jobs = Number(opt('--jobs', 3));
 const strict = flag('--strict');
 const mode = opt('--mode', strict ? 'default' : 'acceptEdits');
-const plugin = !flag('--no-plugin');
+const plugin = flag('--no-plugin') ? false : flag('--installed') ? 'installed' : true;
+const known = new Set(['--runs', '--jobs', '--mode', '--strict', '--no-plugin', '--installed']);
+const unknown = argv.filter((a) => a.startsWith('--') && !known.has(a));
+if (unknown.length) { console.error('unknown flag', unknown.join(' '), '; flags:', [...known].join(' ')); process.exit(2); }
+if (plugin === 'installed' && !process.env.CLAUDE_CONFIG_DIR) { console.error('--installed needs CLAUDE_CONFIG_DIR (the config dir the plugin was installed in)'); process.exit(2); }
 const valueFlags = new Set(['--runs', '--jobs', '--mode']);
 const ids = argv.filter((a, i) => !a.startsWith('--') && !valueFlags.has(argv[i - 1]));
 
@@ -27,16 +32,18 @@ const chosen = ids.length ? all.filter((s) => ids.includes(s.id)) : all;
 if (!chosen.length) { console.error('no scenario matches', ids.join(' '), '; known:', all.map((s) => s.id).join(' ')); process.exit(2); }
 
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
-const resDir = path.join(REPO, 'eval', 'results', stamp + (plugin ? '' : '-noplugin'));
+const tag = plugin === true ? '' : plugin ? '-installed' : '-noplugin';
+const resDir = path.join(REPO, 'eval', 'results', stamp + tag);
 fs.mkdirSync(resDir, { recursive: true });
 
 async function runOne(scen, n) {
-  const name = `${stamp}-${scen.id}-${n}${plugin ? '' : '-np'}`;
+  const name = `${stamp}-${scen.id}-${n}${plugin === true ? '' : plugin ? '-inst' : '-np'}`;
   const logDir = path.join(resDir, `${scen.id}-${n}`);
   fs.mkdirSync(logDir, { recursive: true });
   let dir;
   try {
     dir = makeWorkdir(name);
+    if (plugin === 'installed') installLocal(dir);
     const ctx = { dir, streams: [], vars: {}, plugin };
     if (scen.setup) await scen.setup(ctx);
     let i = 0;
@@ -63,7 +70,7 @@ const results = [];
 async function worker() { while (queue.length) { const [s, n] = queue.shift(); const r = await runOne(s, n); results.push(r); console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.id} #${r.n}${r.ok ? '' : ': ' + r.checks.filter((c) => !c.ok).map((c) => c.name + (c.detail ? ` (${String(c.detail).slice(0, 160)})` : '')).join('; ')}`); } }
 await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, worker));
 
-const lines = [`# Scenario run ${stamp}`, '', `mode: ${mode}${strict ? ' (strict: no Bash pre-approval)' : ' + Bash allowed'}, plugin: ${plugin ? 'on' : 'OFF (ablation)'}, runs: ${runs}`, '', '| Scenario | Pass | Failing checks |', '|---|---|---|'];
+const lines = [`# Scenario run ${stamp}`, '', `mode: ${mode}${strict ? ' (strict: no Bash pre-approval)' : ' + Bash allowed'}, plugin: ${plugin === true ? 'on (--plugin-dir)' : plugin ? 'installed copy (' + process.env.CLAUDE_CONFIG_DIR + ')' : 'OFF (ablation)'}, runs: ${runs}`, '', '| Scenario | Pass | Failing checks |', '|---|---|---|'];
 for (const s of chosen) {
   const rs = results.filter((r) => r.id === s.id);
   const pass = rs.filter((r) => r.ok).length;

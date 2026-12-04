@@ -22,7 +22,10 @@ function run(event, raw) {
   if (!load) return null;
   let input;
   try { input = JSON.parse(raw); } catch { return null; }
-  if (!input || typeof input !== 'object') return null;
+  // Claude Code always sends an object with a session_id (and the event's name): anything else is not a hook call.
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  if (typeof input.session_id !== 'string' || !input.session_id) return null;
+  if (input.hook_event_name !== undefined && input.hook_event_name !== event) return null;
   return load()(input, { dir: projectDir(input), root: process.env.CLAUDE_PLUGIN_ROOT || require('node:path').join(__dirname, '..') });
 }
 

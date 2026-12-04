@@ -104,3 +104,18 @@ test('git.headSha gives a short sha in a repo and null without git', () => {
   execFileSync('git', ['-c', 'commit.gpgsign=false', 'commit', '-qm', 'x'], { cwd: dir, env });
   assert.match(git.headSha(dir), /^[0-9a-f]{7,}$/);
 });
+
+test('analysis skips an instruction file over 512 KB or holding binary, and writes still keep it whole', () => {
+  const os = require('node:os');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-big-'));
+  const big = '# big\n' + '- Use the shared logger in src/lib for every module.\n'.repeat(12000);
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), big);
+  fs.mkdirSync(path.join(dir, '.claude', 'rules'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.claude', 'rules', 'bin.md'), Buffer.from([0x2d, 0x20, 0x00, 0xff, 0x0a]));
+  assert.deepEqual(store.fileEntries(dir, 'CLAUDE.md'), []);
+  assert.deepEqual(store.fileEntries(dir, '.claude/rules/bin.md'), []);
+  store.addProjectLine(dir, '- Keep prices in pence, because rounding. (user, 2026-12-04, said while pricing; applies to the whole project) <!-- m:abc123 -->');
+  const after = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
+  assert.ok(after.startsWith(big.trimEnd()), 'the big file was kept whole');
+  assert.match(after, /m:abc123/);
+});

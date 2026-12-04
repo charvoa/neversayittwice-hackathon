@@ -124,10 +124,14 @@ function rank(text, entries) {
 }
 
 // Pairs of lines that contradict or repeat each other, across every instruction file.
-function conflicts(entries) {
+// Pairwise, so bounded: past MAX_PAIRS comparisons the rest is not checked (a hook must finish inside its timeout).
+const MAX_PAIRS = 200000;
+function conflicts(entries, maxPairs = MAX_PAIRS) {
   const out = [];
+  let pairs = 0;
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
+      if (++pairs > maxPairs) return out;
       const r = compare(entries[i].text, entries[j].text);
       if (r && r.kind !== 'related') out.push({ a: entries[i], b: entries[j], kind: r.kind, why: r.why });
     }

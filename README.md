@@ -32,16 +32,34 @@ Check: `node --version` prints `v18` or later.
 
 ## Install the plugin
 
-From a clone of this repo:
+Two commands. The first adds this repo as a plugin marketplace (once per machine); the second, **run from your project's folder**, installs the plugin and turns it on for that project:
 
 ```sh
-claude plugin marketplace add /path/to/this/repo
-claude plugin install never-say-it-twice@never-say-it-twice
+claude plugin marketplace add <owner>/<repo>        # this repo on GitHub, or a local clone: claude plugin marketplace add /path/to/clone
+cd /path/to/your/project
+claude plugin install never-say-it-twice@never-say-it-twice --scope local
 ```
 
-Or from GitHub, inside Claude Code: `/plugin marketplace add <owner>/<repo>`, then `/plugin install never-say-it-twice@never-say-it-twice`.
+Then start Claude Code in that project as usual (`claude`). To check that it is on: `claude plugin list` shows `never-say-it-twice@never-say-it-twice` with `Scope: local` and `Status: ✔ enabled`, and inside Claude Code the `/` menu lists `/never-say-it-twice:allow`. (The plugin's start-of-session briefing goes to Claude, not to your screen.)
 
-To try it for one session without installing: `claude --plugin-dir /path/to/this/repo/solution`.
+**Why `--scope local`.** It turns the plugin on in the project's `.claude/settings.local.json` (Claude Code keeps that file out of git, so your teammates are not affected). That file is read even when Claude Code runs with `--setting-sources project,local`, which leaves your user settings out. The default `--scope user` turns the plugin on in your user settings instead: with `--setting-sources project,local` it is then installed but **off**. If you always run Claude Code with your user settings, `--scope user` (the default) turns it on in every project at once. `--scope project` works too, but writes `.claude/settings.json`, which is usually committed.
+
+- Another project: run the same `claude plugin install … --scope local` from that project's folder.
+- The project is the git root: in a subfolder of a git repo, `--scope local` writes the repo's `.claude/settings.local.json`.
+- Inside Claude Code, the same steps are `/plugin marketplace add <owner>/<repo>`, then `/plugin install never-say-it-twice@never-say-it-twice` and pick "local" (this project only) as the scope.
+- To try it for one session without installing: `claude --plugin-dir /path/to/clone/solution`.
+
+Nothing else to install: no `npm install`, no account, no network access, no API key (beyond the Claude Code login you already have).
+
+### Uninstall
+
+```sh
+cd /path/to/your/project
+claude plugin uninstall never-say-it-twice@never-say-it-twice --scope local
+claude plugin marketplace remove never-say-it-twice   # once you have removed it from every project
+```
+
+Uninstalling removes the plugin's private cache (`<config dir>/plugins/data/never-say-it-twice-…/`; add `--keep-data` to keep it); remove `~/.cache/nsit/` too if it exists. The lines it kept in your project (`CLAUDE.md` section `## Project memory`, `.claude/rules/memory/`, `.claude/memory/HISTORY.md`) stay: they are plain project instructions and keep working without the plugin. Delete them by hand if you don't want them.
 
 ## What it writes, and where
 

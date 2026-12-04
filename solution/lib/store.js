@@ -74,10 +74,15 @@ function frontmatter(text) {
   return { paths, end: m[0].split('\n').length - 1 };
 }
 
+// Analysis reads at most this much per file: real instruction files are a few KB, and every hook must finish inside its
+// timeout whatever is in the project. A larger file is left out of analysis (never out of writes: writes read it whole).
+const MAX_ANALYSE = 512 * 1024;
+
 // Rule-like lines: bullets and prose, not headings, frontmatter, code or bare comments.
 function fileEntries(dir, file) {
+  try { if (fs.statSync(path.join(dir, file)).size > MAX_ANALYSE) return []; } catch { return []; }
   const text = readText(dir, file);
-  if (text == null) return [];
+  if (text == null || text.includes('\u0000')) return []; // unreadable or binary
   const fm = frontmatter(text);
   const out = [];
   let inCode = false;

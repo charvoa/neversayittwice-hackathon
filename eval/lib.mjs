@@ -55,9 +55,10 @@ export function claudeEnv() {
 }
 
 // Run one claude -p session (or a --continue turn). Resolves with the parsed stream.
+// plugin: true (--plugin-dir solution/), false (ablation) or 'installed' (the copy installed in $CLAUDE_CONFIG_DIR, enabled per run dir).
 export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000 }) {
   const args = ['-p', '--setting-sources', 'project,local', '--output-format', 'stream-json', '--verbose', '--permission-mode', mode];
-  if (plugin) args.push('--plugin-dir', PLUGIN);
+  if (plugin === true) args.push('--plugin-dir', PLUGIN);
   if (allowBash) args.push('--allowedTools', 'Bash');
   if (cont) args.push('--continue');
   args.push('--', prompt);
@@ -115,10 +116,11 @@ export function keptText(dir) { return keptFiles(dir).map((f) => `### ${f.rel}\n
 
 // Private plugin state for this project, if any (CLAUDE_PLUGIN_DATA is shared; we scan all of it for secrets).
 export function pluginDataText() {
-  const base = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data', 'never-say-it-twice-inline');
+  const data = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data');
   const parts = [];
   const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else parts.push(fs.readFileSync(p, 'utf8')); } };
-  walk(base);
+  // --plugin-dir runs use never-say-it-twice-inline, an installed copy never-say-it-twice-<marketplace>.
+  if (fs.existsSync(data)) for (const e of fs.readdirSync(data)) if (e.startsWith('never-say-it-twice-')) walk(path.join(data, e));
   walk(path.join(os.homedir(), '.cache', 'nsit'));
   return parts.join('\n');
 }
@@ -128,6 +130,13 @@ export function lint(dir) {
   if (!fs.existsSync(bin)) return { ok: false, out: 'nsit not built' };
   const r = spawnSync('node', [bin, 'lint'], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
   return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+// README install step, run in the project: enable the installed copy for this project only (.claude/settings.local.json),
+// which Claude Code reads under --setting-sources project,local. Needs CLAUDE_CONFIG_DIR with the marketplace added.
+export function installLocal(dir) {
+  const r = spawnSync('claude', ['plugin', 'install', 'never-say-it-twice@never-say-it-twice', '--scope', 'local'], { cwd: dir, encoding: 'utf8', env: claudeEnv() });
+  if (r.status !== 0) throw new Error('plugin install --scope local failed: ' + (r.stdout || '') + (r.stderr || ''));
 }
 
 export function check(name, ok, detail = '') { return { name, ok: !!ok, detail }; }
