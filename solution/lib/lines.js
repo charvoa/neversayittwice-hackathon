@@ -1,0 +1,82 @@
+'use strict';
+// One kept rule = one markdown line, the same in every file:
+//   - <rule>, because <reason>. (<role>, <date>, <situation>[, at commit <sha>]; applies to <scope>[; ends when <text>]) <!-- m:<id>[ ends:<kind>=<value>] -->
+// The trailing comment carries the stable id and the machine-readable end condition, so the project file is
+// enough on its own (private state may vanish on a fresh machine).
+const crypto = require('node:crypto');
+
+const REQUIRED = ['rule', 'because', 'role', 'date', 'situation', 'scope'];
+
+function clean(s) {
+  return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+}
+function stripEnd(s) {
+  return clean(s).replace(/[.;,\s]+$/, '');
+}
+function stripBecause(s) {
+  return stripEnd(s).replace(/^because\s+/i, '');
+}
+// Keep our own delimiters out of the free-text parts so a line always parses back.
+function safe(s) {
+  return s.replace(/<!--|-->/g, '').replace(/[()]/g, (c) => (c === '(' ? '[' : ']'));
+}
+
+function newId() {
+  return crypto.randomBytes(3).toString('hex');
+}
+
+function missing(l) {
+  return REQUIRED.filter((k) => !clean(l[k]));
+}
+
+function format(l) {
+  const rule = safe(stripEnd(l.rule));
+  const because = safe(stripBecause(l.because));
+  let prov = `${safe(clean(l.role))}, ${clean(l.date)}, ${safe(stripEnd(l.situation))}`;
+  if (l.commit) prov += `, at commit ${clean(l.commit)}`;
+  prov += `; applies to ${safe(stripEnd(l.scope))}`;
+  if (l.ends && l.ends.kind) prov += `; ends when ${safe(stripEnd(l.endsText || `${l.ends.kind} ${l.ends.value}`))}`;
+  let meta = `m:${l.id}`;
+  if (l.ends && l.ends.kind) meta += ` ends:${l.ends.kind}=${String(l.ends.value).replace(/\s+/g, '_')}`;
+  return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
+}
+
+const LINE_RE = /^\s*[-*]\s+(.*?), because (.*?)\. \(([^()]*)\)\s*<!--\s*m:([0-9a-z]+)((?:\s+[a-z_]+:\S+)*)\s*-->\s*$/i;
+
+function parse(text) {
+  const m = LINE_RE.exec(text);
+  if (!m) return null;
+  const [, rule, because, provText, id, metaRest] = m;
+  const parts = provText.split(';').map((s) => s.trim());
+  const head = parts.shift().split(',').map((s) => s.trim());
+  const role = head.shift();
+  const date = head.shift();
+  let commit = null;
+  const last = head[head.length - 1] || '';
+  const cm = /^at commit ([0-9a-f]{4,40})$/.exec(last);
+  if (cm) { commit = cm[1]; head.pop(); }
+  const situation = head.join(', ');
+  let scope = '', endsText = null;
+  for (const p of parts) {
+    if (p.startsWith('applies to ')) scope = p.slice('applies to '.length);
+    else if (p.startsWith('ends when ')) endsText = p.slice('ends when '.length);
+  }
+  let ends = null;
+  const em = /ends:([a-z_]+)=(\S+)/.exec(metaRest || '');
+  if (em) ends = { kind: em[1], value: em[2] };
+  const out = { rule, because, role, date, situation, scope, id, ends, commit, raw: text };
+  if (endsText) out.endsText = endsText;
+  return out;
+}
+
+function idOf(text) {
+  const m = /<!--\s*m:([0-9a-z]+)[^>]*-->/i.exec(text);
+  return m ? m[1] : null;
+}
+
+// The visible text of a line, without the bullet and the hidden comment.
+function visible(text) {
+  return text.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*[-*]\s+/, '').trim();
+}
+
+module.exports = { format, parse, idOf, missing, newId, visible, REQUIRED };
