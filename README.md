@@ -12,9 +12,9 @@ A Claude Code plugin that gives Claude a project memory. When you settle somethi
 - **Retires rules that ended, by itself.** "Leave checkout alone until the redesign merges" is kept with its end (`--ends branch_merged=redesign`). The plugin checks ends at session start, after git commands Claude runs, and on your messages (at most once a minute). When an end is met, the hook itself removes the line, records it in the history file and tells Claude once. Ends it understands: a branch merged (a normal merge, a squash merge, or the branch deleted), a version released (the package version, a tag or a new CHANGELOG heading, so a version bump with no tag counts), a file created or removed, a date passed, a commit mentioning something. With no git, git-based ends wait, and when you say "we merged the redesign" Claude is asked to confirm and retire the rule.
 - **Fixes stale lines, yours included.** At session start every instruction file is checked for what its lines point at: package scripts, make targets, paths. When one is gone, the plugin finds what replaced it (a rename in git history, the closest script name, the package manager `package.json` declares) and tells Claude the line, the replacement and the `nsit edit` command to fix it in place.
 - **Shows folder rules where they apply, and nowhere else.** A rule about one folder goes in a native `paths:` rule file (`nsit remember` refuses a folder rule without `--paths`). When Claude, or a subagent, is about to edit a file in that folder, the plugin shows that folder's rules at that moment (at most 2 at a time, each once per session and agent, again after compaction). A subagent starts with a short summary plus the folder rules for the files its task names. A line in `CLAUDE.md` that only applies to one folder is proposed for a move (`nsit move`). Folder rule text is never put in a project-wide briefing.
+- **Learns from what went wrong.** When a command fails, the plugin keeps only its family (`npm test`) and an error class (`wrong package manager`, `missing script`, `command not found`…), never the command line or its output, in a small private journal that is capped and rotated. When another form then works for the same job (`npm test` fails, `pnpm test` passes), Claude is asked to keep the lesson with its reason and a matcher on the failing form; before that form runs again, the plugin shows the lesson. The same command failing in two sessions brings a proposal for a `CLAUDE.md` line. A correction from you ("no, we use date-fns, not moment: bundle size") becomes a lesson with its reason, or, if it restates a rule already kept, counts as a break of that rule.
+- **Stops a rule being broken again.** A line that rules out a command or files ("never run `prisma migrate reset`", "use `pnpm test`, not `npm test`", "never edit generated/ by hand", "leave src/ui/checkout alone"), yours or one Claude kept, gets a matcher, from its own words or from `--blocks` / `--blocks-path`. Commands are matched after normalising whitespace, `env`/`sudo` prefixes, `&&`/`;`/`|` chains, `sh -c '…'` and `npx`/`pnpm exec`. Files are matched on Edit, Write, MultiEdit and NotebookEdit, and on Bash writes (`>`, `>>`, `sed -i`, `perl -i`, `tee`, `mv`, `cp`, `rm`…). The first break gets a reminder; the second is refused, and a kept "never" / "leave … alone" rule is refused at once. The refusal gives the rule, who kept it and when, the reason and what to do instead. The only way past it is typed by you: `/never-say-it-twice:allow <id> once`.
 - **Checks itself.** `nsit lint` fails on a kept line without its reason or provenance, on duplicates, on contradictions across files, and on secrets.
-
-Coming next (see STATUS): learning from failed commands and corrections, and blocking a rule that keeps being broken.
 
 ## Requirements
 
@@ -59,9 +59,9 @@ Every kept line has the same shape:
 - Use pnpm for every command, not npm, because the lockfile is pnpm's. (user, 2026-12-04, said while setting up tests, at commit 8a2659b; applies to the whole project) <!-- m:444c6b -->
 ```
 
-The trailing comment is a stable id (invisible when rendered). A rule with an end carries it in words and in the comment, e.g. `…; ends when the redesign branch is merged) <!-- m:3f9a1c ends:branch_merged=redesign tip:4e1d2b7a90 -->` (the tip is the branch's last commit when the rule was kept, so a deleted branch is still recognised). Who is always a role (`user`, `user, citing the tech lead`), never a name. Chat is paraphrased, never quoted; commands and error output are never stored.
+The trailing comment is a stable id (invisible when rendered). A rule with an end carries it in words and in the comment, e.g. `…; ends when the redesign branch is merged) <!-- m:3f9a1c ends:branch_merged=redesign tip:4e1d2b7a90 -->` (the tip is the branch's last commit when the rule was kept, so a deleted branch is still recognised). A rule that rules out a command or files carries its matcher there too: `<!-- m:aaa111 bash:npm+test path:generated/** -->`, so a fresh machine enforces it with no other state. Who is always a role (`user`, `user, citing the tech lead`), never a name. Chat is paraphrased, never quoted; commands and error output are never stored.
 
-**Outside your project**, a small cache of flags (for example "Claude just asked a question"), never text from the conversation: `$CLAUDE_PLUGIN_DATA/<project hash>/state.json` (falls back to `~/.cache/nsit/`). Deleting it loses nothing that matters.
+**Outside your project**, a small cache, never text from the conversation: `$CLAUDE_PLUGIN_DATA/<project hash>/` (falls back to `~/.cache/nsit/`). `state.json` holds flags ("Claude just asked a question"), how many times each rule was broken (by rule id), and one-time allows; `journal.jsonl` holds failed command families and error classes (`{"family":"npm test","class":"wrong package manager",…}`), at most 200 lines, rotated once. Deleting it only resets the break counts.
 
 ## Network and model calls
 
@@ -86,7 +86,10 @@ nsit lint
 
 --ends kinds: branch_merged=<branch>  released=<version>  date_after=YYYY-MM-DD
               file_exists=<path>  file_absent=<path>  commit_matches=<words>
+remember/edit also take --blocks "<command>" and --blocks-path "<glob>": what the rule rules out
 ```
+
+And one slash command, for you only (Claude cannot run it): `/never-say-it-twice:allow <id> once` lifts a refused rule for one action.
 
 ## Develop
 
