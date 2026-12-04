@@ -11,7 +11,7 @@ description: Keep a project decision, convention, correction or answer to your q
 
 - **Rule**: one imperative sentence a newcomer can follow: "Use pnpm for every command (tests: `pnpm test`), not npm".
 - **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask.
-- **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat.
+- **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
 - **Role**: `user`, or `user, citing the tech lead`. Never a personal name.
 - **Where**: the whole project by default. Add `--paths "src/api/**"` only when the rule is about one folder.
 - **Never** put a password, token, key or other credential in any field. Describe it instead ("the staging password, kept outside the repo"). `nsit` refuses a value that looks secret.

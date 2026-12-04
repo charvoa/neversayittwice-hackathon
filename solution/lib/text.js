@@ -10,7 +10,7 @@ const STANDING =
   '- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, ' +
   'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
   '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
-  'The role is "user" (or "user, citing the tech lead"), never a personal name. Paraphrase; do not quote the chat.\n' +
+  'The role is "user" (or "user, citing the tech lead"), never a personal name. Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
   '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
   '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
   'It is the only way to change project memory: Write/Edit into .claude/ is refused. The remember skill has the details.';
