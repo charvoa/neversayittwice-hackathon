@@ -13,7 +13,7 @@ description: Keep a project decision, convention, correction or answer to your q
 - **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask.
 - **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
 - **Role**: `user`, or `user, citing the tech lead`. Never a personal name.
-- **Where**: the whole project by default. Add `--paths "src/api/**"` only when the rule is about one folder.
+- **Where**: the whole project by default. Add `--paths "src/api/**"` when the rule is about one folder: it then loads only when files there are touched, and the plugin reminds whoever edits a file there (subagents too). `nsit remember` refuses a rule that names one folder without `--paths`; pass `--scope "the whole project"` only if it really applies everywhere.
 - **When it ends**: if the rule holds only until something happens ("until the redesign branch merges", "until we ship v2", "until 31 January"), add the end so the plugin retires the rule by itself when it happens (it removes the line and records it in HISTORY.md):
   - `--ends branch_merged=<exact branch name>` (a normal merge, a squash merge or deleting the branch all count)
   - `--ends released=<version>` (e.g. `released=v2`: the package version, a tag or a CHANGELOG heading reaching it)
@@ -48,6 +48,7 @@ Say in one line what you kept and where ("Kept in CLAUDE.md: use pnpm, not npm, 
 ## Other commands
 
 - `nsit forget <ref> --why "…"`: a rule no longer applies. It moves to HISTORY.md with the reason.
+- `nsit move <ref> --paths "src/api/**"`: a project-wide line that only applies to one folder moves to that folder's rule file (no copy left behind). SessionStart proposes these moves; do them.
 - `nsit lint`: checks every instruction file for missing reasons or provenance, duplicates, contradictions and secrets.
 
 Do not Write or Edit `.claude/rules/memory/` or `.claude/memory/` yourself: Claude Code refuses writes into `.claude/`, and `nsit` writes the full line format for you. A rule added straight to CLAUDE.md without that format is refused for the same reason.

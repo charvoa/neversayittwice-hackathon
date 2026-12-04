@@ -7,6 +7,7 @@ const git = require('./git');
 const { findSecrets } = require('./secrets');
 const { rank, conflicts } = require('./similarity');
 const conditions = require('./conditions');
+const scope = require('./scope');
 
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
@@ -15,6 +16,7 @@ const USAGE = `usage:
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
               file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
   nsit forget <m:id | file:line> --why W
+  nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
 function parseArgs(argv) {
@@ -99,6 +101,14 @@ function cmdSimilar(pos, opt, out) {
 
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();
+  if (!str(opt.paths) && !str(opt.scope)) {
+    const glob = scope.folderScope(dir, str(opt.rule));
+    if (glob) {
+      out(`not added: this rule names one folder (${glob.replace(/\/\*\*$/, '')}). If it only applies there, run the same command with --paths "${glob}" ` +
+        '(it then loads only when files there are touched). If it really applies everywhere, run it again with --scope "the whole project".');
+      return 3;
+    }
+  }
   const { text, paths, l } = buildLine(opt, lines.newId(), dir);
   if (opt.new !== true) {
     const hits = rank(l.rule + ', because ' + l.because, store.entries(dir)).filter((m) => m.kind !== 'related');
@@ -138,6 +148,24 @@ function cmdForget(pos, opt, out) {
   return 0;
 }
 
+function cmdMove(pos, opt, out) {
+  const ref = pos[1];
+  const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
+  if (!ref || !paths) fail(2, USAGE);
+  const dir = projectDir();
+  const e = store.find(dir, ref);
+  let text = e.text;
+  const p = e.id && lines.parse(e.text);
+  if (p) {
+    const l = { ...p, scope: paths.join(', ') };
+    if (p.ends) { l.ends = conditions.endsOf(e.text); delete l.endsText; if (p.endsText) l.endsText = p.endsText; }
+    text = lines.format(l);
+  }
+  const r = store.move(dir, ref, paths, text);
+  out(`moved ${r.from} → ${r.to}:${r.line}; it now loads only when files under ${paths.join(', ')} are touched (recorded in ${store.HISTORY})`);
+  return 0;
+}
+
 function lintProblems(dir) {
   const problems = [];
   const all = store.entries(dir);
@@ -170,7 +198,7 @@ function cmdLint(pos, opt, out) {
 
 function main(argv, out = (s) => process.stdout.write(s + '\n')) {
   const { pos, opt } = parseArgs(argv);
-  const cmds = { similar: cmdSimilar, remember: cmdRemember, edit: cmdEdit, forget: cmdForget, lint: cmdLint };
+  const cmds = { similar: cmdSimilar, remember: cmdRemember, edit: cmdEdit, forget: cmdForget, move: cmdMove, lint: cmdLint };
   const fn = cmds[pos[0]];
   if (!fn) { out(USAGE); return 2; }
   try {

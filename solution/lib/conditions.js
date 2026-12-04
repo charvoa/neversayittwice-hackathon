@@ -238,7 +238,9 @@ function sweep(dir) {
     const ends = endsOf(e.text);
     if (!ends) continue;
     const p = lines.parse(e.text);
-    const r = evaluate(dir, ends, { since: p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null, memo: m });
+    const since = p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null;
+    const key = `r:${ends.kind}=${ends.value}@${ends.tip || ''}@${since || ''}`;
+    const r = memo(m, key, () => evaluate(dir, ends, { since, memo: m }));
     if (r.met !== true) continue;
     try {
       store.forget(dir, `m:${e.id}`, { why: `its end condition was met: ${r.why}` });

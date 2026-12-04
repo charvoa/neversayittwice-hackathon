@@ -109,9 +109,10 @@ function scriptFix(dir, a, scripts) {
   return { name: null, why: `the ${a.name} script no longer exists in package.json` };
 }
 
-function pathFix(dir, a) {
+function pathFix(dir, a, memo = {}) {
   const p = a.name.replace(/\/$/, '');
-  const log = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300']);
+  if (!('renames' in memo)) memo.renames = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300']);
+  const log = memo.renames;
   if (log) {
     let sha = null;
     for (const row of log.split('\n')) {
@@ -135,7 +136,8 @@ function withReplaced(text, from, to) {
 }
 
 // Every instruction line with a missing anchor, and what should replace it.
-function stale(dir) {
+function stale(dir, max = Infinity) {
+  const memo = {};
   const pkg = readJson(dir, 'package.json');
   const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
   const make = makeTargets(dir);
@@ -151,7 +153,7 @@ function stale(dir) {
       let f;
       if (a.kind === 'script') f = scriptFix(dir, a, scripts);
       else if (a.kind === 'make') { const n = closest(a.name, [...make]); f = { name: n, why: `make target ${a.name} no longer exists` + (n ? `; ${n} is the closest` : '') }; }
-      else f = pathFix(dir, a);
+      else f = pathFix(dir, a, memo);
       let to = f.name == null ? null : (a.kind === 'path' ? f.name : a.raw.replace(a.name, f.name));
       const pm = pkg && typeof pkg.packageManager === 'string' ? /^(npm|pnpm|yarn|bun)@/.exec(pkg.packageManager) : null;
       if (to && a.kind === 'script' && pm && pm[1] !== a.runner) {
@@ -162,6 +164,7 @@ function stale(dir) {
       out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -172,7 +175,7 @@ function sq(s) {
 
 // What SessionStart says about stale lines (at most 3, each with the command to run).
 function staleText(dir, max = 3) {
-  const found = stale(dir).slice(0, max);
+  const found = stale(dir, max);
   if (!found.length) return null;
   const rows = found.map((s) => {
     const where = `${s.file}:${s.line}`;

@@ -6,6 +6,8 @@ const shell = require('../shell');
 const lines = require('../lines');
 const { findSecrets } = require('../secrets');
 const { P } = require('../text');
+const state = require('../state');
+const moment = require('../moment');
 
 function answer(permissionDecision, permissionDecisionReason) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } };
@@ -86,10 +88,30 @@ function write(tool, ti, { dir }) {
   return null;
 }
 
+function remind(input, file, { dir }) {
+  const st = state.load(dir);
+  const text = moment.forEdit(dir, st, input, file);
+  if (!text) return null;
+  state.save(dir, st);
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } };
+}
+
 module.exports = function preToolUse(input, ctx) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
   if (tool === 'Bash') return bash(ti, ctx);
-  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') return write(tool, ti, ctx);
+  if (tool === 'Agent' || tool === 'Task') {
+    const st = state.load(ctx.dir);
+    moment.noteAgent(st, ti.prompt);
+    state.save(ctx.dir, st);
+    return null;
+  }
+  const file = ti.file_path || ti.notebook_path;
+  if (!file) return null;
+  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') {
+    const guard = write(tool, ti, ctx);
+    if (guard || isInstruction(relPath(ctx.dir, file))) return guard;
+  }
+  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') return remind(input, file, ctx);
   return null;
 };

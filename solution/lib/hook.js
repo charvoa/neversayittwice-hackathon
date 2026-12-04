@@ -9,6 +9,7 @@ const HANDLERS = {
   PreToolUse: () => require('./events/preToolUse'),
   PostToolUse: () => require('./events/postToolUse'),
   Stop: () => require('./events/stop'),
+  SubagentStart: () => require('./events/subagentStart'),
 };
 
 function projectDir(input) {

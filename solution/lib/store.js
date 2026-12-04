@@ -198,4 +198,13 @@ function forget(dir, ref, { why, date } = {}) {
   return { file: e.file, line: e.line, old: e.text };
 }
 
-module.exports = { CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
+function move(dir, ref, paths, newText, { date } = {}) {
+  const e = find(dir, ref);
+  if (e.file.startsWith('.claude/rules/memory/') && e.paths && e.paths.join() === paths.join()) throw new Error(`${e.file} already applies to ${paths.join(', ')}`);
+  const r = addScopedLine(dir, paths, newText == null ? e.text : newText);
+  setLine(dir, e, null);
+  appendHistory(dir, `- ${date || today()}: moved from ${e.file} to ${r.file}: ${quote(e.text)}. Why: it only applies to ${paths.join(', ')}`);
+  return { from: e.file, to: r.file, line: r.line };
+}
+
+module.exports = { move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };

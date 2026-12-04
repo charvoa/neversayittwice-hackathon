@@ -213,6 +213,8 @@ test('every hook answers in under 150 ms at p95', () => {
     ['PreToolUse', fixture('pre-edit', e)],
     ['PostToolUse', fixture('post-bash-subagent', e)],
     ['Stop', fixture('stop', e)],
+    ['PreToolUse', fixture('pre-agent', e)],
+    ['SubagentStart', fixture('subagent-start', e)],
   ];
   const p95of = (ev, input) => {
     const times = [];
@@ -227,4 +229,30 @@ test('every hook answers in under 150 ms at p95', () => {
     if (p95 >= 150) p95 = p95of(ev, input);
     assert.ok(p95 < 150, `${ev} p95 ${p95.toFixed(1)} ms`);
   }
+});
+
+test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a git repo answers in under 1.5 s', () => {
+  const { execFileSync } = require('node:child_process');
+  const lines = require('../lib/lines');
+  const e = env();
+  const g = (...a) => execFileSync('git', a, { cwd: e.dir, stdio: 'ignore', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@t.invalid', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@t.invalid' } });
+  fs.writeFileSync(path.join(e.dir, 'package.json'), JSON.stringify({ version: '1.0.0', scripts: { test: 'x', build: 'y' } }));
+  const base = { because: 'reasons here', role: 'user', date: '2026-12-04', situation: 'set up for the timing test' };
+  const top = [], scoped = [];
+  for (let i = 0; i < 100; i++) {
+    const ends = [{ kind: 'branch_merged', value: 'feature-' + (i % 5) }, { kind: 'released', value: 'v9' }, { kind: 'date_after', value: '2999-01-01' }, null][i % 4];
+    top.push(lines.format({ ...base, rule: `Rule ${i}: run \`npm run build\` and see \`src/lib/f${i}.ts\``, scope: 'the whole project', id: 't' + String(i).padStart(5, '0'), ends }));
+    scoped.push(lines.format({ ...base, rule: `Folder rule ${i} for the api`, scope: 'src/api/**', id: 's' + String(i).padStart(5, '0') }));
+  }
+  fs.writeFileSync(path.join(e.dir, 'CLAUDE.md'), SANDBOX_MD + '\n## Project memory\n\n' + top.join('\n') + '\n');
+  fs.mkdirSync(path.join(e.dir, '.claude/rules/memory'), { recursive: true });
+  fs.writeFileSync(path.join(e.dir, '.claude/rules/memory/src-api.md'), '---\npaths:\n  - "src/api/**"\n---\n\n' + scoped.join('\n') + '\n');
+  g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'x');
+  for (let b = 0; b < 5; b++) g('branch', 'feature-' + b);
+  const times = [];
+  for (let i = 0; i < 3; i++) times.push(hook('SessionStart', fixture('session-start', e), e).ms);
+  const best = Math.min(...times);
+  assert.ok(best < 1500, `SessionStart ${times.map((t) => t.toFixed(0)).join('/')} ms`);
+  const r = hook('SessionStart', fixture('session-start', e), e);
+  assert.doesNotMatch(ctx(r), /Folder rule \d+/, 'never scoped text in the briefing');
 });
