@@ -58,12 +58,12 @@ test('a renamed package script: the line, the missing anchor and its replacement
   assert.equal(s[0].fix.text, '- Run unit tests with `npm run test`.');
 });
 
-test('no git: the closest script name is offered instead', () => {
+test('no git: the missing script is reported, with no guessed replacement', () => {
   const dir = project({ withGit: false });
   put(dir, 'package.json', pkg({ test: 'node --test' }));
   const s = anchors.stale(dir);
   assert.equal(s.length, 1);
-  assert.equal(s[0].fix.to, 'npm run test');
+  assert.equal(s[0].fix.to, null, 'a close name is a guess, not a proof');
   assert.match(s[0].fix.why, /no longer exists/);
 });
 

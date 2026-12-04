@@ -11,10 +11,12 @@ const lines = require('./lines');
 const PM_BUILTIN = new Set(['install', 'i', 'add', 'remove', 'rm', 'uninstall', 'update', 'up', 'upgrade', 'dlx', 'exec', 'x', 'why',
   'list', 'ls', 'outdated', 'init', 'create', 'publish', 'pack', 'link', 'unlink', 'audit', 'ci', 'config', 'store', 'env', 'info',
   'view', 'run', 'install-test', 'prune', 'dedupe', 'import', 'rebuild', 'patch', 'fetch', 'setup', 'self-update', 'login', 'logout',
-  'version', 'help', 'cache', 'bin', 'root', 'workspace', 'workspaces', 'global', 'licenses', 'node', 'set', 'get']);
+  'version', 'help', 'cache', 'bin', 'root', 'workspace', 'workspaces', 'global', 'licenses', 'node', 'set', 'get', 'approve-builds',
+  'recursive', 'deploy', 'doctor', 'pm', 'outdated', 'unlink', 'plugin', 'constraints', 'dedupe', 'search', 'test', 'start']);
 
 function isPathLike(s) {
-  if (/\s|^-|^@|:\/\/|[*?{}[\]$<>|;&=]/.test(s) || /^\.?\.?\/$/.test(s)) return false;
+  // ~/… and /… are outside the project: never anchors.
+  if (/\s|^-|^@|^~|^\/|:\/\/|[*?{}[\]$<>|;&=]/.test(s) || /^\.?\.?\/$/.test(s)) return false;
   if (!/[A-Za-z]/.test(s)) return false;
   return /\//.test(s) || /\.[A-Za-z][\w]{0,5}$/.test(s);
 }
@@ -28,11 +30,12 @@ function extract(text) {
   for (const s of spans) {
     let m;
     if ((m = /^(npm|pnpm|yarn|bun)\s+run\s+([\w:.@/-]+)/.exec(s))) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
-    else if ((m = /^(npm|pnpm|yarn|bun)\s+(test|start)\b/.exec(s))) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
-    else if ((m = /^(pnpm|yarn|bun)\s+([\w:.-]+)/.exec(s)) && !PM_BUILTIN.has(m[2])) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
+    else if ((m = /^(npm|pnpm|yarn|bun)\s+(test|start)(?![\w:.-])/.exec(s))) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
+    // `pnpm X` may be a script or a local binary (tsc, vitest): only git can say it was a script (implicit).
+    else if ((m = /^(pnpm|yarn|bun)\s+([a-z][\w:.-]*)/.exec(s)) && !PM_BUILTIN.has(m[2])) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1], implicit: true });
     else if ((m = /^make\s+([\w.-]+)/.exec(s))) add({ kind: 'make', name: m[1], raw: m[0] });
     else if (/^(npm|pnpm|yarn|bun|make|git|node|npx)\b/.test(s)) continue;
-    else if (isPathLike(s)) add({ kind: 'path', name: s.replace(/^\.\//, '').replace(/[.,:;]+$/, ''), raw: s, ticked: true });
+    else if (isPathLike(s)) add({ kind: 'path', name: s.replace(/^\.\//, '').replace(/[.,:;]+$/, ''), raw: s, ticked: true, noslash: !s.includes('/') });
   }
   const bare = String(text).replace(/`[^`\n]*`/g, ' ').replace(/\b[a-z]+:\/\/\S+/gi, ' ');
   for (const m of bare.matchAll(/(?:^|[\s("'])((?:\.\/)?[A-Za-z_][\w.-]*(?:\/[\w.-]+)+\/?)/g)) {
@@ -60,8 +63,16 @@ function exists(dir, file, p) {
 }
 
 // A bare path is only an anchor when its first folder is real (so "and/or" is never one).
-function checkable(dir, file, a) {
-  if (a.kind !== 'path' || a.ticked) return true;
+function checkable(dir, file, a, memo) {
+  if (a.kind !== 'path') return true;
+  // `Next.js`, `README.md`, `.env`: a word with a dot is a file only if git ever had it.
+  if (a.noslash) {
+    const own = path.dirname(file) === '.' ? a.name : path.dirname(file) + '/' + a.name;
+    const k = 'known:' + own;
+    if (!(k in memo)) memo[k] = !!git.run(dir, ['log', '-1', '--format=%H', '--', a.name, own]);
+    return memo[k];
+  }
+  if (a.ticked) return true;
   const first = a.name.split('/')[0];
   return fs.existsSync(path.join(dir, first)) || fs.existsSync(path.join(dir, path.dirname(file), first));
 }
@@ -89,24 +100,24 @@ function closest(name, names) {
   return score <= Math.max(2, Math.floor(name.length / 3)) ? best : null;
 }
 
-function scriptsAt(dir, rev) {
-  const t = git.run(dir, ['show', `${rev}:package.json`]);
+function scriptsAt(dir, rev, pkgFile) {
+  const t = git.run(dir, ['show', `${rev}:${pkgFile}`]);
   try { return (JSON.parse(t) || {}).scripts || {}; } catch { return {}; }
 }
 
-function scriptFix(dir, a, scripts) {
-  const c = git.run(dir, ['log', '-1', '--format=%H', `-S"${a.name}"`, '--', 'package.json']);
+// What replaced a missing script: only what git proves (the same command under a new name). No closest-name guess.
+// proven: false when git does not show the script was ever there (for `pnpm X`, X is then a binary, not a script).
+function scriptFix(dir, a, scripts, pkgFile) {
+  const c = git.run(dir, ['log', '-1', '--format=%H', `-S"${a.name}"`, '--', pkgFile]);
   if (c) {
-    const before = scriptsAt(dir, `${c}^`), after = scriptsAt(dir, c);
+    const before = scriptsAt(dir, `${c}^`, pkgFile), after = scriptsAt(dir, c, pkgFile);
     if (before[a.name] != null && after[a.name] == null) {
       const to = Object.keys(after).find((k) => before[k] == null && after[k] === before[a.name] && scripts[k] != null);
-      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}`, situation: `fixed after a package script was renamed to ${to}` };
-      return { name: null, why: `the ${a.name} script was removed from package.json at commit ${short(c)}` };
+      if (to) return { proven: true, name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}`, situation: `fixed after a package script was renamed to ${to}` };
+      return { proven: true, name: null, why: `the ${a.name} script was removed from ${pkgFile} at commit ${short(c)}` };
     }
   }
-  const near = closest(a.name, Object.keys(scripts));
-  if (near) return { name: near, why: `the ${a.name} script no longer exists in package.json; ${near} is the closest script`, situation: `fixed after the package.json scripts changed` };
-  return { name: null, why: `the ${a.name} script no longer exists in package.json` };
+  return { proven: false, name: null, why: `the ${a.name} script no longer exists in ${pkgFile}` };
 }
 
 function pathFix(dir, a, memo = {}) {
@@ -136,23 +147,37 @@ function withReplaced(text, from, to) {
 }
 
 // Every instruction line with a missing anchor, and what should replace it.
+// The package.json that governs an instruction file: the nearest one at or above its folder (monorepos).
+function nearestPkg(dir, file, memo) {
+  let d = file.startsWith('.claude/') ? '.' : path.dirname(file);
+  for (;;) {
+    const f = d === '.' ? 'package.json' : d + '/package.json';
+    if (!(('pkg:' + f) in memo)) memo['pkg:' + f] = readJson(dir, f);
+    if (memo['pkg:' + f]) return { file: f, pkg: memo['pkg:' + f] };
+    if (d === '.') return { file: 'package.json', pkg: null };
+    d = path.dirname(d);
+  }
+}
+
 function stale(dir, max = Infinity) {
   const memo = {};
-  const pkg = readJson(dir, 'package.json');
-  const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
   const make = makeTargets(dir);
   const out = [];
   for (const e of store.entries(dir)) {
     const text = e.id ? lines.visible(e.text) : e.text;
+    const { file: pkgFile, pkg } = nearestPkg(dir, e.file, memo);
+    const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
     for (const a of extract(text.replace(/\(([^()]*)\)\s*$/, ''))) {
       let missing = false;
       if (a.kind === 'script') missing = !!scripts && scripts[a.name] == null;
       else if (a.kind === 'make') missing = !!make && !make.has(a.name);
-      else if (a.kind === 'path') missing = checkable(dir, e.file, a) && !exists(dir, e.file, a.name);
+      else if (a.kind === 'path') missing = checkable(dir, e.file, a, memo) && !exists(dir, e.file, a.name);
       if (!missing) continue;
       let f;
-      if (a.kind === 'script') f = scriptFix(dir, a, scripts);
-      else if (a.kind === 'make') { const n = closest(a.name, [...make]); f = { name: n, why: `make target ${a.name} no longer exists` + (n ? `; ${n} is the closest` : '') }; }
+      if (a.kind === 'script') {
+        f = scriptFix(dir, a, scripts, pkgFile);
+        if (a.implicit && !f.proven) continue; // `pnpm tsc`: a binary, not a missing script
+      } else if (a.kind === 'make') f = { name: null, why: `make target ${a.name} no longer exists in the Makefile` };
       else f = pathFix(dir, a, memo);
       let to = f.name == null ? null : (a.kind === 'path' ? f.name : a.raw.replace(a.name, f.name));
       const pm = pkg && typeof pkg.packageManager === 'string' ? /^(npm|pnpm|yarn|bun)@/.exec(pkg.packageManager) : null;
