@@ -6,6 +6,7 @@ const { findSecrets } = require('../secrets');
 const T = require('../text');
 const expiry = require('../expiry');
 const guard = require('../guard');
+const usage = require('../usage');
 
 const QUESTION_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -22,6 +23,7 @@ module.exports = function userPromptSubmit(input, { dir }) {
     return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: granted } };
   }
 
+  try { usage.mark(dir, st, input); } catch { /* counts are a cache */ }
   const ended = expiry.sweepIfDue(dir, st);
   if (ended) parts.push(ended);
   const said = expiry.saidEnded(dir, prompt);

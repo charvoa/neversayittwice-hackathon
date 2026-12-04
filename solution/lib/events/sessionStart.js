@@ -4,6 +4,7 @@ const expiry = require('../expiry');
 const anchors = require('../anchors');
 const moment = require('../moment');
 const scope = require('../scope');
+const usage = require('../usage');
 const { STANDING } = require('../text');
 const fs = require('node:fs');
 
@@ -43,6 +44,9 @@ module.exports = function sessionStart(input, { dir }) {
       'rule file now (one move, no copy left behind; the user accepts it), so it loads only where it applies, and tell the user in one line:\n' +
       moves.map((m) => `- ${m.file}:${m.line} only applies to ${m.glob.replace(/\/\*\*$/, '')}: \`nsit move ${m.id ? 'm:' + m.id : m.file + ':' + m.line} --paths "${m.glob}"\``).join('\n'));
   }
+  let idle = null;
+  try { idle = usage.sessionStart(dir, st, input.source); } catch { /* never block the session */ }
+  if (idle) parts.push(idle);
   state.save(dir, st);
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: parts.join('\n\n') } };
 };

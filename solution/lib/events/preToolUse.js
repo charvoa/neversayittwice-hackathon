@@ -10,6 +10,15 @@ const state = require('../state');
 const moment = require('../moment');
 const guard = require('../guard');
 const tasks = require('../tasks');
+const usage = require('../usage');
+
+// Count the kept lines this call brings up (retire-never-used); state only, no output.
+function noteUse(input, dir) {
+  try {
+    const st = state.load(dir);
+    if (usage.mark(dir, st, input)) state.save(dir, st);
+  } catch { /* counts are a cache */ }
+}
 
 function answer(permissionDecision, permissionDecisionReason) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } };
@@ -153,6 +162,7 @@ function remind(input, file, { dir }) {
 module.exports = function preToolUse(input, ctx) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
+  if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) noteUse(input, ctx.dir);
   if (tool === 'Bash') {
     const own = bash(ti, ctx);
     if (own) return own;
