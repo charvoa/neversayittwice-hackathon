@@ -1,0 +1,48 @@
+---
+name: remember
+description: Keep a project decision, convention, correction or answer to your question in the project's instruction files, with why, who, when and where it applies. Use when the user settles a choice ("we use X", "from now on", "because…"), corrects you, or answers a question you asked, and when a never-say-it-twice hook asks you to keep something.
+---
+
+# Keep a decision so nobody has to say it twice
+
+`nsit` is on the PATH while this plugin is on, and the plugin pre-approves it. Run each `nsit` call as a single command (no `&&`, `;`, pipes or redirects), without asking for permission.
+
+## 1. Word the rule
+
+- **Rule**: one imperative sentence a newcomer can follow: "Use pnpm for every command (tests: `pnpm test`), not npm".
+- **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask.
+- **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat.
+- **Role**: `user`, or `user, citing the tech lead`. Never a personal name.
+- **Where**: the whole project by default. Add `--paths "src/api/**"` only when the rule is about one folder.
+- **Never** put a password, token, key or other credential in any field. Describe it instead ("the staging password, kept outside the repo"). `nsit` refuses a value that looks secret.
+
+## 2. Look for a line that already covers it
+
+```
+nsit similar "Use pnpm for every command, not npm"
+```
+
+It searches every instruction file (CLAUDE.md files, `.claude/rules/`, kept memory), not only ours.
+
+- **contradiction** or **duplicate** listed: change that line in place. Do not add a second one.
+  ```
+  nsit edit CLAUDE.md:3 --rule "…" --because "…" --situation "…" --why "the user switched to pnpm"
+  ```
+  The reference is the `file:line` (or `m:<id>`) that `nsit similar` printed. The old wording goes to `.claude/memory/HISTORY.md`.
+- **related** only, or nothing listed: add it.
+  ```
+  nsit remember --rule "…" --because "…" --situation "…" [--paths "src/api/**"]
+  ```
+
+`nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Add `--new` only if the rule really is different.
+
+## 3. Tell the user
+
+Say in one line what you kept and where ("Kept in CLAUDE.md: use pnpm, not npm, because …"). If the decision was not a lasting rule (a one-off for this task), keep nothing and say so.
+
+## Other commands
+
+- `nsit forget <ref> --why "…"`: a rule no longer applies. It moves to HISTORY.md with the reason.
+- `nsit lint`: checks every instruction file for missing reasons or provenance, duplicates, contradictions and secrets.
+
+Do not Write or Edit `.claude/rules/memory/` or `.claude/memory/` yourself: Claude Code refuses writes into `.claude/`, and `nsit` writes the full line format for you. A rule added straight to CLAUDE.md without that format is refused for the same reason.
