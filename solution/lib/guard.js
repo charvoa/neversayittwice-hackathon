@@ -283,6 +283,7 @@ function grant(dir, st, prompt) {
 // --- Corrections ----------------------------------------------------------------------------------------------
 const CORRECTION_RE = /^\s*(no|nope|actually|wrong)\b[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bwe (don'?t|do not|never) use\b|\bwe use\b[^.?!]{1,60}\bnot\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
 
+const STRONG_RE = /^\s*(no|nope|actually|wrong)\b[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
 function isCorrection(prompt) { return CORRECTION_RE.test(String(prompt || '')); }
 
 function agrees(prompt, m) {
@@ -299,6 +300,7 @@ function agrees(prompt, m) {
 function correction(dir, st, prompt) {
   if (!isCorrection(prompt)) return null;
   const hits = store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => agrees(prompt, m)).slice(0, 2);
+  if (!hits.length && !STRONG_RE.test(String(prompt))) return null;
   if (!hits.length) return { lesson: true, text: P + 'this message corrects you. Keep the lesson with its reason so it is not repeated: what to do here (not what went wrong), ' +
     'because <the user\'s reason>: `nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it). ' +
     'Add `--blocks \'<command>\'` when the lesson rules out a command, `--blocks-path \'<glob>\'` when it rules out editing some files.' };
