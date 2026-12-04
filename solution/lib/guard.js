@@ -13,16 +13,20 @@ const SW = require('./shellwrites');
 const { matches } = require('./scope');
 const sim = require('./similarity');
 const { P } = require('./text');
+const C = require('./content');
 
 const NEG = /\b(never|not|don'?t|do not|doesn'?t|must not|mustn'?t|avoid|instead of|rather than|stop)\b/i;
 const LEAVE = /\bleave\b[\s\S]*\b(alone|untouched|as it is|as is)\b|\bread-only\b|\buntouched\b|\boff-limits\b|\bhands off\b/i;
 const EDIT_CUE = /\b(edit|edits|editing|edited|hand-edit|touch|touched|untouched|modify|modifies|change|changes|write|writes|overwrite|delete|remove|alone|rename|move|read-only|off-limits)\b/i;
 const STOPW = new Set(['in', 'on', 'at', 'the', 'a', 'an', 'here', 'there', 'because', 'unless', 'without', 'for', 'with', 'against', 'by', 'to', 'or', 'and', 'ever', 'again', 'anymore', 'locally', 'now', 'is', 'are', 'it', 'this', 'that']);
+const RUN_ONLY = /\b(run|runs|running|execute|invoke)\b/i;
 const RUN_CUE = /\b(run|runs|running|execute|call|invoke|use)\b/i;
 const HARD = /\bnever\b|\bleave\b[\s\S]*\b(alone|untouched)\b|\boff-limits\b|\b(do not|don'?t) (ever )?touch\b|\bmust not\b|\bmustn'?t\b|\bunder no circumstances\b/i;
 const CLI = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pip', 'pip3', 'poetry', 'uv', 'pipenv', 'conda', 'docker', 'kubectl', 'terraform', 'prisma']);
 const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const BOUNDARY = /[,;:.(—]|\s-\s/g;
+// Words after an import verb or a negation that are never a package name.
+const BARE_SKIP = /^(it|them|any|anything|something|one|a|an|its|their|our|your|only|just|always|never|be|do|run|use|edit|touch|change|write|commit|push|add|import|so|more|less|all|every|each|yet|ask|asking|too|much|many|that|this|these|those|what|how|when|where|why|who|by|hand|manually|directly|again|here|there|over|before|after|unless|until|without|with|from|of|as|if|or|and|but)$/i;
 const GRANT_TTL_MS = 60 * 60 * 1000;
 
 function ruleText(entry) {
@@ -83,12 +87,13 @@ const QUALIFIED = /\b(?:in|on|to|into|against|from)\s+(?:the\s+)?(?:ci|cd|main|m
 
 // Matchers a line's own words imply. own: the line is the person's own (unmarked), so only an explicit,
 // unqualified object counts: no pronoun fallback ("edit them"), no qualifier.
-function derive(text, dir, { own = false } = {}) {
+function deriveAll(text, dir, { own = false } = {}) {
   const raw = String(text || '');
-  if (CONDITIONAL.test(raw)) return { bash: [], paths: [] };
-  if (own && QUALIFIED.test(raw.split(/;|\s[—–-]\s|,?\s+because\b|,?\s+since\b|:\s/i)[0])) return { bash: [], paths: [] };
+  const none = { bash: [], paths: [], imports: [], code: [] };
+  if (CONDITIONAL.test(raw)) return none;
+  if (own && QUALIFIED.test(raw.split(/;|\s[—–-]\s|,?\s+because\b|,?\s+since\b|:\s/i)[0])) return none;
   const masked = mask(raw);
-  const bash = [], paths = [];
+  const bash = [], paths = [], imports = [], code = [];
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
   for (const m of raw.matchAll(/`([^`]+)`/g)) {
     const span = m[1].trim();
@@ -96,6 +101,11 @@ function derive(text, dir, { own = false } = {}) {
     const { start, end } = clauseAt(masked, m.index);
     const clause = raw.slice(start, end);
     const pathy = !/\s/.test(span) && (span.includes('/') || /[*?]/.test(span));
+    // a package or a code token named in a ban: checked against the code an edit adds (imports / calls only)
+    if (!pathy && !EDIT_CUE.test(clause.replace(/`[^`]*`/g, ''))) {
+      if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, ''))) add(imports, span);
+      if (C.isCodeToken(span)) add(code, span);
+    }
     if (pathy && EDIT_CUE.test(clause)) add(paths, toGlob(dir, span));
     else if (pathy && RUN_CUE.test(clause)) add(bash, words(span));
     else if (!pathy && looksLikeCommand(span)) add(bash, words(span));
@@ -112,6 +122,21 @@ function derive(text, dir, { own = false } = {}) {
     for (const x of after.trim().split(/\s+/).filter(Boolean)) { if (STOPW.has(x) || CLI.has(x)) break; ws.push(x); }
     add(bash, ws);
   }
+  // "never import moment", "don't use lodash": the bare word right after an import verb
+  for (const m of plain.matchAll(/\b(?:import|imports|importing|require|requires|use|using|add|install)\s+(?:the\s+|from\s+)?(@?[a-z][\w./@-]*)/gi)) {
+    const w = m[1].replace(/[.,;:]+$/, '');
+    const at = m.index;
+    if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w)) continue;
+    if (C.isPkgName(w) && !CLI.has(w) && isNegative(masked, raw, at)) add(imports, w);
+  }
+  // kept lines only: "use date-fns instead of moment", "…, never moment" (only ever matched against import specifiers)
+  if (!own) {
+    for (const m of plain.matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
+      const w = m[1].replace(/[.,;:]+$/, '');
+      if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w)) continue;
+      add(imports, w);
+    }
+  }
   const pathRe = /(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/?)*)(?=$|[\s,;:)]|\.(?:\s|$))/g;
   const pathsSeen = [];
   for (const m of plain.matchAll(pathRe)) {
@@ -121,12 +146,16 @@ function derive(text, dir, { own = false } = {}) {
     if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
   }
   // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
-  if (own) return { bash, paths };
+  if (own) return { bash, paths, imports, code };
   if (!paths.length && pathsSeen.length === 1 && NEG.test(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
   // a backticked path with "untouched" / "read-only" around it
   for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length) add(paths, toGlob(dir, m[1]));
-  return { bash, paths };
+  return { bash, paths, imports, code };
 }
+
+// The command and path matchers (the shape older callers know), and the content ones (imports, code tokens).
+function derive(text, dir, opts) { const d = deriveAll(text, dir, opts); return { bash: d.bash, paths: d.paths }; }
+function deriveContent(text, dir, opts) { const d = deriveAll(text, dir, opts); return { imports: d.imports, code: d.code }; }
 
 function keyOf(entry) {
   if (entry.id) return 'm:' + entry.id;
@@ -135,17 +164,19 @@ function keyOf(entry) {
 
 function matchersOf(entry, dir) {
   const { p, rule } = ruleText(entry);
-  const d = derive(rule, dir, { own: !entry.id });
+  const d = deriveAll(rule, dir, { own: !entry.id });
   const explicit = (p && p.guard) || (entry.id ? lines.guardOf((/<!--([\s\S]*?)-->/.exec(entry.text) || [])[1]) : null);
   if (explicit) {
     for (const b of explicit.bash) if (!d.bash.some((x) => x.join(' ') === b.join(' '))) d.bash.push(b);
     for (const g of explicit.paths) if (!d.paths.includes(g)) d.paths.push(g);
+    for (const x of explicit.imports || []) if (!d.imports.includes(x)) d.imports.push(x);
+    for (const x of explicit.code || []) if (!d.code.includes(x)) d.code.push(x);
   }
-  return { bash: d.bash, paths: d.paths, hard: !!(entry.id && p && HARD.test(rule)), key: keyOf(entry), rule, p, entry };
+  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule)), key: keyOf(entry), rule, p, entry };
 }
 
 function all(dir) {
-  return store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => m.bash.length || m.paths.length);
+  return store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => m.bash.length || m.paths.length || m.imports.length || m.code.length);
 }
 
 // --- Bash matching ------------------------------------------------------------------------------------------
@@ -320,6 +351,12 @@ function check(dir, st, input) {
     if (!file) return null;
     hits = ms.filter((m) => m.paths.length && pathHit(dir, file, m.paths));
     what = `this change to ${relTo(dir, file)}`;
+    if (!hits.length && (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && C.langOf(file) && !relTo(dir, file).startsWith('..')) {
+      // what the change adds: an import or a call a rule rules out
+      let desc = null;
+      hits = ms.filter((m) => { const d = (m.imports.length || m.code.length) ? C.hit(tool, ti, dir, m) : null; if (d && !desc) desc = d; return !!d; });
+      if (desc) what = `this change to ${relTo(dir, file)} (it ${desc})`;
+    }
   }
   if (!hits.length) return null;
   hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
@@ -388,4 +425,4 @@ function correction(dir, st, prompt) {
   return { lesson: false, text: P + out.join('\n') };
 }
 
-module.exports = { derive, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
+module.exports = { derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };

@@ -35,11 +35,16 @@ function dec(s) {
 function guardOf(metaRest) {
   const b = /(?:^|\s)bash:(\S+)/.exec(metaRest || '');
   const p = /(?:^|\s)path:(\S+)/.exec(metaRest || '');
-  if (!b && !p) return null;
-  return {
+  const im = /(?:^|\s)import:(\S+)/.exec(metaRest || '');
+  const co = /(?:^|\s)code:(\S+)/.exec(metaRest || '');
+  if (!b && !p && !im && !co) return null;
+  const out = {
     bash: b ? b[1].split(',').filter(Boolean).map((alt) => alt.split('+').map(dec).filter(Boolean)).filter((ws) => ws.length) : [],
     paths: p ? p[1].split(',').map(dec).filter(Boolean) : [],
   };
+  if (im) out.imports = im[1].split(',').map(dec).filter(Boolean);
+  if (co) out.code = co[1].split(',').map(dec).filter(Boolean);
+  return out;
 }
 
 function newId() {
@@ -62,6 +67,8 @@ function format(l) {
   if (l.ends && l.ends.tip) meta += ` tip:${l.ends.tip}`;
   if (l.guard && l.guard.bash && l.guard.bash.length) meta += ' bash:' + l.guard.bash.map((ws) => ws.map(enc).join('+')).join(',');
   if (l.guard && l.guard.paths && l.guard.paths.length) meta += ' path:' + l.guard.paths.map(enc).join(',');
+  if (l.guard && l.guard.imports && l.guard.imports.length) meta += ' import:' + l.guard.imports.map(enc).join(',');
+  if (l.guard && l.guard.code && l.guard.code.length) meta += ' code:' + l.guard.code.map(enc).join(',');
   return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
 }
 

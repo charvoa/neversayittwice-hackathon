@@ -15,8 +15,8 @@ const STANDING =
   '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
   'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
   'The role is who it came from ("user", "user, citing the tech lead", "Claude, after a failed command"), never a name; the reason is never "the user asked". Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
-  '- A rule that rules out a command or files ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/") is enforced: ' +
-  'put the ruled-out command in backticks, or add `--blocks \'<command>\'` / `--blocks-path \'<glob>\'`. A refusal from never-say-it-twice stands: ' +
+  '- A rule that rules out a command, files, a package or a call ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/", "never import `moment`") is enforced: ' +
+  'put it in backticks, or add `--blocks`, `--blocks-path`, `--blocks-import` or `--blocks-code`. A refusal from never-say-it-twice stands: ' +
   'do not try another way around it; only the person can lift it.\n' +
   '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
   '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
