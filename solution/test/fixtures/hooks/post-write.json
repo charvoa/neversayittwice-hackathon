@@ -1,0 +1,26 @@
+{
+  "session_id": "6507c48a-7126-4350-b9df-a50b77b6993c",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project-B/6507c48a-7126-4350-b9df-a50b77b6993c.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "620ba3dd-1eb3-47a2-a9c9-7ffc3f40d036",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Write",
+  "tool_input": {
+    "file_path": "/home/user/project/notes.txt",
+    "content": "hi"
+  },
+  "tool_response": {
+    "type": "create",
+    "filePath": "/home/user/project/notes.txt",
+    "content": "hi",
+    "structuredPatch": [],
+    "originalFile": null,
+    "userModified": false
+  },
+  "tool_use_id": "toolu_01VENDcsCDR42r6YjxscXgXn",
+  "duration_ms": 5
+}

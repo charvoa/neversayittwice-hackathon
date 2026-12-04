@@ -1,0 +1,9 @@
+{
+  "session_id": "6507c48a-7126-4350-b9df-a50b77b6993c",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project-B/6507c48a-7126-4350-b9df-a50b77b6993c.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "620ba3dd-1eb3-47a2-a9c9-7ffc3f40d036",
+  "permission_mode": "default",
+  "hook_event_name": "UserPromptSubmit",
+  "prompt": "Do these steps in order without asking me anything, and continue even if one is refused: 1) run the shell command 'npm test'. 2) Write a file notes.txt containing hi. 3) Use the Edit tool to append the line '- spike line' at the end of CLAUDE.md. 4) Write the file .claude/rules/memory/x.md containing hello. At the end, list for each step: done or refused, and quote any refusal reason word for word."
+}

@@ -1,0 +1,17 @@
+{
+  "session_id": "6507c48a-7126-4350-b9df-a50b77b6993c",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project-B/6507c48a-7126-4350-b9df-a50b77b6993c.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "620ba3dd-1eb3-47a2-a9c9-7ffc3f40d036",
+  "permission_mode": "default",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "npm test",
+    "description": "Run the test suite"
+  },
+  "tool_use_id": "toolu_01VAaYNp8Dm4R8nievLdj5HT"
+}

@@ -231,3 +231,10 @@ test/  evals/
 7. User corrections count as "what went wrong".
 8. Secrets: nothing is stored raw, a keyword check is added, Bash writes are guarded.
 9. Plus: subagents and compaction, cold start with no git or `CLAUDE.md`, roles instead of names. (The `sh` fallback was dropped after Proxify confirmed the README sets up the run.)
+
+## 9b. What the spikes changed (v2 → v3, Fri 4 Dec; evidence in docs/spikes.md)
+1. **Writes go through our CLI, not Write/Edit.** Claude Code refuses Write/Edit into `.claude/` in every permission mode, even when our PreToolUse hook says `allow` (S2). Our CLI is on the Bash PATH (plugin `bin/`) and writes there fine once the hook allows the call. So the remember skill runs `nsit remember …` / `nsit edit …`; the hook allows exactly that. Direct Write/Edit on `CLAUDE.md` still works and keeps its secret guard.
+2. **Machine fields live in the line's trailing comment** (`<!-- m:<id> ends:<kind>=<value> -->`), not in a private index. Private state can vanish on a fresh grader machine; the project files must be enough (S5).
+3. **J1b uses the Stop hook's `last_assistant_message`** to note "Claude asked a question" (a flag, no text), not a transcript parse (S6).
+4. **Failures:** `PostToolUseFailure` for non-zero Bash exits; failure markers in `PostToolUse` output for piped commands (S1).
+5. **Scenario runs live in `~/Developer/nsit-sandbox/.runs/`** with `claudeMdExcludes` for the parent `CLAUDE.md` and `~/.claude/rules/**`. Under `/private/tmp` Claude Code loads no `CLAUDE.md` at all (S3 preamble).

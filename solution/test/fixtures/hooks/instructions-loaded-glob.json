@@ -1,0 +1,17 @@
+{
+  "session_id": "a8914fa1-bec8-46ba-9e49-b0daaf5c79c7",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/a8914fa1-bec8-46ba-9e49-b0daaf5c79c7.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "c293a3db-bf63-4fe8-9b29-e596d9b9f6dd",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "InstructionsLoaded",
+  "file_path": "/home/user/project/.claude/rules/memory/api.md",
+  "memory_type": "Project",
+  "load_reason": "path_glob_match",
+  "globs": [
+    "src/api"
+  ],
+  "trigger_file_path": "/home/user/project/src/api/orders.ts"
+}

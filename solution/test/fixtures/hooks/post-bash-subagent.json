@@ -1,0 +1,27 @@
+{
+  "session_id": "caf07fa3-2cb3-4627-a181-0aa70e20080c",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/caf07fa3-2cb3-4627-a181-0aa70e20080c.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "ef112732-6923-4b3f-8d0d-d1bbbe188a0f",
+  "permission_mode": "default",
+  "agent_id": "a657e77973eafd550",
+  "agent_type": "Explore",
+  "effort": {
+    "level": "medium"
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "find /home/user/project/src/ui -type f",
+    "description": "List all files recursively in src/ui"
+  },
+  "tool_response": {
+    "stdout": "/home/user/project/src/ui/ProductCard.ts\n/home/user/project/src/ui/checkout/CheckoutPage.ts",
+    "stderr": "",
+    "interrupted": false,
+    "isImage": false,
+    "noOutputExpected": false
+  },
+  "tool_use_id": "toolu_011khfDuhrKkzki7q3r9d9hi",
+  "duration_ms": 170
+}

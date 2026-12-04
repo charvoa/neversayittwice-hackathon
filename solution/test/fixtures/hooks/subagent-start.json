@@ -1,0 +1,9 @@
+{
+  "session_id": "caf07fa3-2cb3-4627-a181-0aa70e20080c",
+  "transcript_path": "/home/user/.claude/projects/-home-user-project/caf07fa3-2cb3-4627-a181-0aa70e20080c.jsonl",
+  "cwd": "/home/user/project",
+  "prompt_id": "ef112732-6923-4b3f-8d0d-d1bbbe188a0f",
+  "agent_id": "a657e77973eafd550",
+  "agent_type": "Explore",
+  "hook_event_name": "SubagentStart"
+}
