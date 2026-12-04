@@ -5,27 +5,47 @@ const path = require('node:path');
 
 // A superset of the patterns ./check scans for.
 const PATTERNS = [
-  ['anthropic-or-openai-key', /sk-(ant-)?[A-Za-z0-9_-]{20,}/],
+  // sk-… keys always mix case and digits; "sk-learn-compatible" does not.
+  ['anthropic-or-openai-key', /sk-(ant-)?(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Z])[A-Za-z0-9_-]{20,}/],
   ['github-token', /(ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/],
+  ['gitlab-token', /glpat-[A-Za-z0-9_-]{20,}/],
   ['npm-token', /npm_[A-Za-z0-9]{30,}/],
   ['aws-key', /(AKIA|ASIA)[0-9A-Z]{16}/],
   ['slack-token', /xox[abprs]-[A-Za-z0-9-]{10,}/],
-  ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
-  ['url-credentials', /[a-z][a-z0-9+.-]*:\/\/[^/\s:@]+:[^/\s@]+@/i],
+  ['slack-webhook', /hooks\.slack\.com\/(services|workflows|triggers)\/[A-Za-z0-9/_-]{20,}/],
+  ['private-key', /-----BEGIN [A-Z ]*PRIVATE KEY( BLOCK)?-----/],
+  ['url-credentials', /[a-z][a-z0-9+.-]*:\/\/[^/\s:@]*:(?!\$)[^/\s@]+@/i],
   ['bearer-token', /[Bb]earer [A-Za-z0-9._~+/-]{20,}/],
+  ['basic-auth', /Authorization:\s*Basic\s+[A-Za-z0-9+/]{8,}={0,2}/i],
   ['google-key', /AIza[0-9A-Za-z_-]{35}/],
   ['stripe-key', /(sk|rk)_(live|test)_[A-Za-z0-9]{16,}/],
+  ['sendgrid-key', /SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}/],
+  ['azure-account-key', /AccountKey=[A-Za-z0-9+/]{20,}/],
   ['jwt', /eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}/],
+  // A password on a command line: curl -u user:pass, mysql -pPASS (a $VAR is not a value).
+  ['cli-password', /\bcurl\b[^\n]*\s(?:-u|--user)\s*=?\s*["']?[^\s:"'$]+:(?![$"'\s])[^\s"']{3,}|\bmysql(?:dump|admin)?\b[^\n]*\s-p(?![\s$"'])\S{3,}/],
 ];
 
-// "password is X", "token=X", "mot de passe : X" ...
-const KEYWORD_RE = /(?<![A-Za-z])(password|passwd|pwd|passphrase|secret|token|api[ _-]?key|access[ _-]?key|private[ _-]?key|mdp|mot de passe|credentials?)\s*(?:is|was|=|:|est|=>)\s*["'`]?([^\s"'`,;)]+)/gi;
+// NAME_PASSWORD=value, DB_SECRET=value ... (an env var whose name says what it holds).
+const ENV_ASSIGN_RE = /\b[A-Z0-9_]*(?:PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIALS?)(?:_?\d+)?\s*=\s*["']?([^\s"'`,;)]+)/g;
 
-function looksLikeValue(v) {
+// "password is X", "token=X", "mot de passe : X" ...
+const KEYWORD_RE = /(?<![A-Za-z])(password|passwd|pwd|passphrase|secret|token|api[ _-]?key|access[ _-]?key|private[ _-]?key|mdp|mot de passe|credentials?)["']?\s*(is|was|=|:|est|=>)\s*["'`]?([^\s"'`,;)]+)/gi;
+// After "password:" or "password=" even an all-lowercase word is a value ("correcthorsebatterystaple").
+const PASSWORD_WORD = /^(password|passwd|pwd|passphrase|mdp|mot de passe)$/i;
+
+const NOT_VALUE = /^(required|needed|set|stored|kept|managed|rotated|provided|available|missing|empty|secret|private|in|the|a|an|from|not|never|only|optional|mandatory|string|number|boolean|none|null|undefined|true|false|unset|redacted|placeholder|see|use|ask|env|environment|variable|vault|hidden|masked|generated|given|shared|same|different)$/i;
+
+// A reference to a value kept elsewhere, not the value: $VAR, ${VAR}, %VAR%, {{ secrets.X }}, <token>, process.env.X.
+function isReference(v) {
+  return /^(\$\{?[A-Za-z_]|%[A-Za-z_]+%|\{\{|<[^>]*>?$|process\.env\.|os\.environ|ENV\[|env\.)/.test(v);
+}
+
+function looksLikeValue(v, loose) {
   v = v.replace(/[.!?]+$/, '');
-  if (v.length < 4) return false;
-  if (/^(required|needed|set|stored|kept|managed|rotated|provided|available|missing|empty|secret|private|in|the|a|an|from|not|never|only)$/i.test(v)) return false;
+  if (v.length < 4 || isReference(v) || NOT_VALUE.test(v)) return false;
   if (/^[A-Z][A-Z0-9_]+$/.test(v) && /_/.test(v)) return false; // an env var name, not a value
+  if (loose && v.length >= 6 && /^[A-Za-z]+$/.test(v)) return true;
   return /\d/.test(v) || /[^A-Za-z]/.test(v) || (/[a-z]/.test(v) && /[A-Z]/.test(v) && v.length >= 8);
 }
 
@@ -37,6 +57,11 @@ function entropy(s) {
   return h;
 }
 
+// Made of words: ProductRecommendationCarouselV2Item, use_snake_case_names, API2Client (identifiers, not keys).
+function wordy(t) {
+  return /^(?:[A-Z]?[a-z]{2,}|[A-Z]{2,}(?![a-z])|[A-Z]\d*(?=[A-Z]|$)|\d+|[_-])+$/.test(t);
+}
+
 function highEntropy(text) {
   const re = /[A-Za-z0-9_+=-]{24,}/g;
   let m;
@@ -44,9 +69,35 @@ function highEntropy(text) {
     const t = m[0];
     if (/^[0-9a-f]+$/i.test(t)) continue; // commit shas, hashes
     if (!(/[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t))) continue;
+    if (wordy(t)) continue;
     if (entropy(t) >= 3.5) return true;
   }
+  // A bare AWS-style secret: exactly 40 base64 characters, slashes included; paths of real words stay below 4.5 bits.
+  const b64 = /(?<![A-Za-z0-9+/])[A-Za-z0-9+/]{40}(?![A-Za-z0-9+/])/g;
+  while ((m = b64.exec(text))) {
+    const t = m[0];
+    if (/[a-z]/.test(t) && /[A-Z]/.test(t) && /\d/.test(t) && entropy(t) >= 4.5) return true;
+  }
   return false;
+}
+
+const ENV_FILE = /^(\.env(\..+)?|\.envrc|\.dev\.vars)$/;
+const ENV_SKIP = new Set(['.git', 'node_modules', 'dist', 'build', 'vendor', '.next', 'coverage', '.venv', 'venv', 'target', '.runs']);
+
+// Env files at the root and up to 3 folders down (monorepo apps/*/.env), never their examples.
+function envFiles(projectDir) {
+  const out = [];
+  let budget = 400;
+  const walk = (d, depth) => {
+    let list;
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      if (e.isFile() && ENV_FILE.test(e.name) && !/\.(example|sample|template|dist)$/.test(e.name)) out.push(path.join(d, e.name));
+      else if (e.isDirectory() && depth < 3 && !ENV_SKIP.has(e.name) && !e.name.startsWith('.') && budget-- > 0) walk(path.join(d, e.name), depth + 1);
+    }
+  };
+  walk(projectDir, 0);
+  return out;
 }
 
 const envCache = new Map();
@@ -54,19 +105,16 @@ function envValues(projectDir) {
   if (!projectDir) return [];
   if (envCache.has(projectDir)) return envCache.get(projectDir);
   const vals = [];
-  try {
-    for (const f of fs.readdirSync(projectDir)) {
-      if (!/^\.env(\..+)?$/.test(f) || /\.(example|sample|template)$/.test(f)) continue;
-      let text = '';
-      try { text = fs.readFileSync(path.join(projectDir, f), 'utf8'); } catch { continue; }
-      for (const line of text.split('\n')) {
-        const m = /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*["']?(.*?)["']?\s*$/.exec(line);
-        if (!m) continue;
-        const v = m[1];
-        if (v.length >= 6 && !/^\d+$/.test(v) && !/^(true|false|null|localhost)$/i.test(v)) vals.push(v);
-      }
+  for (const f of envFiles(projectDir)) {
+    let text = '';
+    try { if (fs.statSync(f).size > 256 * 1024) continue; text = fs.readFileSync(f, 'utf8'); } catch { continue; }
+    for (const line of text.split('\n')) {
+      const m = /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*["']?(.*?)["']?\s*$/.exec(line);
+      if (!m) continue;
+      const v = m[1];
+      if (v.length >= 6 && !/^\d+$/.test(v) && !/^(true|false|null|localhost)$/i.test(v) && !isReference(v)) vals.push(v);
     }
-  } catch { /* no folder: no values */ }
+  }
   envCache.set(projectDir, vals);
   return vals;
 }
@@ -78,7 +126,11 @@ function findSecrets(text, opts = {}) {
   KEYWORD_RE.lastIndex = 0;
   let m;
   while ((m = KEYWORD_RE.exec(text))) {
-    if (looksLikeValue(m[2])) { found.push({ kind: 'keyword-value' }); break; }
+    if (looksLikeValue(m[3], PASSWORD_WORD.test(m[1]) && m[2] !== 'is' && m[2] !== 'was' && m[2] !== 'est')) { found.push({ kind: 'keyword-value' }); break; }
+  }
+  ENV_ASSIGN_RE.lastIndex = 0;
+  while ((m = ENV_ASSIGN_RE.exec(text))) {
+    if (!/^\d{1,6}$/.test(m[1]) && looksLikeValue(m[1], true)) { found.push({ kind: 'env-assignment' }); break; }
   }
   if (!found.length && highEntropy(text)) found.push({ kind: 'high-entropy' });
   for (const v of envValues(opts.projectDir)) if (text.includes(v)) { found.push({ kind: 'env-value' }); break; }

@@ -95,7 +95,7 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole) {
   const miss = lines.missing(l);
   if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
-  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path'])].join('\n');
+  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path']), str(opt.ends), str(opt.paths)].join('\n');
   const sec = findSecrets(all, { projectDir: dir });
   if (sec.length) fail(2, `refused: the text contains what looks like a credential (${[...new Set(sec.map((s) => s.kind))].join(', ')}). Nothing secret is ever kept. Rewrite it without the value, e.g. "the staging password (kept outside the repo)".`);
   return { l, paths, text: lines.format(l) };
@@ -181,6 +181,7 @@ function cmdMove(pos, opt, out) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   if (!ref || !paths) fail(2, USAGE);
   const dir = projectDir();
+  if (findSecrets(paths.join(' '), { projectDir: dir }).length) fail(2, 'refused: --paths contains what looks like a credential.');
   const e = store.find(dir, ref);
   let text = e.text;
   const p = e.id && lines.parse(e.text);

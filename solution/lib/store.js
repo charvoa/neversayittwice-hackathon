@@ -6,6 +6,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const lines = require('./lines');
+const { findSecrets } = require('./secrets');
 
 const CAP = 25;
 const SECTION = '## Project memory';
@@ -173,7 +174,11 @@ function appendHistory(dir, row) {
   write(dir, HISTORY, text + row + '\n');
 }
 
-function quote(t) {
+const WITHHELD = '[old wording withheld: it looked like a credential]';
+
+// The old wording for HISTORY.md, unless it holds what looks like a credential: then it is never copied anywhere.
+function quote(dir, t) {
+  if (findSecrets(t, { projectDir: dir }).length) return WITHHELD;
   return '"' + lines.visible(t).replace(/"/g, "'") + '"';
 }
 
@@ -192,24 +197,27 @@ function replace(dir, ref, newLine, { why, date } = {}) {
   const e = find(dir, ref);
   setLine(dir, e, newLine);
   const id = lines.idOf(newLine);
-  appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(e.text)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
+  appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(dir, e.text)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
   return { file: e.file, line: e.line, old: e.text };
 }
 
 function forget(dir, ref, { why, date } = {}) {
   const e = find(dir, ref);
   setLine(dir, e, null);
-  appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
+  appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(dir, e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
   return { file: e.file, line: e.line, old: e.text };
 }
 
 function move(dir, ref, paths, newText, { date } = {}) {
   const e = find(dir, ref);
   if (e.file.startsWith('.claude/rules/memory/') && e.paths && e.paths.join() === paths.join()) throw new Error(`${e.file} already applies to ${paths.join(', ')}`);
+  if (findSecrets([e.text, newText || '', paths.join(' ')].join('\n'), { projectDir: dir }).length) {
+    throw new Error('refused: the line contains what looks like a credential, so it is not copied anywhere. Remove the value from it first (nsit edit), then move it.');
+  }
   const r = addScopedLine(dir, paths, newText == null ? e.text : newText);
   setLine(dir, e, null);
-  appendHistory(dir, `- ${date || today()}: moved from ${e.file} to ${r.file}: ${quote(e.text)}. Why: it only applies to ${paths.join(', ')}`);
+  appendHistory(dir, `- ${date || today()}: moved from ${e.file} to ${r.file}: ${quote(dir, e.text)}. Why: it only applies to ${paths.join(', ')}`);
   return { from: e.file, to: r.file, line: r.line };
 }
 
-module.exports = { move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
+module.exports = { WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
