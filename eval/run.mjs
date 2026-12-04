@@ -51,7 +51,7 @@ async function runOne(scen, n) {
       i++;
       if (step.shell) { await step.shell(ctx); continue; }
       const prompt = typeof step.prompt === 'function' ? step.prompt(ctx) : step.prompt;
-      const s = await runClaude({ dir, prompt, cont: !!step.cont, mode, allowBash: !strict, plugin, logFile: path.join(logDir, `step${i}.jsonl`) });
+      const s = await runClaude({ dir, prompt, cont: !!step.cont, mode, allowBash: !strict, plugin, logFile: path.join(logDir, `step${i}.jsonl`), env: step.env || {} });
       ctx.streams.push(s);
     }
     ctx.lint = () => lint(dir);

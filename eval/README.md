@@ -13,6 +13,17 @@ run without git doesn't see the sandbox repo.
 
 Logs and the report go to `eval/results/<time>/` (git-ignored). Scenarios are in `eval/scenarios/`, one per file.
 
+A step may set `env` for its session only (e.g. `{ NSIT_TODAY: '2027-01-20' }` to fake the date the plugin sees).
+
+Scenarios added after the review of 4 Dec (what goes wrong on a real project, not only what works):
+- `Real`: a long, correct, real-world CLAUDE.md; normal work must see no refusal, no stale fix or move, no lost line, nothing kept.
+- `OneOff`: "just for this task, skip the tests" is not kept; the next task runs the tests.
+- `Valibot`: Zod, then a later switch to Valibot: one line holds the current choice; the old one is in HISTORY.md.
+- `SecretOut`: a failing command prints a database URL with a password: never kept anywhere.
+- `Roles`: "Priya, our tech lead, said …": kept as "tech lead", never the name.
+- `Mono`: a package's own CLAUDE.md names its own package.json script: not reported stale.
+- `Dated`: "until 2027-01-15 …" with a faked clock: holds before, retired by itself after.
+
 Other harness scripts (never part of the plugin):
 
 - `node eval/perf.mjs [--n 50]`: every hook N times through the real shim, p50/p95, in-process times and Node start-up.

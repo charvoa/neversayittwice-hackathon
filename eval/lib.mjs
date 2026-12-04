@@ -56,14 +56,15 @@ export function claudeEnv() {
 
 // Run one claude -p session (or a --continue turn). Resolves with the parsed stream.
 // plugin: true (--plugin-dir solution/), false (ablation) or 'installed' (the copy installed in $CLAUDE_CONFIG_DIR, enabled per run dir).
-export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000 }) {
+// env: extra variables for this session only (e.g. NSIT_TODAY to fake the date the plugin sees).
+export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000, env = {} }) {
   const args = ['-p', '--setting-sources', 'project,local', '--output-format', 'stream-json', '--verbose', '--permission-mode', mode];
   if (plugin === true) args.push('--plugin-dir', PLUGIN);
   if (allowBash) args.push('--allowedTools', 'Bash');
   if (cont) args.push('--continue');
   args.push('--', prompt);
   return new Promise((resolve) => {
-    const child = spawn('claude', args, { cwd: dir, env: claudeEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn('claude', args, { cwd: dir, env: { ...claudeEnv(), ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
     child.stdout.on('data', (d) => (out += d));
