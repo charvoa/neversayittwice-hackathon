@@ -55,16 +55,25 @@ function defaultBranch(dir, m) {
     const o = git.run(dir, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD']);
     if (o) return o;
     for (const b of ['main', 'master', 'trunk', 'develop']) if (ok(dir, ['rev-parse', '--verify', '--quiet', `refs/heads/${b}`])) return b;
-    return git.run(dir, ['rev-parse', '--abbrev-ref', 'HEAD']) || 'HEAD';
+    for (const b of ['main', 'master', 'trunk', 'develop']) if (ok(dir, ['rev-parse', '--verify', '--quiet', `refs/remotes/origin/${b}`])) return 'origin/' + b;
+    return null; // no default branch: merged into what is unknown (the current branch is not one)
   });
 }
 function branches(dir, m) {
   return memo(m, 'branches', () => (git.run(dir, ['for-each-ref', '--format=%(refname:short)', 'refs/heads', 'refs/remotes']) || '').split('\n').filter(Boolean));
 }
+function remotes(dir, m) {
+  return memo(m, 'remotes', () => (git.run(dir, ['remote']) || '').split('\n').filter(Boolean));
+}
+// The branch itself, or a remote's copy of it (origin/redesign); never another branch ending in the same word.
 function branchRef(dir, name, m) {
   const all = branches(dir, m);
   if (all.includes(name)) return name;
-  return all.find((b) => b.endsWith('/' + name) && !b.endsWith('/HEAD')) || null;
+  for (const r of remotes(dir, m)) if (all.includes(`${r}/${name}`)) return `${r}/${name}`;
+  return null;
+}
+function shallow(dir, m) {
+  return memo(m, 'shallow', () => git.run(dir, ['rev-parse', '--is-shallow-repository']) === 'true');
 }
 function sha(dir, ref) {
   return git.run(dir, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']);
@@ -88,13 +97,37 @@ function grepMain(dir, words, since, main) {
 }
 
 // ---- versions ------------------------------------------------------------------------------------------
+// Semver-ish: [major, minor, patch] plus .pre (the pre-release identifiers, or null). 2.0.0-beta.2 < 2.0.0.
 function parseVersion(s) {
-  const m = /^v?(\d{1,4})(?:\.(\d+))?(?:\.(\d+))?$/i.exec(String(s).trim());
-  return m ? [Number(m[1]), Number(m[2] || 0), Number(m[3] || 0)] : null;
+  const m = /^v?(\d{1,4})(?:\.(\d+))?(?:\.(\d+))?(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?$/i.exec(String(s).trim());
+  if (!m) return null;
+  const v = [Number(m[1]), Number(m[2] || 0), Number(m[3] || 0)];
+  v.pre = m[4] ? m[4].split('.') : null;
+  return v;
+}
+function comparePre(a, b) {
+  if (!a && !b) return 0;
+  if (!a) return 1; // a release is above its pre-releases
+  if (!b) return -1;
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if (a[i] == null) return -1;
+    if (b[i] == null) return 1;
+    const na = /^\d+$/.test(a[i]), nb = /^\d+$/.test(b[i]);
+    if (na && nb && Number(a[i]) !== Number(b[i])) return Number(a[i]) - Number(b[i]);
+    if (na !== nb) return na ? -1 : 1;
+    if (!na && a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+  }
+  return 0;
 }
 function atLeast(a, b) {
   for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] > b[i];
-  return true;
+  return comparePre(a.pre || null, b.pre || null) >= 0;
+}
+// The version a tag names: v2.0.0, 2.0.0, or <this package's name>@2.0.0. Other packages' tags name nothing here.
+function tagVersion(tag, pkgName) {
+  let t = tag;
+  if (pkgName && t.startsWith(pkgName + '@')) t = t.slice(pkgName.length + 1);
+  return parseVersion(t);
 }
 function readJson(dir, f) {
   try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; }
@@ -127,14 +160,16 @@ function released(dir, value, m) {
   const target = parseVersion(plain(value));
   const label = plain(value).toLowerCase();
   const mv = manifestVersion(dir);
+  const pj = readJson(dir, 'package.json');
+  const pkgName = pj && typeof pj.name === 'string' ? pj.name : null;
   if (target && mv) {
-    const cur = parseVersion(mv.v.replace(/[-+].*$/, ''));
+    const cur = parseVersion(mv.v);
     if (cur && atLeast(cur, target)) return { met: true, why: `${mv.where} is at version ${mv.v}` };
   }
   if (isRepo(dir, m)) {
     const tags = memo(m, 'tags', () => (git.run(dir, ['tag', '--list']) || '').split('\n').filter(Boolean));
     const t = tags.find((x) => {
-      if (target) { const tv = parseVersion(x.replace(/^.*?(v?\d+(?:\.\d+){0,2})$/, '$1')); return tv && atLeast(tv, target); }
+      if (target) { const tv = tagVersion(x, pkgName); return tv && atLeast(tv, target); }
       return x.toLowerCase().includes(label);
     });
     if (t) return { met: true, why: `the tag ${t} exists` };
@@ -153,6 +188,7 @@ function released(dir, value, m) {
 function branchMerged(dir, ends, since, m) {
   if (!isRepo(dir, m)) return { met: null, why: 'no git repository' };
   const main = defaultBranch(dir, m);
+  if (!main) return { met: null, why: 'no default branch to merge into' };
   const name = plain(ends.value).replace(/ /g, '_');
   const ref = branchRef(dir, ends.value, m) || branchRef(dir, name, m);
   if (ref && ref !== main) {
@@ -168,7 +204,10 @@ function branchMerged(dir, ends, since, m) {
   }
   const c = grepMain(dir, ends.value, since, main);
   if (c) return { met: true, why: `the ${ends.value} branch is gone and commit ${c} on ${main} names it (squash merge)` };
-  if (ends.tip) return { met: true, why: `the ${ends.value} branch was deleted, so it will not be merged any more` };
+  // Deleted only when its last commit is still here and no ref points at it; an unreachable tip (single-branch or
+  // shallow clone, another machine) says nothing.
+  if (ends.tip && old && !shallow(dir, m)) return { met: true, why: `the ${ends.value} branch was deleted, so it will not be merged any more` };
+  if (ends.tip && !old) return { met: null, why: `the ${ends.value} branch cannot be seen from this clone` };
   return { met: false, why: '' };
 }
 
@@ -183,7 +222,7 @@ function evaluate(dir, ends, { since, memo: m } = {}) {
       case 'date_after': return /^\d{4}-\d{2}-\d{2}$/.test(v) && store.today() > v ? { met: true, why: `it is past ${v}` } : { met: false, why: '' };
       case 'commit_matches': {
         if (!isRepo(dir, m)) return { met: null, why: 'no git repository' };
-        const c = grepMain(dir, ends.value, since, defaultBranch(dir, m));
+        const c = grepMain(dir, ends.value, since, defaultBranch(dir, m) || 'HEAD');
         return c ? { met: true, why: `commit ${c} mentions ${v}` } : { met: false, why: '' };
       }
       default: return { met: null, why: 'unknown kind' };
@@ -207,7 +246,7 @@ function validate(dir, ends) {
       return { ok: false, error: `refused: there is no branch "${ends.value}". Branches here: ${list.join(', ') || 'none'}. Use the exact branch name, or --ends commit_matches=<words> if it does not exist yet.` };
     }
     const tip = sha(dir, ref);
-    if (tip && ancestor(dir, tip, defaultBranch(dir, m))) return { ok: false, error: `refused: the ${ends.value} branch is already merged into ${defaultBranch(dir, m)}, so the rule would end at once. Check the branch name.` };
+    if (tip && defaultBranch(dir, m) && ancestor(dir, tip, defaultBranch(dir, m))) return { ok: false, error: `refused: the ${ends.value} branch is already merged into ${defaultBranch(dir, m)}, so the rule would end at once. Check the branch name.` };
     if (tip) out.tip = tip.slice(0, 10);
     return { ok: true, ends: out };
   }
