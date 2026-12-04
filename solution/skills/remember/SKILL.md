@@ -14,6 +14,11 @@ description: Keep a project decision, convention, correction or answer to your q
 - **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
 - **Role**: `user`, or `user, citing the tech lead`. Never a personal name.
 - **Where**: the whole project by default. Add `--paths "src/api/**"` only when the rule is about one folder.
+- **When it ends**: if the rule holds only until something happens ("until the redesign branch merges", "until we ship v2", "until 31 January"), add the end so the plugin retires the rule by itself when it happens (it removes the line and records it in HISTORY.md):
+  - `--ends branch_merged=<exact branch name>` (a normal merge, a squash merge or deleting the branch all count)
+  - `--ends released=<version>` (e.g. `released=v2`: the package version, a tag or a CHANGELOG heading reaching it)
+  - `--ends date_after=YYYY-MM-DD`, `--ends file_exists=<path>`, `--ends file_absent=<path>`, `--ends commit_matches=<words>`
+  `nsit` refuses an end that is already true or a branch that does not exist, and lists the real branches.
 - **Never** put a password, token, key or other credential in any field. Describe it instead ("the staging password, kept outside the repo"). `nsit` refuses a value that looks secret.
 
 ## 2. Look for a line that already covers it

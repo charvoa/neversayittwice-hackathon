@@ -1,6 +1,7 @@
 'use strict';
 const state = require('../state');
 const expiry = require('../expiry');
+const anchors = require('../anchors');
 const { STANDING } = require('../text');
 
 module.exports = function sessionStart(input, { dir }) {
@@ -12,6 +13,9 @@ module.exports = function sessionStart(input, { dir }) {
   let ended = null;
   try { ended = expiry.sweep(dir, st); } catch { /* never block the session */ }
   if (ended) parts.push(ended);
+  let stale = null;
+  try { stale = anchors.staleText(dir); } catch { /* never block the session */ }
+  if (stale) parts.push(stale);
   state.save(dir, st);
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: parts.join('\n\n') } };
 };

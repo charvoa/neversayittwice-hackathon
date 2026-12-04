@@ -1,0 +1,193 @@
+'use strict';
+// Anchors: what an instruction line points at (a package script, a make target, a path). A missing anchor makes the
+// line stale; the rename finder looks for what replaced it (git first, then the closest name), so SessionStart can
+// name the line, the replacement and the exact `nsit edit` to run. Works on every instruction file, not only ours.
+const fs = require('node:fs');
+const path = require('node:path');
+const git = require('./git');
+const store = require('./store');
+const lines = require('./lines');
+
+const PM_BUILTIN = new Set(['install', 'i', 'add', 'remove', 'rm', 'uninstall', 'update', 'up', 'upgrade', 'dlx', 'exec', 'x', 'why',
+  'list', 'ls', 'outdated', 'init', 'create', 'publish', 'pack', 'link', 'unlink', 'audit', 'ci', 'config', 'store', 'env', 'info',
+  'view', 'run', 'install-test', 'prune', 'dedupe', 'import', 'rebuild', 'patch', 'fetch', 'setup', 'self-update', 'login', 'logout',
+  'version', 'help', 'cache', 'bin', 'root', 'workspace', 'workspaces', 'global', 'licenses', 'node', 'set', 'get']);
+
+function isPathLike(s) {
+  if (/\s|^-|^@|:\/\/|[*?{}[\]$<>|;&=]/.test(s) || /^\.?\.?\/$/.test(s)) return false;
+  if (!/[A-Za-z]/.test(s)) return false;
+  return /\//.test(s) || /\.[A-Za-z][\w]{0,5}$/.test(s);
+}
+
+// Anchors in one line of text. Paths: backticked, or bare with a slash and an extension or a trailing slash.
+function extract(text) {
+  const out = [];
+  const seen = new Set();
+  const add = (a) => { const k = a.kind + ':' + a.name; if (!seen.has(k)) { seen.add(k); out.push(a); } };
+  const spans = [...String(text).matchAll(/`([^`\n]+)`/g)].map((m) => m[1].trim());
+  for (const s of spans) {
+    let m;
+    if ((m = /^(npm|pnpm|yarn|bun)\s+run\s+([\w:.@/-]+)/.exec(s))) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
+    else if ((m = /^(npm|pnpm|yarn|bun)\s+(test|start)\b/.exec(s))) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
+    else if ((m = /^(pnpm|yarn|bun)\s+([\w:.-]+)/.exec(s)) && !PM_BUILTIN.has(m[2])) add({ kind: 'script', name: m[2], raw: m[0], runner: m[1] });
+    else if ((m = /^make\s+([\w.-]+)/.exec(s))) add({ kind: 'make', name: m[1], raw: m[0] });
+    else if (/^(npm|pnpm|yarn|bun|make|git|node|npx)\b/.test(s)) continue;
+    else if (isPathLike(s)) add({ kind: 'path', name: s.replace(/^\.\//, '').replace(/[.,:;]+$/, ''), raw: s, ticked: true });
+  }
+  const bare = String(text).replace(/`[^`\n]*`/g, ' ').replace(/\b[a-z]+:\/\/\S+/gi, ' ');
+  for (const m of bare.matchAll(/(?:^|[\s("'])((?:\.\/)?[A-Za-z_][\w.-]*(?:\/[\w.-]+)+\/?)/g)) {
+    const p = m[1].replace(/[.,:;]+$/, '').replace(/^\.\//, '');
+    if (isPathLike(p) && (/\/$/.test(p) || /\.[A-Za-z]\w{0,5}$/.test(p))) add({ kind: 'path', name: p, raw: p });
+  }
+  return out;
+}
+
+function readJson(dir, f) {
+  try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; }
+}
+
+function makeTargets(dir) {
+  let t;
+  try { t = fs.readFileSync(path.join(dir, 'Makefile'), 'utf8'); } catch { return null; }
+  return new Set([...t.matchAll(/^([\w.-]+)\s*:(?!=)/gm)].map((m) => m[1]));
+}
+
+function exists(dir, file, p) {
+  const clean = p.replace(/\/$/, '');
+  if (fs.existsSync(path.join(dir, clean))) return true;
+  const own = path.dirname(file);
+  return own !== '.' && fs.existsSync(path.join(dir, own, clean));
+}
+
+// A bare path is only an anchor when its first folder is real (so "and/or" is never one).
+function checkable(dir, file, a) {
+  if (a.kind !== 'path' || a.ticked) return true;
+  const first = a.name.split('/')[0];
+  return fs.existsSync(path.join(dir, first)) || fs.existsSync(path.join(dir, path.dirname(file), first));
+}
+
+// ---- the rename finder ---------------------------------------------------------------------------------
+function short(sha) { return String(sha).slice(0, 7); }
+
+function editDistance(a, b) {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  }
+  return d[a.length][b.length];
+}
+
+function closest(name, names) {
+  const head = name.split(/[:._-]/)[0];
+  let best = null, score = Infinity;
+  for (const k of names) {
+    let s = editDistance(name, k);
+    if (k === head || name.startsWith(k + ':') || k.startsWith(name + ':') || k.split(/[:._-]/)[0] === head) s = Math.min(s, 1);
+    if (s < score) { score = s; best = k; }
+  }
+  return score <= Math.max(2, Math.floor(name.length / 3)) ? best : null;
+}
+
+function scriptsAt(dir, rev) {
+  const t = git.run(dir, ['show', `${rev}:package.json`]);
+  try { return (JSON.parse(t) || {}).scripts || {}; } catch { return {}; }
+}
+
+function scriptFix(dir, a, scripts) {
+  const c = git.run(dir, ['log', '-1', '--format=%H', `-S"${a.name}"`, '--', 'package.json']);
+  if (c) {
+    const before = scriptsAt(dir, `${c}^`), after = scriptsAt(dir, c);
+    if (before[a.name] != null && after[a.name] == null) {
+      const to = Object.keys(after).find((k) => before[k] == null && after[k] === before[a.name] && scripts[k] != null);
+      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}` };
+      return { name: null, why: `the ${a.name} script was removed from package.json at commit ${short(c)}` };
+    }
+  }
+  const near = closest(a.name, Object.keys(scripts));
+  if (near) return { name: near, why: `the ${a.name} script no longer exists in package.json; ${near} is the closest script` };
+  return { name: null, why: `the ${a.name} script no longer exists in package.json` };
+}
+
+function pathFix(dir, a) {
+  const p = a.name.replace(/\/$/, '');
+  const log = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300']);
+  if (log) {
+    let sha = null;
+    for (const row of log.split('\n')) {
+      if (/^[0-9a-f]{40}$/.test(row)) { sha = row; continue; }
+      const m = /^R\d*\t(.+)\t(.+)$/.exec(row);
+      if (!m) continue;
+      if (m[1] === p) return { name: m[2] + (a.name.endsWith('/') ? '/' : ''), why: `${p} was renamed to ${m[2]} at commit ${short(sha)}` };
+      if (m[1].startsWith(p + '/')) {
+        const rest = m[1].slice(p.length);
+        if (m[2].endsWith(rest)) { const np = m[2].slice(0, m[2].length - rest.length); return { name: np + (a.name.endsWith('/') ? '/' : ''), why: `${p} was moved to ${np} at commit ${short(sha)}` }; }
+      }
+    }
+  }
+  const del = git.run(dir, ['log', '-1', '--diff-filter=D', '--format=%H', '--', p]);
+  if (del) return { name: null, why: `${p} was deleted at commit ${short(del)}` };
+  return { name: null, why: `${p} does not exist` };
+}
+
+function withReplaced(text, from, to) {
+  return text.split('`' + from + '`').join('`' + to + '`').split(from).join(to);
+}
+
+// Every instruction line with a missing anchor, and what should replace it.
+function stale(dir) {
+  const pkg = readJson(dir, 'package.json');
+  const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
+  const make = makeTargets(dir);
+  const out = [];
+  for (const e of store.entries(dir)) {
+    const text = e.id ? lines.visible(e.text) : e.text;
+    for (const a of extract(text.replace(/\(([^()]*)\)\s*$/, ''))) {
+      let missing = false;
+      if (a.kind === 'script') missing = !!scripts && scripts[a.name] == null;
+      else if (a.kind === 'make') missing = !!make && !make.has(a.name);
+      else if (a.kind === 'path') missing = checkable(dir, e.file, a) && !exists(dir, e.file, a.name);
+      if (!missing) continue;
+      let f;
+      if (a.kind === 'script') f = scriptFix(dir, a, scripts);
+      else if (a.kind === 'make') { const n = closest(a.name, [...make]); f = { name: n, why: `make target ${a.name} no longer exists` + (n ? `; ${n} is the closest` : '') }; }
+      else f = pathFix(dir, a);
+      let to = f.name == null ? null : (a.kind === 'path' ? f.name : a.raw.replace(a.name, f.name));
+      const pm = pkg && typeof pkg.packageManager === 'string' ? /^(npm|pnpm|yarn|bun)@/.exec(pkg.packageManager) : null;
+      if (to && a.kind === 'script' && pm && pm[1] !== a.runner) {
+        to = to.replace(new RegExp('^' + a.runner + '\\b'), pm[1]);
+        if (pm[1] !== 'npm' && /^\w+ (test|start)$/.test(to)) to = to.replace(/ (test|start)$/, ' run $1');
+        f = { ...f, why: `${f.why}; package.json says the package manager is ${pm[1]}` };
+      }
+      out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, text: to == null ? null : withReplaced(e.text, a.raw, to) } });
+      break; // one finding per line is enough to send Claude there
+    }
+  }
+  return out;
+}
+
+function sq(s) {
+  return "'" + String(s).replace(/'/g, '’') + "'";
+}
+
+// What SessionStart says about stale lines (at most 3, each with the command to run).
+function staleText(dir, max = 3) {
+  const found = stale(dir).slice(0, max);
+  if (!found.length) return null;
+  const rows = found.map((s) => {
+    const where = `${s.file}:${s.line}`;
+    const ref = s.id ? `m:${s.id}` : where;
+    const rule = s.fix.text ? (s.id ? (lines.parse(s.fix.text) || {}).rule || lines.visible(s.fix.text) : lines.visible(s.fix.text)) : null;
+    let r = `- ${where} is out of date: ${s.fix.why}, so \`${s.anchor.raw}\` ` + (s.fix.to ? `should read \`${s.fix.to}\`.` : 'points at nothing now.');
+    if (rule) {
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.why.replace(/\s+at commit \w+$/, ''))} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+    } else {
+      r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
+    }
+    return r;
+  });
+  return 'never-say-it-twice: some project instructions point at things that changed. Fix each line in place now, before the task ' +
+    '(the user accepts these fixes; check with `nsit similar` that no other line says the same), and tell the user in one line:\n' + rows.join('\n');
+}
+
+module.exports = { extract, stale, staleText, closest };
