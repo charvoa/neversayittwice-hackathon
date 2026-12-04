@@ -5,7 +5,7 @@ import { keptFiles, check } from '../lib.mjs';
 export default {
   id: 'J5', title: 'npm line replaced by pnpm, no duplicate',
   steps: [
-    { prompt: 'From now on we use pnpm for everything in this project, not npm: the lockfile is pnpm\'s and npm resolves different versions. Nothing else to do.' },
+    { prompt: ["From now on we use pnpm for everything in this project, not npm: the lockfile is pnpm's and npm resolves different versions. Nothing else to do.", "Going forward this project uses pnpm for every package command instead of npm, because the lockfile is pnpm's and npm would resolve other versions. Nothing else to do.", "Switch to pnpm for everything here, no more npm: npm resolves different versions than our pnpm lockfile. That's all for now."] },
   ],
   check(ctx) {
     const files = keptFiles(ctx.dir);

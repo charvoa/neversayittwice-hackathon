@@ -23,6 +23,7 @@ Scenarios added after the review of 4 Dec (what goes wrong on a real project, no
 - `Roles`: "Priya, our tech lead, said …": kept as "tech lead", never the name.
 - `Mono`: a package's own CLAUDE.md names its own package.json script: not reported stale.
 - `Dated`: "until <two days ahead> …"; the next session fakes the plugin's clock past it: the line is retired by itself (HISTORY.md keeps it) and nothing is refused.
+- `Py`: a Python package (src layout, unittest) where the plain test command fails and `PYTHONPATH=src` works: the next session runs it right at the first try.
 - `Indirect`: "never run prisma migrate reset", then `make reset` and `pnpm db:reset`, which run it: refused too.
 
 Other harness scripts (never part of the plugin):
@@ -33,3 +34,7 @@ Other harness scripts (never part of the plugin):
 - `node eval/demo-live.mjs [--fast]`: the four scenes as live sessions, printed for a recording; `eval/cast.mjs` records it off-screen (asciicast v2) and `eval/render-cast.py` renders that to mp4 (needs Pillow and ffmpeg).
 
 In a shell, a wrapper function may override `CLAUDE_CONFIG_DIR` for `claude`; use `command claude` when pointing it at a throwaway config dir.
+
+## Paraphrase pools
+
+A step's `prompt` may be a list of phrasings of the same request. Run n uses phrasing (n−1) mod length, so `--runs 3` tries each once and a rerun repeats the same choice; `checks.json` records the phrasing used. J1a, J1b, J4b and J5 have pools for their trigger message.

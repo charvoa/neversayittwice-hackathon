@@ -50,14 +50,16 @@ async function runOne(scen, n) {
     for (const step of scen.steps) {
       i++;
       if (step.shell) { await step.shell(ctx); continue; }
-      const prompt = typeof step.prompt === 'function' ? step.prompt(ctx) : step.prompt;
+      // A list is a paraphrase pool: run n takes phrasing (n-1) mod length, so 3 runs try 3 phrasings, reproducibly.
+      let prompt = typeof step.prompt === 'function' ? step.prompt(ctx) : step.prompt;
+      if (Array.isArray(prompt)) { prompt = prompt[(n - 1) % prompt.length]; ctx.vars[`prompt${i}`] = prompt; }
       const s = await runClaude({ dir, prompt, cont: !!step.cont, mode, allowBash: !strict, plugin, logFile: path.join(logDir, `step${i}.jsonl`), env: step.env || {} });
       ctx.streams.push(s);
     }
     ctx.lint = () => lint(dir);
     const checks = await scen.check(ctx);
     const ok = checks.every((c) => c.ok);
-    fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok, checks }, null, 2));
+    fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok, checks, prompts: ctx.vars }, null, 2));
     return { id: scen.id, n, ok, checks, dir };
   } catch (e) {
     return { id: scen.id, n, ok: false, checks: [{ name: 'harness error', ok: false, detail: String(e && e.stack || e) }], dir };
