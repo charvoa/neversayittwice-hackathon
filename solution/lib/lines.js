@@ -14,7 +14,8 @@ function stripEnd(s) {
   return clean(s).replace(/[.;,\s]+$/, '');
 }
 function stripBecause(s) {
-  return stripEnd(s).replace(/^because\s+/i, '');
+  return stripEnd(s).replace(/^because\s+/i, '')
+    .replace(/^(The|This|That|These|Those|It|Its|We|Our|They|Their|There|A|An|Otherwise|Every|All)\b/, (w) => w.toLowerCase());
 }
 // Keep our own delimiters out of the free-text parts so a line always parses back.
 function safe(s) {

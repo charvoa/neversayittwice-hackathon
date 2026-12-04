@@ -93,6 +93,18 @@ test('after Claude asks a question, the next prompt is flagged as its answer; St
   assert.equal(s4.out.trim(), '', 'blocks at most once');
 });
 
+test('a new session does not treat its first prompt as the answer to an old question; a resumed one does', () => {
+  const e = env();
+  const asked = () => hook('Stop', fixture('stop', e, { last_assistant_message: 'Should I also add tests?' }), e);
+  const prompt = () => hook('UserPromptSubmit', fixture('user-prompt-submit', e, { prompt: 'Which format do euro prices use here?' }), e);
+  asked();
+  hook('SessionStart', fixture('session-start', e, { source: 'startup' }), e);
+  assert.doesNotMatch(ctx(prompt()), /answers the question/);
+  asked();
+  hook('SessionStart', fixture('session-start', e, { source: 'resume' }), e);
+  assert.match(ctx(prompt()), /answers the question/);
+});
+
 test('Stop does not block once nsit kept the decision', () => {
   const e = env();
   hook('UserPromptSubmit', fixture('user-prompt-submit', e, { prompt: 'From now on we use Zod for API input, because of the types.' }), e);

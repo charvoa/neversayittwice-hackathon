@@ -59,3 +59,8 @@ test('newId is 6 hex chars and differs between calls', () => {
   assert.match(a, /^[0-9a-f]{6}$/);
   assert.notEqual(a, b);
 });
+
+test('lowercases a leading article or pronoun after "because", but not a name', () => {
+  assert.match(lines.format({ ...base, because: 'The German shops expect it' }), /, because the German shops expect it\./);
+  assert.match(lines.format({ ...base, because: 'Zod gives types' }), /, because Zod gives types\./);
+});
