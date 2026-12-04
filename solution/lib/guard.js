@@ -75,9 +75,13 @@ function words(cmd) {
   return s.length ? s[0].words : [];
 }
 
+// "Don't change src/api without review" is a condition, not a ban: no matcher for it.
+const CONDITIONAL = /\b(without|unless|except|only if|only when|before|first ask|check with)\b/i;
+
 // Matchers a line's own words imply.
 function derive(text, dir) {
   const raw = String(text || '');
+  if (CONDITIONAL.test(raw)) return { bash: [], paths: [] };
   const masked = mask(raw);
   const bash = [], paths = [];
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };

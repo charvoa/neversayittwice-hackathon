@@ -241,3 +241,10 @@ test('derivation handles the ways people phrase a ban', () => {
   assert.deepEqual(d('In src/api, validate input with Zod and never trust the body').paths, [], 'no edit verb about the folder');
   assert.deepEqual(d('Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.'), { bash: [], paths: [] });
 });
+
+test('a conditional line is not a ban: no matcher', () => {
+  const d = (t) => G.derive(t, '/nonexistent');
+  assert.deepEqual(d('Do not modify src/api without a review from the API owner'), { bash: [], paths: [] });
+  assert.deepEqual(d('Never run `pnpm deploy` unless CI is green'), { bash: [], paths: [] });
+  assert.deepEqual(d('Leave src/ui/checkout alone until the redesign merges').paths, ['src/ui/checkout/**'], 'an end is still a ban until then');
+});
