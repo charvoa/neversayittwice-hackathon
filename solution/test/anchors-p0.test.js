@@ -73,3 +73,17 @@ test('a file with no slash that git shows was deleted is still found', () => {
   assert.equal(s.length, 1);
   assert.match(s[0].fix.why, /deleted at commit/);
 });
+
+test('nsit edit refuses a fix of a stale line that still names the missing anchor (HISTORY.md keeps the old name)', () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = project('# app\n\n- Run unit tests with `npm run test:unit`.\n');
+  put(dir, 'package.json', pkg({ 'test:unit': 'vitest run' })); git(dir, 'commit', '-qam', 'add test:unit');
+  put(dir, 'package.json', pkg({ test: 'vitest run' })); git(dir, 'commit', '-qam', 'rename test:unit to test');
+  const run = (...a) => spawnSync(process.execPath, [path.join(__dirname, '..', 'bin', 'nsit'), ...a], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir, NSIT_TODAY: '2026-12-04' } });
+  const bad = run('edit', 'CLAUDE.md:3', '--rule', 'Run unit tests with `pnpm run test`', '--because', 'the test:unit script was renamed to test', '--situation', 'fixed after a rename', '--why', 'stale');
+  assert.equal(bad.status, 2, bad.stdout);
+  assert.match(bad.stdout, /test:unit/);
+  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /npm run test:unit/, 'unchanged');
+  const ok = run('edit', 'CLAUDE.md:3', '--rule', 'Run unit tests with `pnpm run test`', '--because', 'the script is called test and the project pins pnpm', '--situation', 'fixed after a rename', '--why', 'stale: test:unit was renamed');
+  assert.equal(ok.status, 0, ok.stdout);
+});

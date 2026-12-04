@@ -159,6 +159,13 @@ function cmdEdit(pos, opt, out) {
   const old = lines.parse(target.text);
   // An edit keeps who the line came from unless --role says otherwise.
   const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard, old && old.role);
+  // Fixing a stale line: the new line must not name what no longer exists (HISTORY.md keeps the old wording; --why may say it).
+  let gone = null;
+  try { gone = require('./anchors').stale(dir).find((s) => s.file === target.file && s.line === target.line); } catch { gone = null; }
+  if (gone && lines.visible(text).includes(gone.anchor.name)) {
+    fail(2, `refused: the new line still names ${gone.anchor.name}, which is out of date (${gone.fix.why}). Say what holds now in --rule and --because; ` +
+      'the old name goes to HISTORY.md by itself (you may mention it in --why).');
+  }
   const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
   out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}` + guardNote(l));
   return 0;
