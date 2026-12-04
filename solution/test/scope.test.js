@@ -121,11 +121,10 @@ test('the SessionStart briefing never holds scoped rule text', () => {
   assert.doesNotMatch(c, /TypeError|plain objects|own file/);
 });
 
-test('a CLAUDE.md line about one folder is proposed for a move; nsit move does it with no copy left', () => {
+test('the person\'s own folder line is not proposed for a move; nsit move still does it on request, with no copy left', () => {
   const dir = project('- In src/ui, components return HTML strings, never DOM nodes.\n');
   const c = ctx(hook('SessionStart', fixture('session-start', dir), dir, dataDir()));
-  assert.match(c, /CLAUDE\.md:4 only applies to src\/ui/);
-  assert.match(c, /nsit move CLAUDE\.md:4 --paths "src\/ui\/\*\*"/);
+  assert.doesNotMatch(c, /only applies to/, 'decision of 4 Dec: never move the person\'s own lines unasked');
   const r = nsit(dir, 'move', 'CLAUDE.md:4', '--paths', 'src/ui/**');
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(read(dir, 'CLAUDE.md'), /HTML strings/);

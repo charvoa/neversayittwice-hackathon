@@ -20,7 +20,13 @@ test('workflow lines about a folder are not proposed for a move', () => {
   assert.deepEqual(scope.misplaced(dir, 5), []);
 });
 
-test('a code convention for one folder is still proposed', () => {
+test('the person\'s own lines are never proposed for a move, even code conventions (decision of 4 Dec)', () => {
   const dir = project('# app\n\n- In src/ui, components return HTML strings, never DOM nodes.\n- In packages/api, validate every request body with Zod.\n');
-  assert.deepEqual(scope.misplaced(dir, 5).map((m) => m.glob), ['src/ui/**', 'packages/api/**']);
+  assert.deepEqual(scope.misplaced(dir, 5), []);
+});
+
+test('a line the plugin kept for one folder is still proposed', () => {
+  const kept = '- Validate every request body with Zod, because the UI sends raw form data. (user, 2026-12-04, agreed in chat; applies to packages/api/**) <!-- m:a1b2c3 -->';
+  const dir = project('# app\n\n## Project memory\n\n' + kept + '\n');
+  assert.deepEqual(scope.misplaced(dir, 5).map((m) => m.glob), ['packages/api/**']);
 });
