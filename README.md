@@ -2,7 +2,7 @@
 
 A Claude Code plugin that gives Claude a project memory. When you settle something once ("we use pnpm, not npm, because the lockfile is pnpm's"), Claude keeps it in the project's own instruction files, with **why**, **who** (as a role), **when**, **the situation it came from** and **where it applies**, so you never have to say it twice.
 
-> **Status: in progress** (hackathon entry, deadline 9 Dec 2026). What works today and what comes next: [docs/STATUS.md](docs/STATUS.md). Design: [docs/PLAN.md](docs/PLAN.md). Challenge brief: [docs/CHALLENGE.md](docs/CHALLENGE.md).
+> Hackathon entry (deadline 9 Dec 2026). Test results, the no-plugin comparison and timings: [docs/STATUS.md](docs/STATUS.md). Design: [docs/PLAN.md](docs/PLAN.md). Challenge brief: [docs/CHALLENGE.md](docs/CHALLENGE.md).
 
 ## What it does
 
@@ -87,7 +87,7 @@ None. The plugin makes no network calls and no model calls of its own. Everythin
 
 ## How it works (short)
 
-- `solution/hooks/hooks.json` sends SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent), PostToolUse, PostToolUseFailure, SubagentStart and Stop to `bin/nsit-hook`, a `sh` shim that runs `lib/hook.js` and **fails open**: any error, garbage input, a corrupted or uncreatable cache, an unreadable or binary instruction file, or no Node at all means exit 0 and no output (the only "no" it ever gives is a deliberate refusal). Instruction files over 512 KB are left out of its checks, so a hook always ends well inside its timeout. Measured through the shim, 50 runs each: every hook's p95 is under 85 ms (about 50 ms of it is Node starting), SessionStart with 200 rules in a git repo under 160 ms; the bars are 150 ms and 1.5 s ([docs/STATUS.md](docs/STATUS.md)).
+- `solution/hooks/hooks.json` sends SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent), PostToolUse, PostToolUseFailure, SubagentStart and Stop to `bin/nsit-hook`, a `sh` shim that runs `lib/hook.js` and **fails open**: any error, garbage input, a corrupted or uncreatable cache, an unreadable or binary instruction file, or no Node at all means exit 0 and no output (the only "no" it ever gives is a deliberate refusal). Instruction files over 512 KB are left out of its checks, so a hook always ends well inside its timeout. Measured through the shim, 50 runs each: on a plain project every hook's p95 is under 90 ms, of which about 55 ms is Node starting (the plugin's own code takes under 1 ms, SessionStart about 30 ms); with 200 kept rules, PreToolUse stays under 140 ms and SessionStart under 200 ms. The bars are 150 ms per hook and 1.5 s for SessionStart ([docs/STATUS.md](docs/STATUS.md)).
 - Claude Code refuses Write/Edit into `.claude/`, even when a hook allows it, so Claude keeps rules through the `nsit` command (on the Bash PATH while the plugin is on). The PreToolUse hook pre-approves a single `nsit` call and nothing chained to it, so it works in every permission mode.
 - A rule written straight into `CLAUDE.md` without its reason and provenance is refused with the `nsit` command to use instead.
 - The `remember` skill (`/never-say-it-twice:remember`) explains the wording rules to Claude.
