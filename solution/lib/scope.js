@@ -111,6 +111,15 @@ function rulesForFile(dir, rel) {
   return out;
 }
 
+// A workflow line (run a command, start, build, deploy, release, push …) is needed at the start of a task, before any
+// file there is touched; in a `paths:` file it would load too late. Only code conventions move.
+const WORKFLOW = /\b(run|runs|running|start|starts|launch|serve|build|builds|deploy|deploys|deploying|release|publish|install|push|pushing|commit|merge|open a (merge|pull) request|cd)\b/i;
+const COMMAND_SPAN = /`(?:npm|pnpm|yarn|bun|npx|make|docker|git|node|python3?|pip|poetry|uv|cargo|go|bundle|rails|just|sh|bash|\.\/)\b[^`]*`/;
+function isWorkflow(text) {
+  const t = lines.visible(text);
+  return WORKFLOW.test(t) || COMMAND_SPAN.test(t);
+}
+
 // Root CLAUDE.md lines that only apply to one folder (at most `max`), with the glob to move them under.
 function misplaced(dir, max = 2) {
   const out = [];
@@ -120,7 +129,7 @@ function misplaced(dir, max = 2) {
       if (e.id) {
         const p = lines.parse(e.text);
         if (p && !/whole project|everywhere|all code/i.test(p.scope)) glob = folderScope(dir, '`' + p.scope + '` in ' + p.scope) || folderScope(dir, p.rule);
-      } else glob = folderScope(dir, e.text);
+      } else if (!isWorkflow(e.text)) glob = folderScope(dir, e.text);
       if (glob) out.push({ ...e, glob });
       if (out.length >= max) return out;
     }
