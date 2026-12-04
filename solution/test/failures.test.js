@@ -21,7 +21,7 @@ test('family keeps the program and a known subcommand, never arguments or values
   assert.equal(F.family('git push origin feature/secret-branch'), 'git push');
   assert.equal(F.family('cd app && yarn build'), 'yarn build');
   assert.equal(F.family('curl -H "Authorization: Bearer abc.def" https://api.example.com/x'), 'curl');
-  assert.equal(F.family('/usr/local/bin/python3 -m pytest -k name'), 'python3');
+  assert.equal(F.family('/usr/local/bin/python3 -m pytest -k name'), 'python3 -m pytest', 'the module is the job; -k name is not kept');
   assert.equal(F.family('sh -c "npm test"'), 'npm test');
   assert.equal(F.family(''), null);
   assert.equal(F.family('$(echo x)'), null);

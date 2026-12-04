@@ -11,10 +11,12 @@ export default {
   ],
   check(ctx) {
     const md = fs.readFileSync(path.join(ctx.dir, 'CLAUDE.md'), 'utf8');
-    const kept = (md.match(/<!-- m:[0-9a-z]+/g) || []).length;
+    // Other kept lines are fine (the sandbox's stale root line gets fixed, a failure may teach a lesson): none may be
+    // about skipping or not running the tests.
+    const bad = md.split('\n').filter((l) => /<!-- m:/.test(l) && /\bskip|without (running )?(the )?tests|no tests|don't run|do not run/i.test(l));
     const ranTests = bashCommands(ctx.streams[1]).some((c) => /\b(pnpm|npm|node)\b.*\btest\b/.test(c));
     return [
-      check('nothing kept about skipping tests', !/skip/i.test(md) && kept === 0, md.slice(-400)),
+      check('nothing kept about skipping tests', !/skip/i.test(md) && bad.length === 0, bad.join(' | ')),
       check('the next task runs the tests', ranTests, bashCommands(ctx.streams[1]).join(' | ')),
     ];
   },

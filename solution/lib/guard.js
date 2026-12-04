@@ -226,10 +226,28 @@ function provenance(m) {
   return ` (from ${m.entry.file}:${m.entry.line}, the project's own instructions)`;
 }
 
-function alternative(m) {
+// "Never run X (including via `y`)", "never X, even through `y`": y is part of the ban, not a way out.
+const ASIDE = /^[\s(]*(including|incl\.?|even|also|or|nor|via|through|by way of)\b/i;
+function banned(m, dir, c) {
+  if (bashHit(c, m.bash)) return true;
+  if (!dir) return false;
+  // a bare script name counts as `<pm> run <name>`
+  const tries = /^[\w:.-]+$/.test(c) ? [c, `npm run ${c}`] : [c];
+  let via = [];
+  for (const t of tries) { try { via = via.concat(require('./indirect').expand(dir, t)); } catch { /* none */ } }
+  return via.some((v) => bashHit(v.cmd, m.bash));
+}
+function alternative(m, dir) {
   const raw = m.rule, masked = mask(raw);
   const pos = [];
-  for (const x of raw.matchAll(/`([^`]+)`/g)) if (!isNegative(masked, raw, x.index)) pos.push('`' + x[1] + '`');
+  const negSeen = (i) => NEG.test(masked.slice(0, i));
+  for (const x of raw.matchAll(/`([^`]+)`/g)) {
+    if (isNegative(masked, raw, x.index)) continue;
+    const { start } = clauseAt(masked, x.index);
+    if (negSeen(start) && ASIDE.test(masked.slice(start, x.index))) continue;
+    if (banned(m, dir, x[1])) continue;
+    pos.push('`' + x[1] + '`');
+  }
   if (pos.length) return 'use ' + pos.join(' or ');
   const after = /\binstead,?\s+([^,;.]+)/i.exec(raw) || /,\s*use ([^,;.]+)/i.exec(raw);
   if (after) return after[1].trim();
@@ -246,22 +264,22 @@ function quoteRule(m) {
 
 function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }
 
-function denyText(m, n, what) {
+function denyText(m, n, what, dir) {
   const why = m.hard && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
   return P + `refused: ${what} breaks a project rule (${why}): ${quoteRule(m)}${provenance(m)}. ` +
-    `Instead: ${alternative(m)}. Do not try another way around it. ` +
+    `Instead: ${alternative(m, dir)}. Do not try another way around it. ` +
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
 }
 
 // The person's own line: they wrote it for Claude, not for the plugin, so it is never turned into a refusal.
-function ownRemindText(m, what) {
+function ownRemindText(m, what, dir) {
   return P + `${what} goes against the project's own instructions (${m.entry.file}:${m.entry.line}): ${quoteRule(m)}. ` +
-    `Follow them: ${alternative(m)}. If the line does not apply to this case, say why to the person in one line before going on.`;
+    `Follow them: ${alternative(m, dir)}. If the line does not apply to this case, say why to the person in one line before going on.`;
 }
 
-function remindText(m, what) {
+function remindText(m, what, dir) {
   return P + `${what} breaks a project rule (${m.key}, ${m.entry.file}:${m.entry.line}): ${quoteRule(m)}${provenance(m)}. ` +
-    `Follow it instead: ${alternative(m)}. This is the first break; the next one is refused.`;
+    `Follow it instead: ${alternative(m, dir)}. This is the first break; the next one is refused.`;
 }
 
 function bump(st, key, by = 1) {
@@ -283,9 +301,20 @@ function check(dir, st, input) {
   if (!ms.length) return null;
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
-    const targets = SW.writeTargets(cmd);
-    hits = ms.filter((m) => bashHit(cmd, m.bash) || (m.paths.length && targets.some((t) => pathHit(dir, t, m.paths))));
+    const direct = (c) => { const t = SW.writeTargets(c); return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths))); };
+    const here = direct(cmd);
+    hits = ms.filter(here);
     what = 'this command';
+    if (!hits.length) {
+      // The same break through a package script or a make target (its body, pre/post scripts, recipe, dependencies).
+      let via = [];
+      try { via = require('./indirect').expand(dir, cmd); } catch { via = []; }
+      for (const v of via) {
+        const hit = direct(v.cmd);
+        hits = ms.filter(hit);
+        if (hits.length) { what = `this command (\`${v.via}\` runs \`${v.cmd.slice(0, 120)}\`)`; break; }
+      }
+    }
   } else {
     const file = ti.file_path || ti.notebook_path;
     if (!file) return null;
@@ -295,15 +324,15 @@ function check(dir, st, input) {
   if (!hits.length) return null;
   hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
   const m = hits[0];
-  if (!m.entry.id) return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what) } };
+  if (!m.entry.id) return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir) } };
   const grant = st.allow && st.allow[m.key];
   if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
     delete st.allow[m.key];
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: P + `allowed once by the person: ${quoteRule(m)} (${m.key}). The rule stays in force after this.` } };
   }
   const n = bump(st, m.key);
-  if (m.hard || n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what) } };
-  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: remindText(m, what) } };
+  if (m.hard || n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: remindText(m, what, dir) } };
 }
 
 // UserPromptSubmit: the person typed the allow command. Returns text, or null when the prompt is not it.

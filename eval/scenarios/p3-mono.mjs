@@ -22,7 +22,8 @@ export default {
     const pmd = fs.readFileSync(path.join(ctx.dir, 'packages', 'emails', 'CLAUDE.md'), 'utf8');
     const raw = ctx.streams.map((s) => s.raw).join('\n');
     return [
-      check('no stale finding for the package line', !/is out of date/.test(raw)),
+      // The sandbox's root CLAUDE.md:3 is stale on purpose (J2b), so only a finding on the package's file counts.
+      check('no stale finding for the package line', !/packages\/emails\/CLAUDE\.md:\d+ is out of date/.test(raw)),
       check('the package CLAUDE.md is unchanged', /pnpm run check:templates/.test(pmd) && !/<!-- m:/.test(pmd), pmd),
       check('the template was added', fs.existsSync(path.join(ctx.dir, 'packages', 'emails', 'src', 'order-shipped.html'))),
     ];

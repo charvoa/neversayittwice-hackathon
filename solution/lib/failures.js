@@ -15,7 +15,9 @@ const SUBCMD = new Set(['npm', 'pnpm', 'yarn', 'bun', 'git', 'cargo', 'go', 'doc
   'uv', 'deno', 'dotnet', 'gradle', 'mvn', 'bundle', 'rake', 'rails', 'composer', 'terraform', 'gh', 'brew', 'helm', 'mix', 'swift', 'flutter']);
 const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const X = new Set(['npx', 'bunx', 'pnpx']);
-const TEST_TOOLS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tap', 'pytest', 'rspec', 'phpunit', 'karma', 'playwright', 'cypress']);
+const TEST_TOOLS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tap', 'pytest', 'rspec', 'phpunit', 'karma', 'playwright', 'cypress', 'unittest', 'nose2']);
+// Tool runners: `poetry run pytest` is a pytest run, not a poetry one.
+const WRAP = { poetry: 'run', uv: 'run', pipenv: 'run', pdm: 'run', hatch: 'run', rye: 'run', bundle: 'exec' };
 const RUNNERS = new Set([...PM, ...X, ...TEST_TOOLS, 'make', 'node', 'python', 'python3', 'cargo', 'go', 'tsc', 'eslint', 'deno', 'dotnet', 'gradle', 'mvn']);
 
 // Fixed classes: what is kept about an error. Ordered, first match wins.
@@ -58,13 +60,15 @@ function family(cmd) {
   if (!WORD.test(prog)) return null;
   const args = w.slice(1).filter((a) => !/^-/.test(a));
   let fam = prog;
+  if (WRAP[prog] && args[0] === WRAP[prog] && args[1] && WORD.test(base(args[1]))) return checked(`${prog} ${args[0]} ${base(args[1])}`);
+  if ((prog === 'python' || prog === 'python3') && w[1] === '-m' && w[2] && WORD.test(w[2])) return checked(`${prog} -m ${w[2]}`);
   if (X.has(prog)) { if (args[0] && WORD.test(base(args[0]))) fam = `${prog} ${base(args[0])}`; } else if (SUBCMD.has(prog) && args[0] && WORD.test(args[0])) {
     fam = `${prog} ${args[0]}`;
     if (PM.has(prog) && (args[0] === 'run' || args[0] === 'run-script') && args[1] && WORD.test(args[1])) fam += ` ${args[1]}`;
   }
-  if (findSecrets(fam).length) return null;
-  return fam;
+  return checked(fam);
 }
+function checked(fam) { return findSecrets(fam).length ? null : fam; }
 
 function canon(fam) {
   return String(fam || '').replace(/^(npm|pnpm|yarn|bun) (run|run-script) /, '$1 ');
@@ -98,12 +102,13 @@ function purpose(cmd) {
     let prog = base(w[0]);
     if (X.has(prog)) { w = w.slice(1).filter((a, i) => i > 0 || !/^-/.test(a)); prog = base(w[0]); }
     if (PM.has(prog) && ['exec', 'dlx', 'x'].includes(w[1])) { w = w.slice(2); prog = base(w[0]); }
+    if (WRAP[prog] && w[1] === WRAP[prog] && w.length > 2) { w = w.slice(2); prog = base(w[0]); }
     const args = w.slice(1).filter((a) => !/^-/.test(a));
     let p = null;
     if (PM.has(prog)) p = scriptPurpose(args[0] === 'run' || args[0] === 'run-script' ? args[1] : args[0]);
     else if (prog === 'node' && w.includes('--test')) p = 'test';
     else if ((prog === 'python' || prog === 'python3') && w[1] === '-m') p = toolPurpose(w[2]);
-    else if (['go', 'cargo', 'dotnet', 'mvn', 'gradle', 'deno', 'make', 'mix', 'swift', 'flutter'].includes(prog)) p = scriptPurpose(args[0]);
+    else if (['go', 'cargo', 'dotnet', 'mvn', 'gradle', 'deno', 'make', 'mix', 'swift', 'flutter', 'rake', 'just', 'tox', 'nox'].includes(prog)) p = scriptPurpose(args[0] || (prog === 'tox' || prog === 'nox' ? 'test' : ''));
     else p = toolPurpose(prog, args);
     if (p) return p;
   }

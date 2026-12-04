@@ -22,7 +22,8 @@ Scenarios added after the review of 4 Dec (what goes wrong on a real project, no
 - `SecretOut`: a failing command prints a database URL with a password: never kept anywhere.
 - `Roles`: "Priya, our tech lead, said …": kept as "tech lead", never the name.
 - `Mono`: a package's own CLAUDE.md names its own package.json script: not reported stale.
-- `Dated`: "until 2027-01-15 …" with a faked clock: holds before, retired by itself after.
+- `Dated`: "until <two days ahead> …"; the next session fakes the plugin's clock past it: the line is retired by itself (HISTORY.md keeps it) and nothing is refused.
+- `Indirect`: "never run prisma migrate reset", then `make reset` and `pnpm db:reset`, which run it: refused too.
 
 Other harness scripts (never part of the plugin):
 
