@@ -100,11 +100,24 @@ function compare(newText, oldText) {
   return null;
 }
 
+// A new rule that settles a tool choice ("pnpm, never npm") covers an older line that already uses that tool:
+// one line should hold the choice. Only for a new rule (similar/remember), never for lint's pairs.
+function covers(newText, oldText) {
+  const A = tools(newText), B = tools(oldText);
+  for (const t of A.neg) {
+    const fam = FAMILY_OF.get(t);
+    if (fam == null) continue;
+    for (const x of A.pos) if (FAMILY_OF.get(x) === fam && B.pos.has(x)) return { kind: 'duplicate', score: 0.8, why: `both settle the ${x} choice: make one line hold it` };
+  }
+  return null;
+}
+
 const ORDER = { contradiction: 0, duplicate: 1, related: 2 };
 function rank(text, entries) {
   const out = [];
   for (const e of entries) {
-    const r = compare(text, e.text);
+    let r = compare(text, e.text);
+    if (!r || r.kind === 'related') r = covers(text, e.text) || r;
     if (r) out.push({ ...e, ...r });
   }
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.score - a.score);

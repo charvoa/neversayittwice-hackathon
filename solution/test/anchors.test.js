@@ -99,6 +99,8 @@ test('SessionStart names the stale line, its replacement and the nsit edit to ru
   assert.match(c, /CLAUDE\.md:3 is out of date/);
   assert.match(c, /`npm run test:unit` should read `npm run test`/);
   assert.match(c, /nsit edit CLAUDE\.md:3 --rule 'Run unit tests with `npm run test`'/);
+  const cmd = /`nsit edit CLAUDE\.md:3 ([^\n]*)`/.exec(c)[1];
+  assert.doesNotMatch(cmd.replace(/--why "[^"]*"/, ''), /test:unit/, 'the new line must not repeat the old name (HISTORY.md keeps it)');
 });
 
 test('stale check with 200 lines stays fast', () => {

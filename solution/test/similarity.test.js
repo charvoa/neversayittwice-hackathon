@@ -46,3 +46,14 @@ test('conflicts finds pairs across files and ignores a line against itself', () 
   assert.equal(c.length, 1);
   assert.equal(c[0].kind, 'contradiction');
 });
+
+test('a new rule that settles a tool choice covers an existing line using that tool (similar/remember), but lint does not flag such pairs', () => {
+  const { rank, conflicts } = require('../lib/similarity');
+  const old = { file: 'CLAUDE.md', line: 3, text: '- Run unit tests with `pnpm run test`, because the script is test. (user, 2026-12-04, fixed after a rename; applies to the whole project) <!-- m:aaa111 -->' };
+  const r = rank('Use pnpm for all package commands, never npm', [old]);
+  assert.equal(r[0].kind, 'duplicate');
+  assert.match(r[0].why, /pnpm/);
+  const other = { file: 'CLAUDE.md', line: 4, text: '- Use pnpm, not npm, because the lockfile is pnpm. (user, 2026-12-04, agreed; applies to the whole project) <!-- m:bbb222 -->' };
+  const build = { file: 'CLAUDE.md', line: 5, text: '- Build with `pnpm build` before a release.' };
+  assert.deepEqual(conflicts([other, build]), []);
+});

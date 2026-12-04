@@ -100,12 +100,12 @@ function scriptFix(dir, a, scripts) {
     const before = scriptsAt(dir, `${c}^`), after = scriptsAt(dir, c);
     if (before[a.name] != null && after[a.name] == null) {
       const to = Object.keys(after).find((k) => before[k] == null && after[k] === before[a.name] && scripts[k] != null);
-      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}` };
+      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}`, situation: `fixed after the script was renamed to ${to} at commit ${short(c)}` };
       return { name: null, why: `the ${a.name} script was removed from package.json at commit ${short(c)}` };
     }
   }
   const near = closest(a.name, Object.keys(scripts));
-  if (near) return { name: near, why: `the ${a.name} script no longer exists in package.json; ${near} is the closest script` };
+  if (near) return { name: near, why: `the ${a.name} script no longer exists in package.json; ${near} is the closest script`, situation: `fixed after the package.json scripts changed` };
   return { name: null, why: `the ${a.name} script no longer exists in package.json` };
 }
 
@@ -118,10 +118,10 @@ function pathFix(dir, a) {
       if (/^[0-9a-f]{40}$/.test(row)) { sha = row; continue; }
       const m = /^R\d*\t(.+)\t(.+)$/.exec(row);
       if (!m) continue;
-      if (m[1] === p) return { name: m[2] + (a.name.endsWith('/') ? '/' : ''), why: `${p} was renamed to ${m[2]} at commit ${short(sha)}` };
+      if (m[1] === p) return { name: m[2] + (a.name.endsWith('/') ? '/' : ''), why: `${p} was renamed to ${m[2]} at commit ${short(sha)}`, situation: `fixed after the file moved to ${m[2]} at commit ${short(sha)}` };
       if (m[1].startsWith(p + '/')) {
         const rest = m[1].slice(p.length);
-        if (m[2].endsWith(rest)) { const np = m[2].slice(0, m[2].length - rest.length); return { name: np + (a.name.endsWith('/') ? '/' : ''), why: `${p} was moved to ${np} at commit ${short(sha)}` }; }
+        if (m[2].endsWith(rest)) { const np = m[2].slice(0, m[2].length - rest.length); return { name: np + (a.name.endsWith('/') ? '/' : ''), why: `${p} was moved to ${np} at commit ${short(sha)}`, situation: `fixed after the folder moved to ${np} at commit ${short(sha)}` }; }
       }
     }
   }
@@ -159,7 +159,7 @@ function stale(dir) {
         if (pm[1] !== 'npm' && /^\w+ (test|start)$/.test(to)) to = to.replace(/ (test|start)$/, ' run $1');
         f = { ...f, why: `${f.why}; package.json says the package manager is ${pm[1]}` };
       }
-      out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, text: to == null ? null : withReplaced(e.text, a.raw, to) } });
+      out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }
   }
@@ -180,14 +180,15 @@ function staleText(dir, max = 3) {
     const rule = s.fix.text ? (s.id ? (lines.parse(s.fix.text) || {}).rule || lines.visible(s.fix.text) : lines.visible(s.fix.text)) : null;
     let r = `- ${where} is out of date: ${s.fix.why}, so \`${s.anchor.raw}\` ` + (s.fix.to ? `should read \`${s.fix.to}\`.` : 'points at nothing now.');
     if (rule) {
-      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.why.replace(/\s+at commit \w+$/, ''))} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.situation)} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
     } else {
       r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
     }
     return r;
   });
   return 'never-say-it-twice: some project instructions point at things that changed. Fix each line in place now, before the task ' +
-    '(the user accepts these fixes; check with `nsit similar` that no other line says the same), and tell the user in one line:\n' + rows.join('\n');
+    '(the user accepts these fixes), and tell the user in one line. If the user\'s request in this session changes the same thing, ' +
+    'make that one edit cover both instead of adding a second line:\n' + rows.join('\n');
 }
 
 module.exports = { extract, stale, staleText, closest };

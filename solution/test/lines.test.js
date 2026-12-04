@@ -77,3 +77,9 @@ test('a semicolon inside the situation still round-trips', () => {
   assert.equal(p.scope, 'src/api');
   assert.match(p.situation, /renamed too/);
 });
+
+test('a "user:" prefix in the reason is dropped', () => {
+  const l = require('../lib/lines');
+  const t = l.format({ rule: 'Use pnpm', because: "user: the lockfile is pnpm's", role: 'user', date: '2026-12-04', situation: 'agreed', scope: 'the whole project', id: 'abc123' });
+  assert.match(t, /, because the lockfile is pnpm's\./);
+});
