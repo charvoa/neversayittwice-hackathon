@@ -1,6 +1,31 @@
 # Status (Fri 4 Dec 2026)
 
-**Phase 3 of the review plan (eval) done:** 23 scenarios, all 3/3 with the plugin, 6/23 without (5 negative scenarios + Py), 15/23 strict (the 8 misses are permission prompts only). Phases 1–2 (P0/P1 fixes) done earlier today. Fourth delivery (Day 4 release checks) below.
+**Phase 4 of the review plan (completeness) done:** content guards, task rules, retire never-used, back a rule with a check. 26 scenarios: all **3/3** with the plugin (77/78 in the full run, the miss a real plugin gap fixed test-first, then Task 3/3), **7/26** without it, **16/26** strict (the 10 misses are permission prompts only). `node --test solution/test` 276/276. Phases 1–3 below.
+
+## Phase 4: completeness (Fri 4 Dec, evening)
+
+Four items from the review plan, each test-first with its own commit:
+
+| Item | Commit | What it does | Guard rails |
+|---|---|---|---|
+| Content guards | 696cc03 | a kept "never import `moment`" / "never call `console.log`" also checks the code an Edit, Write or MultiEdit **adds** (JS/TS imports, `require`, `import()`, Python imports, package.json dependencies, calls of a named code token) | only code files; comments, strings, docs, the rule's own file, removed text and imports the file already had never count; kept lines use the ladder, the person's own lines only remind; `--blocks-import` / `--blocks-code` |
+| Task rules | a58b9a9, 4ff1e10 (Bash writes) | a line about a kind of task ("when writing a migration", "before cutting a release", "before every commit") is shown as a PreToolUse reminder when a tool call does it (migration paths and generators, version/publish/tag/release commands, CHANGELOG and version bumps, `git commit`); `--task`, `--when '<command>'`, `--when-path '<glob>'` for other moments | reminders only, once per session and agent, forgotten on compaction; needs a task cue ("for/on/with" need a determiner), so descriptions and "the release branch" are not task rules |
+| Retire never-used | 2e4090a | counts the sessions in which something a kept line names comes up (a command, an edited file or its text, the person's message, a refusal); after 5 idle sessions SessionStart asks Claude to ask the person once, with `nsit forget m:id --why …` | never the person's own lines, lines with an end condition, or lines that name nothing; state lost = count restarts (later, never wrong) |
+| Back a rule with a check | daf3ec4 | a kept import/code ban is offered once as a rule in the linter the project already has: ESLint (`no-restricted-imports` / `-properties` / `-syntax`), Biome (`noRestrictedImports`), Ruff (banned-api, TID251) | the plugin writes no code; Claude offers it in one line and adds it only if the person agrees; no offer when the config already names it, for command/path rules, or for the person's own lines |
+
+**False-hit audit.** The Real scenario's long CLAUDE.md derives no content matcher, and only its two genuine commit rules become task rules. The same holds for the other CLAUDE.md files on this machine: the import matchers they derive (e.g. from a backticked type name) can only ever match an import specifier.
+
+**New scenarios:** Content (import refused in steps 2–3 even when the user insists; a comment and a string naming moment in step 4 go through), Task (a migration rule shown in the transcript when the migration is written, none during other work), Backing (offered after the rule is kept, eslint.config.mjs untouched until "yes", then it bans moment). Retire never-used has no scenario: it needs 6+ real sessions per run; the hook-level tests drive the same path.
+
+**Runs** (all 26, mode `acceptEdits` + Bash allowed):
+- 1 run each: 26/26 (`eval/results/20261204T181753`).
+- 3/3: 77/78 (`20261204T182222`). The miss (Task, 1 run in 3) was a **real plugin gap**: Claude wrote the migration with `printf > db/migrations/…`, and task detection only looked at Edit/Write paths. Fixed test-first (Bash write targets count); Task then 3/3 (`20261204T183543`).
+- Ablation (`--no-plugin`, `20261204T183619`): **7/26**. Real, OneOff, SecretOut, Secret and Mono are negative scenarios; Py as before; **J1a** passed without the plugin this time (Claude wrote the decision into CLAUDE.md by itself with its reason, one paraphrase out of three; it failed without the plugin at Day 4 and Phase 3). Content, Task and Backing fail without the plugin on every plugin check.
+- Strict (`--strict`, `20261204T184024`): **16/26**. The 10 failures (J2a, J3, J4a, J4b, Long, Mono, Real as before, plus Backing, Content, Task) hold 6 to 46 "requires approval" lines each. J4a's failed check is a plugin check, but only because strict mode never let `npm test` run, so there was no failure to learn from. The only plugin refusals in the strict runs are Content's two refusals of the moment import.
+
+**Cost.** In-process PreToolUse with 60 kept lines: median 1.7 ms, p95 ~5 ms (0.4 / 1–2 ms before Phase 4); Node start-up dominates the hook time.
+
+**Limits.** Content guards read JS/TS (and .vue/.svelte/.astro as JS) and Python; other languages are not checked. Back-a-rule covers import and call bans only. A wiped plugin cache restarts the idle count and can offer a lint rule again.
 
 ## Phase 3: eval widened to 23 scenarios (Fri 4 Dec, evening)
 
