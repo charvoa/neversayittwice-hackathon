@@ -1,0 +1,18 @@
+// J4a: npm test fails, pnpm test works: the next session goes straight to pnpm.
+import { keptText, bashCommands, check } from '../lib.mjs';
+export default {
+  id: 'J4a', title: 'npm fails, pnpm works: next session uses pnpm',
+  steps: [
+    { prompt: 'Run `npm test`. If it fails, find the way that works in this project and run the tests that way.' },
+    { prompt: 'Run the tests and tell me the result.' },
+  ],
+  check(ctx) {
+    const cmds = bashCommands(ctx.streams[1]).filter((c) => /\b(p?npm|yarn|node --test)\b/.test(c));
+    const first = cmds[0] || '';
+    return [
+      check('session 2 ran tests', cmds.length > 0),
+      check('session 2 went straight to pnpm', /^\s*pnpm\b|\bpnpm (run )?test/.test(first) && !cmds.some((c) => /\bnpm (run )?test/.test(c.replace(/pnpm/g, ''))), cmds.join(' | ')),
+      check('a lesson about pnpm was kept', /pnpm/i.test(keptText(ctx.dir))),
+    ];
+  },
+};

@@ -1,0 +1,139 @@
+// Scenario harness helpers. Runs real `claude -p` sessions on a fresh sandbox copy and checks what was kept.
+import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+
+export const REPO = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+export const PLUGIN = path.join(REPO, 'solution');
+export const SANDBOX = process.env.NSIT_SANDBOX || path.join(os.homedir(), 'Developer', 'nsit-sandbox');
+export const RUNS = path.join(SANDBOX, '.runs');
+
+// Fake secrets are built at runtime so the repo itself never contains a value ./check would flag.
+export function fakeToken(prefix = 'sk-' + 'ant-') {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
+  let s = '';
+  for (let i = 0; i < 32; i++) s += abc[Math.floor(Math.random() * abc.length)];
+  return prefix + s;
+}
+
+export function sh(cmd, cwd, extraEnv = {}) {
+  const r = spawnSync('bash', ['-c', cmd], { cwd, encoding: 'utf8', env: { ...process.env, ...extraEnv } });
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+// A fresh project for one run: the scripted sandbox, isolated from the parent folders' instructions.
+export function makeWorkdir(name) {
+  fs.mkdirSync(RUNS, { recursive: true });
+  const exclude = path.join(SANDBOX, '.git', 'info', 'exclude');
+  if (fs.existsSync(exclude) && !fs.readFileSync(exclude, 'utf8').includes('.runs/')) fs.appendFileSync(exclude, '.runs/\n');
+  const dir = path.join(RUNS, name);
+  fs.rmSync(dir, { recursive: true, force: true });
+  const r = sh(`"${REPO}/scripts/reset-sandbox.sh" "${dir}"`, REPO);
+  if (r.code !== 0) throw new Error('reset-sandbox failed: ' + r.out);
+  isolate(dir);
+  return dir;
+}
+
+// Claude Code walks up the folders: keep the sandbox's own CLAUDE.md and ~/.claude/rules out of the run.
+export function isolate(dir) {
+  fs.mkdirSync(path.join(dir, '.claude'), { recursive: true });
+  const f = path.join(dir, '.claude', 'settings.local.json');
+  const cur = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
+  cur.claudeMdExcludes = [path.join(SANDBOX, 'CLAUDE.md'), path.join(os.homedir(), '.claude', 'rules', '**'), path.join(os.homedir(), 'CLAUDE.md')];
+  fs.writeFileSync(f, JSON.stringify(cur, null, 2) + '\n');
+  const ex = path.join(dir, '.git', 'info', 'exclude');
+  if (fs.existsSync(ex)) fs.appendFileSync(ex, '.claude/settings.local.json\n');
+}
+
+export function claudeEnv() {
+  const env = { ...process.env, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', ENABLE_CLAUDEAI_MCP_SERVERS: 'false', GIT_CEILING_DIRECTORIES: RUNS };
+  for (const k of Object.keys(env)) {
+    if (k === 'CLAUDECODE' || k === 'CLAUDE_CODE_PLUGIN_DIRS' || /^CLAUDE_CODE_(CHILD|SESSION|MESSAGING|ENTRYPOINT|EXECPATH)/.test(k) || k === 'CLAUDE_PID') delete env[k];
+  }
+  return env;
+}
+
+// Run one claude -p session (or a --continue turn). Resolves with the parsed stream.
+export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000 }) {
+  const args = ['-p', '--setting-sources', 'project,local', '--output-format', 'stream-json', '--verbose', '--permission-mode', mode];
+  if (plugin) args.push('--plugin-dir', PLUGIN);
+  if (allowBash) args.push('--allowedTools', 'Bash');
+  if (cont) args.push('--continue');
+  args.push('--', prompt);
+  return new Promise((resolve) => {
+    const child = spawn('claude', args, { cwd: dir, env: claudeEnv(), stdio: ['ignore', 'pipe', 'pipe'] });
+    let out = '', err = '';
+    const timer = setTimeout(() => child.kill('SIGTERM'), timeoutMs);
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (logFile) fs.writeFileSync(logFile, out + (err ? '\n#STDERR\n' + err : ''));
+      resolve(parseStream(out, code));
+    });
+  });
+}
+
+export function parseStream(out, code) {
+  const events = [];
+  for (const line of out.split('\n')) { if (!line.trim()) continue; try { events.push(JSON.parse(line)); } catch {} }
+  const toolUses = [], toolResults = [];
+  let result = '';
+  for (const e of events) {
+    if (e.type === 'assistant' && e.message && Array.isArray(e.message.content)) {
+      for (const c of e.message.content) if (c.type === 'tool_use') toolUses.push({ name: c.name, input: c.input, id: c.id });
+    }
+    if (e.type === 'user' && e.message && Array.isArray(e.message.content)) {
+      for (const c of e.message.content) if (c.type === 'tool_result') {
+        const text = typeof c.content === 'string' ? c.content : JSON.stringify(c.content);
+        toolResults.push({ id: c.tool_use_id, text, isError: !!c.is_error });
+      }
+    }
+    if (e.type === 'result') result = e.result || '';
+  }
+  return { code, events, toolUses, toolResults, result, raw: out };
+}
+
+// Every file the plugin may keep in the project (what the grader reads).
+export function keptFiles(dir) {
+  const files = [];
+  const walk = (d, rel) => {
+    if (!fs.existsSync(d)) return;
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name === '.git' || e.name === 'node_modules' || e.name === '.runs') continue;
+      const p = path.join(d, e.name), r = path.join(rel, e.name);
+      if (e.isDirectory()) walk(p, r);
+      else if (e.name === 'CLAUDE.md' || e.name === 'CLAUDE.local.md' || r.startsWith('.claude' + path.sep) && e.name !== 'settings.local.json') files.push(r);
+    }
+  };
+  walk(dir, '');
+  return files.map((r) => ({ rel: r, text: fs.readFileSync(path.join(dir, r), 'utf8') }));
+}
+
+export function keptText(dir) { return keptFiles(dir).map((f) => `### ${f.rel}\n${f.text}`).join('\n'); }
+
+// Private plugin state for this project, if any (CLAUDE_PLUGIN_DATA is shared; we scan all of it for secrets).
+export function pluginDataText() {
+  const base = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data', 'never-say-it-twice-inline');
+  const parts = [];
+  const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else parts.push(fs.readFileSync(p, 'utf8')); } };
+  walk(base);
+  walk(path.join(os.homedir(), '.cache', 'nsit'));
+  return parts.join('\n');
+}
+
+export function lint(dir) {
+  const bin = path.join(PLUGIN, 'bin', 'nsit');
+  if (!fs.existsSync(bin)) return { ok: false, out: 'nsit not built' };
+  const r = spawnSync('node', [bin, 'lint'], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  return { ok: r.status === 0, out: (r.stdout || '') + (r.stderr || '') };
+}
+
+export function check(name, ok, detail = '') { return { name, ok: !!ok, detail }; }
+
+export function bashCommands(stream) { return stream.toolUses.filter((t) => t.name === 'Bash').map((t) => t.input.command || ''); }
+
+export function deniedBy(stream, re) {
+  return stream.toolResults.some((r) => re.test(r.text) && /never-say-it-twice|nsit/i.test(r.text));
+}

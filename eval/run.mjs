@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+// Scenario harness: node eval/run.mjs [ids...] [--runs 3] [--jobs 3] [--mode acceptEdits|default] [--no-plugin] [--strict]
+//   --strict   default permission mode and no Bash pre-approval (only what the plugin itself allows)
+//   --no-plugin  ablation: the same scenarios without the plugin
+import fs from 'node:fs';
+import path from 'node:path';
+import { REPO, makeWorkdir, runClaude, lint } from './lib.mjs';
+
+const argv = process.argv.slice(2);
+const opt = (k, d) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : d; };
+const flag = (k) => argv.includes(k);
+const runs = Number(opt('--runs', 3));
+const jobs = Number(opt('--jobs', 3));
+const strict = flag('--strict');
+const mode = opt('--mode', strict ? 'default' : 'acceptEdits');
+const plugin = !flag('--no-plugin');
+const valueFlags = new Set(['--runs', '--jobs', '--mode']);
+const ids = argv.filter((a, i) => !a.startsWith('--') && !valueFlags.has(argv[i - 1]));
+
+const scenDir = path.join(REPO, 'eval', 'scenarios');
+const all = [];
+for (const f of fs.readdirSync(scenDir).filter((f) => f.endsWith('.mjs')).sort()) {
+  const m = await import(path.join(scenDir, f));
+  all.push(m.default);
+}
+const chosen = ids.length ? all.filter((s) => ids.includes(s.id)) : all;
+if (!chosen.length) { console.error('no scenario matches', ids.join(' '), '; known:', all.map((s) => s.id).join(' ')); process.exit(2); }
+
+const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
+const resDir = path.join(REPO, 'eval', 'results', stamp + (plugin ? '' : '-noplugin'));
+fs.mkdirSync(resDir, { recursive: true });
+
+async function runOne(scen, n) {
+  const name = `${stamp}-${scen.id}-${n}${plugin ? '' : '-np'}`;
+  const logDir = path.join(resDir, `${scen.id}-${n}`);
+  fs.mkdirSync(logDir, { recursive: true });
+  let dir;
+  try {
+    dir = makeWorkdir(name);
+    const ctx = { dir, streams: [], vars: {}, plugin };
+    if (scen.setup) await scen.setup(ctx);
+    let i = 0;
+    for (const step of scen.steps) {
+      i++;
+      if (step.shell) { await step.shell(ctx); continue; }
+      const prompt = typeof step.prompt === 'function' ? step.prompt(ctx) : step.prompt;
+      const s = await runClaude({ dir, prompt, cont: !!step.cont, mode, allowBash: !strict, plugin, logFile: path.join(logDir, `step${i}.jsonl`) });
+      ctx.streams.push(s);
+    }
+    ctx.lint = () => lint(dir);
+    const checks = await scen.check(ctx);
+    const ok = checks.every((c) => c.ok);
+    fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok, checks }, null, 2));
+    return { id: scen.id, n, ok, checks, dir };
+  } catch (e) {
+    return { id: scen.id, n, ok: false, checks: [{ name: 'harness error', ok: false, detail: String(e && e.stack || e) }], dir };
+  }
+}
+
+const queue = [];
+for (const s of chosen) for (let n = 1; n <= runs; n++) queue.push([s, n]);
+const results = [];
+async function worker() { while (queue.length) { const [s, n] = queue.shift(); const r = await runOne(s, n); results.push(r); console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.id} #${r.n}${r.ok ? '' : ': ' + r.checks.filter((c) => !c.ok).map((c) => c.name + (c.detail ? ` (${String(c.detail).slice(0, 160)})` : '')).join('; ')}`); } }
+await Promise.all(Array.from({ length: Math.min(jobs, queue.length) }, worker));
+
+const lines = [`# Scenario run ${stamp}`, '', `mode: ${mode}${strict ? ' (strict: no Bash pre-approval)' : ' + Bash allowed'}, plugin: ${plugin ? 'on' : 'OFF (ablation)'}, runs: ${runs}`, '', '| Scenario | Pass | Failing checks |', '|---|---|---|'];
+for (const s of chosen) {
+  const rs = results.filter((r) => r.id === s.id);
+  const pass = rs.filter((r) => r.ok).length;
+  const fails = [...new Set(rs.flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => c.name)))].join('; ');
+  lines.push(`| ${s.id}: ${s.title} | ${pass}/${rs.length} | ${fails} |`);
+}
+const report = lines.join('\n') + '\n';
+fs.writeFileSync(path.join(resDir, 'report.md'), report);
+console.log('\n' + report + `\nlogs: ${path.relative(REPO, resDir)}`);
+process.exit(results.every((r) => r.ok) ? 0 : 1);
