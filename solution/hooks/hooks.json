@@ -5,6 +5,7 @@
     "UserPromptSubmit": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" UserPromptSubmit", "timeout": 5 }] }],
     "PreToolUse": [{ "matcher": "Bash|Write|Edit|MultiEdit|NotebookEdit|Agent|Task", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" PreToolUse", "timeout": 5 }] }],
     "PostToolUse": [{ "matcher": "Bash|Write|Edit|MultiEdit|AskUserQuestion", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" PostToolUse", "timeout": 5 }] }],
+    "PostToolUseFailure": [{ "matcher": "Bash", "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" PostToolUseFailure", "timeout": 5 }] }],
     "SubagentStart": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" SubagentStart", "timeout": 5 }] }],
     "Stop": [{ "hooks": [{ "type": "command", "command": "sh \"${CLAUDE_PLUGIN_ROOT}/bin/nsit-hook\" Stop", "timeout": 5 }] }]
   }

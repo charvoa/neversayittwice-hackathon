@@ -215,6 +215,7 @@ test('every hook answers in under 150 ms at p95', () => {
     ['Stop', fixture('stop', e)],
     ['PreToolUse', fixture('pre-agent', e)],
     ['SubagentStart', fixture('subagent-start', e)],
+    ['PostToolUseFailure', fixture('post-failure-bash', e)],
   ];
   const p95of = (ev, input) => {
     const times = [];
@@ -255,4 +256,49 @@ test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a g
   assert.ok(best < 1500, `SessionStart ${times.map((t) => t.toFixed(0)).join('/')} ms`);
   const r = hook('SessionStart', fixture('session-start', e), e);
   assert.doesNotMatch(ctx(r), /Folder rule \d+/, 'never scoped text in the briefing');
+});
+
+test('PostToolUseFailure through the shim: silent on a first failure, the lesson comes after a working form', () => {
+  const e = env();
+  const f = hook('PostToolUseFailure', fixture('post-failure-bash', e), e);
+  assert.equal(f.code, 0);
+  assert.equal(f.out.trim(), '');
+  const ok = hook('PostToolUse', fixture('post-bash-subagent', e, { agent_id: undefined, agent_type: undefined, tool_input: { command: 'pnpm test' }, tool_response: { stdout: '# pass 2\n# fail 0', stderr: '' } }), e);
+  assert.equal(ok.json.hookSpecificOutput.hookEventName, 'PostToolUse');
+  assert.match(ctx(ok), /--blocks 'npm test'/);
+  const s = hook('Stop', fixture('stop', e, { last_assistant_message: 'Tests pass with pnpm.' }), e);
+  assert.equal(s.json.decision, 'block', 'the lesson was not kept');
+  assert.match(s.json.reason, /lesson/);
+});
+
+test('PreToolUse through the shim: a kept never-rule is denied with the JSON shape Claude Code expects', () => {
+  const e = env();
+  fs.appendFileSync(path.join(e.dir, 'CLAUDE.md'), '\n## Project memory\n\n- Never run `prisma migrate reset`, because it wipes the shared dev database. (user, 2026-12-04, while cleaning up; applies to the whole project) <!-- m:abc123 bash:prisma+migrate+reset -->\n');
+  const r = hook('PreToolUse', fixture('pre-bash', e, { tool_input: { command: 'cd db && npx prisma migrate reset --force' } }), e);
+  assert.equal(r.json.hookSpecificOutput.hookEventName, 'PreToolUse');
+  assert.equal(decision(r), 'deny');
+  assert.match(reason(r), /allow m:abc123 once/);
+});
+
+test('PreToolUse with 200 rules (half of them guarding commands or paths) answers in under 150 ms at p95', () => {
+  const lines = require('../lib/lines');
+  const e = env();
+  const base = { because: 'reasons here', role: 'user', date: '2026-12-04', situation: 'set up for the timing test', scope: 'the whole project' };
+  const rows = [];
+  for (let i = 0; i < 200; i++) {
+    const rule = i % 2 ? `Never run \`tool${i} reset\` or edit gen${i}/ by hand` : `Format prices with \`fmt${i}\` from \`src/lib/f${i}.ts\``;
+    rows.push(lines.format({ ...base, rule, id: 'p' + String(i).padStart(5, '0') }));
+  }
+  fs.writeFileSync(path.join(e.dir, 'CLAUDE.md'), SANDBOX_MD + '\n## Project memory\n\n' + rows.join('\n') + '\n');
+  for (const input of [fixture('pre-bash', e, { tool_input: { command: 'pnpm test 2>&1 | tail -5' } }), fixture('pre-edit', e)]) {
+    const p95of = () => {
+      const t = [];
+      for (let i = 0; i < 20; i++) t.push(hook('PreToolUse', input, e).ms);
+      t.sort((a, b) => a - b);
+      return t[18];
+    };
+    let p95 = p95of();
+    if (p95 >= 150) p95 = p95of();
+    assert.ok(p95 < 150, `PreToolUse p95 ${p95.toFixed(1)} ms`);
+  }
 });

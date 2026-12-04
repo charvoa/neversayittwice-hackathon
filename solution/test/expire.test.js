@@ -57,7 +57,7 @@ test('remember --ends writes the end in words and in the comment, with the branc
   const r = nsit(dir, ...LEAVE);
   assert.equal(r.code, 0, r.out);
   const t = read(dir, '.claude/rules/memory/src-ui-checkout.md');
-  assert.match(t, /; ends when the redesign branch is merged\) <!-- m:[0-9a-f]{6} ends:branch_merged=redesign tip:[0-9a-f]{7,} -->/);
+  assert.match(t, /; ends when the redesign branch is merged\) <!-- m:[0-9a-f]{6} ends:branch_merged=redesign tip:[0-9a-f]{7,}(?: path:src\/ui\/checkout\/\*\*)? -->/);
   assert.match(r.out, /ends when the redesign branch is merged/);
 });
 

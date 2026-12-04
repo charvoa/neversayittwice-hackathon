@@ -1,0 +1,302 @@
+'use strict';
+// Stop a rule being broken again (J6). Every instruction line that rules out a command or a path gets a matcher:
+// from its trailing comment (`bash:` / `path:`) or from its own words ("never run `x`", "not `y`", "leave dir/ alone").
+// The ladder: first break -> a reminder; second break, or a hard kept rule ("never", "leave X alone") -> deny.
+// The only override is `/never-say-it-twice:allow <id> once`, typed by the person (UserPromptSubmit only).
+// Private state holds counts and grants keyed by rule id, never text.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const lines = require('./lines');
+const store = require('./store');
+const SW = require('./shellwrites');
+const { matches } = require('./scope');
+const sim = require('./similarity');
+const { P } = require('./text');
+
+const NEG = /\b(never|not|don'?t|do not|doesn'?t|must not|mustn'?t|avoid|instead of|rather than|stop)\b/i;
+const LEAVE = /\bleave\b[\s\S]*\balone\b/i;
+const EDIT_CUE = /\b(edit|edits|editing|edited|touch|modify|modifies|change|changes|write|writes|overwrite|delete|remove|alone|rename|move)\b/i;
+const RUN_CUE = /\b(run|runs|running|execute|call|invoke|use)\b/i;
+const HARD = /\bnever\b|\bleave\b[\s\S]*\balone\b|\b(do not|don'?t) (ever )?touch\b|\bmust not\b|\bmustn'?t\b|\bunder no circumstances\b/i;
+const CLI = new Set(['npm', 'pnpm', 'yarn', 'bun', 'npx', 'pip', 'pip3', 'poetry', 'uv', 'pipenv', 'conda', 'docker', 'kubectl', 'terraform', 'prisma']);
+const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const BOUNDARY = /[,;:.(—]|\s-\s/g;
+const GRANT_TTL_MS = 60 * 60 * 1000;
+
+function ruleText(entry) {
+  const p = lines.parse(entry.text);
+  if (p) return { p, rule: p.rule };
+  return { p: null, rule: lines.visible(entry.text) };
+}
+
+// Mask backtick spans so punctuation inside them doesn't split clauses.
+function mask(s) {
+  return s.replace(/`[^`]*`/g, (m) => '`' + 'x'.repeat(m.length - 2) + '`');
+}
+
+// The clause (between punctuation) around position i.
+function clauseAt(masked, i) {
+  let start = 0, end = masked.length, m;
+  BOUNDARY.lastIndex = 0;
+  while ((m = BOUNDARY.exec(masked))) {
+    // a dot inside a word (file.ts, v1.2) is not a boundary
+    if (m[0] === '.' && /\w/.test(masked[m.index + 1] || '')) continue;
+    if (m.index < i) start = m.index + m[0].length;
+    else { end = m.index; break; }
+  }
+  return { start, end };
+}
+
+function isNegative(masked, raw, i) {
+  const { start, end } = clauseAt(masked, i);
+  const before = masked.slice(start, i);
+  return NEG.test(before) || LEAVE.test(raw.slice(start, end));
+}
+
+function looksLikeCommand(span) {
+  const w = span.trim().split(/\s+/);
+  return /^[a-z0-9][\w.@-]*$/i.test(w[0]) && !/[(){}=<>]/.test(span) && !/^\d/.test(w[0]);
+}
+
+function toGlob(dir, p) {
+  let g = p.replace(/^\.\//, '').replace(/[.,;:]+$/, '');
+  if (!g || g.includes('://')) return null;
+  if (/[*?]/.test(g)) return g;
+  if (g.endsWith('/')) return g + '**';
+  try { if (fs.statSync(path.join(dir, g)).isDirectory()) return g + '/**'; } catch { /* not there */ }
+  if (/\.[A-Za-z0-9]+$/.test(path.basename(g))) return g;
+  return g + '/**';
+}
+
+function words(cmd) {
+  const s = SW.segments(cmd);
+  return s.length ? s[0].words : [];
+}
+
+// Matchers a line's own words imply.
+function derive(text, dir) {
+  const raw = String(text || '');
+  const masked = mask(raw);
+  const bash = [], paths = [];
+  const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
+  for (const m of raw.matchAll(/`([^`]+)`/g)) {
+    const span = m[1].trim();
+    if (!isNegative(masked, raw, m.index)) continue;
+    const { start, end } = clauseAt(masked, m.index);
+    const clause = raw.slice(start, end);
+    const pathy = !/\s/.test(span) && (span.includes('/') || /[*?]/.test(span));
+    if (pathy && EDIT_CUE.test(clause)) add(paths, toGlob(dir, span));
+    else if (pathy && RUN_CUE.test(clause)) add(bash, words(span));
+    else if (!pathy && looksLikeCommand(span)) add(bash, words(span));
+  }
+  // bare CLI names ("pnpm, never npm") and bare paths ("never edit generated/ by hand"), outside backticks
+  const plain = masked.replace(/`x*`/g, ' ');
+  for (const m of plain.matchAll(/(^|[\s(])([a-z][\w-]*)(?=$|[\s,.;:)])/g)) {
+    const w = m[2];
+    if (CLI.has(w) && isNegative(masked, raw, m.index + m[1].length)) add(bash, [w]);
+  }
+  for (const m of plain.matchAll(/(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/?)*)(?=$|[\s,;:)]|\.(?:\s|$))/g)) {
+    const at = m.index + m[1].length;
+    const { start, end } = clauseAt(masked, at);
+    if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
+  }
+  return { bash, paths };
+}
+
+function keyOf(entry) {
+  if (entry.id) return 'm:' + entry.id;
+  return 'h:' + crypto.createHash('sha1').update(lines.visible(entry.text).replace(/\s+/g, ' ')).digest('hex').slice(0, 6);
+}
+
+function matchersOf(entry, dir) {
+  const { p, rule } = ruleText(entry);
+  const d = derive(rule, dir);
+  const explicit = (p && p.guard) || (entry.id ? lines.guardOf((/<!--([\s\S]*?)-->/.exec(entry.text) || [])[1]) : null);
+  if (explicit) {
+    for (const b of explicit.bash) if (!d.bash.some((x) => x.join(' ') === b.join(' '))) d.bash.push(b);
+    for (const g of explicit.paths) if (!d.paths.includes(g)) d.paths.push(g);
+  }
+  return { bash: d.bash, paths: d.paths, hard: !!(entry.id && p && HARD.test(rule)), key: keyOf(entry), rule, p, entry };
+}
+
+function all(dir) {
+  return store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => m.bash.length || m.paths.length);
+}
+
+// --- Bash matching ------------------------------------------------------------------------------------------
+function norm(ws) {
+  let w = ws.slice();
+  if (w.length) w[0] = path.basename(w[0]);
+  for (let g = 0; g < 4 && w.length; g++) {
+    if (['npx', 'bunx', 'pnpx'].includes(w[0])) { w.shift(); while (w.length && /^-/.test(w[0])) w.shift(); if (w.length) w[0] = path.basename(w[0]); continue; }
+    if (PM.has(w[0]) && ['exec', 'dlx', 'x'].includes(w[1])) { w.splice(0, 2); if (w.length) w[0] = path.basename(w[0]); continue; }
+    break;
+  }
+  if (PM.has(w[0]) && (w[1] === 'run' || w[1] === 'run-script')) w.splice(1, 1);
+  return w;
+}
+
+function startsWith(a, b) {
+  if (b.length > a.length) return false;
+  for (let i = 0; i < b.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+}
+
+function segHit(ws, m) {
+  const a = norm(ws), b = norm(m);
+  const af = a.filter((x) => !/^-/.test(x)), bf = b.filter((x) => !/^-/.test(x));
+  const flagsOk = b.filter((x) => /^-/.test(x)).every((f) => a.includes(f));
+  if (!bf.length || !flagsOk) return false;
+  if (startsWith(af, bf)) return true;
+  // `pnpm prisma …` runs a local bin
+  return PM.has(af[0]) && !PM.has(bf[0]) && startsWith(af.slice(1), bf);
+}
+
+function bashHit(cmd, matchers) {
+  if (!matchers || !matchers.length) return false;
+  return SW.segments(cmd).some((s) => s.words.length && matchers.some((m) => segHit(s.words, m)));
+}
+
+function relTo(dir, p) {
+  const abs = path.isAbsolute(p) ? p : path.join(dir, p);
+  let r = path.relative(dir, abs);
+  if (r.startsWith('..')) {
+    try { r = path.relative(fs.realpathSync(dir), path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs))); } catch { /* keep */ }
+  }
+  return r.split(path.sep).join('/') + (p.endsWith('/') && !r.endsWith('/') ? '/' : '');
+}
+
+function pathHit(dir, file, globs) {
+  const r = relTo(dir, file);
+  if (!r || r.startsWith('..')) return false;
+  return globs.some((g) => matches(g, r));
+}
+
+// --- What to say ----------------------------------------------------------------------------------------------
+function provenance(m) {
+  if (m.p) return ` (kept by ${m.p.role} on ${m.p.date}, because ${m.p.because})`;
+  return ` (from ${m.entry.file}:${m.entry.line}, the project's own instructions)`;
+}
+
+function alternative(m) {
+  const raw = m.rule, masked = mask(raw);
+  const pos = [];
+  for (const x of raw.matchAll(/`([^`]+)`/g)) if (!isNegative(masked, raw, x.index)) pos.push('`' + x[1] + '`');
+  if (pos.length) return 'use ' + pos.join(' or ');
+  const after = /\binstead,?\s+([^,;.]+)/i.exec(raw) || /,\s*use ([^,;.]+)/i.exec(raw);
+  if (after) return after[1].trim();
+  if (m.p) {
+    const inReason = [...String(m.p.because).matchAll(/`([^`]+)`/g)].map((x) => '`' + x[1] + '`');
+    if (inReason.length) return `go through ${inReason.join(' or ')}, as the reason says`;
+  }
+  return m.paths.length && !m.bash.length ? 'leave those files as they are, or ask the person how to proceed' : 'ask the person for another way to do it';
+}
+
+function quoteRule(m) {
+  return '"' + String(m.rule).replace(/"/g, "'") + '"';
+}
+
+function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }
+
+function denyText(m, n, what) {
+  const why = m.hard && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
+  return P + `refused: ${what} breaks a project rule (${why}): ${quoteRule(m)}${provenance(m)}. ` +
+    `Instead: ${alternative(m)}. Do not try another way around it. ` +
+    `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
+}
+
+function remindText(m, what) {
+  return P + `${what} breaks a project rule (${m.key}, ${m.entry.file}:${m.entry.line}): ${quoteRule(m)}${provenance(m)}. ` +
+    `Follow it instead: ${alternative(m)}. This is the first break; the next one is refused.`;
+}
+
+function bump(st, key, by = 1) {
+  st.breaks = st.breaks && typeof st.breaks === 'object' ? st.breaks : {};
+  const n = (st.breaks[key] || 0) + by;
+  delete st.breaks[key];
+  st.breaks[key] = n;
+  const keys = Object.keys(st.breaks);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 100))) delete st.breaks[k];
+  return n;
+}
+
+// PreToolUse: null, or {hookSpecificOutput} to answer. Mutates st (counts, grants).
+function check(dir, st, input) {
+  const tool = input.tool_name;
+  const ti = input.tool_input || {};
+  let hits = [], what = '';
+  const ms = all(dir);
+  if (!ms.length) return null;
+  if (tool === 'Bash') {
+    const cmd = String(ti.command || '');
+    const targets = SW.writeTargets(cmd);
+    hits = ms.filter((m) => bashHit(cmd, m.bash) || (m.paths.length && targets.some((t) => pathHit(dir, t, m.paths))));
+    what = 'this command';
+  } else {
+    const file = ti.file_path || ti.notebook_path;
+    if (!file) return null;
+    hits = ms.filter((m) => m.paths.length && pathHit(dir, file, m.paths));
+    what = `this change to ${relTo(dir, file)}`;
+  }
+  if (!hits.length) return null;
+  hits.sort((a, b) => Number(b.hard) - Number(a.hard));
+  const m = hits[0];
+  const grant = st.allow && st.allow[m.key];
+  if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
+    delete st.allow[m.key];
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: P + `allowed once by the person: ${quoteRule(m)} (${m.key}). The rule stays in force after this.` } };
+  }
+  const n = bump(st, m.key);
+  if (m.hard || n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what) } };
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: remindText(m, what) } };
+}
+
+// UserPromptSubmit: the person typed the allow command. Returns text, or null when the prompt is not it.
+const ALLOW_RE = /^\s*\/never-say-it-twice:allow\b\s*(\S*)\s*(once)?\s*$/i;
+function grant(dir, st, prompt) {
+  const m = ALLOW_RE.exec(String(prompt || ''));
+  if (!m) return null;
+  let key = m[1];
+  if (/^[0-9a-z]{6}$/i.test(key)) key = 'm:' + key;
+  const hit = key && all(dir).find((x) => x.key === key);
+  if (!hit) return P + `no rule with the id "${key || '(none)'}" guards anything here, so nothing was allowed. The id is in the refusal message (m:… or h:…).`;
+  st.allow = st.allow && typeof st.allow === 'object' ? st.allow : {};
+  st.allow[key] = { at: Date.now() };
+  return P + `the person allowed ${key} once: ${quoteRule(hit)}. Retry the refused action once; the rule stays in force after that.`;
+}
+
+// --- Corrections ----------------------------------------------------------------------------------------------
+const CORRECTION_RE = /^\s*(no|nope|actually|wrong)\b[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bwe (don'?t|do not|never) use\b|\bwe use\b[^.?!]{1,60}\bnot\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
+
+function isCorrection(prompt) { return CORRECTION_RE.test(String(prompt || '')); }
+
+function agrees(prompt, m) {
+  const A = sim.compare(prompt, m.entry.text);
+  if (A && A.kind === 'contradiction') return false;
+  if (A && A.kind === 'duplicate') return true;
+  const neg = (t) => { const s = new Set(); for (const x of String(t).toLowerCase().matchAll(/\b(?:not|never|instead of|rather than|no)\s+`?([a-z0-9@.\-_]+(?:\s+[a-z0-9:_-]+)?)/g)) s.add(x[1].split(/\s+/)[0]); return s; };
+  const pn = neg(prompt), rn = neg(m.rule);
+  for (const t of pn) if (rn.has(t)) return true;
+  return m.bash.some((ws) => ws.length > 1 && new RegExp('\\b' + ws.filter((w) => !/^-/.test(w)).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('\\s+') + '\\b', 'i').test(prompt) && pn.size > 0);
+}
+
+// A correction that restates a kept rule counts as a break of it. Returns text, or null.
+function correction(dir, st, prompt) {
+  if (!isCorrection(prompt)) return null;
+  const hits = store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => agrees(prompt, m)).slice(0, 2);
+  if (!hits.length) return { lesson: true, text: P + 'this message corrects you. Keep the lesson with its reason so it is not repeated: what to do here (not what went wrong), ' +
+    'because <the user\'s reason>: `nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it). ' +
+    'Add `--blocks \'<command>\'` when the lesson rules out a command, `--blocks-path \'<glob>\'` when it rules out editing some files.' };
+  const out = [];
+  for (const m of hits) {
+    const n = bump(st, m.key);
+    let t = `this corrects you against a rule the project already keeps (${m.key}, ${m.entry.file}:${m.entry.line}): ${quoteRule(m)}${provenance(m)}. ` +
+      `That counts as break ${n} of it: follow it from now on; the next break is refused.`;
+    if (!m.bash.length && !m.paths.length) t += ` It has no matcher yet, so the plugin cannot catch it before it happens: add one with \`nsit edit ${m.key} --rule '…' --because '…' --situation '…' --blocks '<the command it rules out>'\` (or --blocks-path '<glob>').`;
+    out.push(t);
+  }
+  return { lesson: false, text: P + out.join('\n') };
+}
+
+module.exports = { derive, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };

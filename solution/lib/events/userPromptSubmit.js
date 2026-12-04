@@ -5,6 +5,7 @@ const moment = require('../moment');
 const { findSecrets } = require('../secrets');
 const T = require('../text');
 const expiry = require('../expiry');
+const guard = require('../guard');
 
 const QUESTION_TTL_MS = 2 * 60 * 60 * 1000;
 
@@ -14,15 +15,27 @@ module.exports = function userPromptSubmit(input, { dir }) {
   const parts = [];
   const now = Date.now();
 
+  // The person typed the override: that is the whole message.
+  const granted = guard.grant(dir, st, prompt);
+  if (granted) {
+    state.save(dir, st);
+    return { hookSpecificOutput: { hookEventName: 'UserPromptSubmit', additionalContext: granted } };
+  }
+
   const ended = expiry.sweepIfDue(dir, st);
   if (ended) parts.push(ended);
   const said = expiry.saidEnded(dir, prompt);
   if (said) parts.push(said);
 
   const sec = findSecrets(prompt, { projectDir: dir });
+  let corr = null;
+  try { corr = guard.correction(dir, st, prompt); } catch { /* never block the prompt */ }
   const answered = st.question && typeof st.question.at === 'number' && now - st.question.at < QUESTION_TTL_MS;
   if (sec.length) {
     parts.push(T.secretWarning([...new Set(sec.map((s) => s.kind))]));
+  } else if (corr && corr.lesson) {
+    parts.push(corr.text);
+    st.pending = { kind: 'decision', at: now };
   } else if (answered) {
     parts.push(T.ANSWER);
     st.pending = { kind: 'decision', at: now };
@@ -34,6 +47,7 @@ module.exports = function userPromptSubmit(input, { dir }) {
     st.pending = { kind: 'decision', at: now };
   }
   if (st.question) delete st.question;
+  if (corr && !corr.lesson) parts.push(corr.text);
 
   const folder = moment.forPrompt(dir, st, input, prompt);
   if (folder) parts.push(folder);

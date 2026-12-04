@@ -8,6 +8,7 @@ const { findSecrets } = require('../secrets');
 const { P } = require('../text');
 const state = require('../state');
 const moment = require('../moment');
+const guard = require('../guard');
 
 function answer(permissionDecision, permissionDecisionReason) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } };
@@ -63,6 +64,22 @@ function bash(ti, { dir, root }) {
   return null;
 }
 
+// A project rule that rules out this command or this file: reminder, then deny (lib/guard.js).
+function ruleGuard(input, dir) {
+  const st = state.load(dir);
+  let out = null;
+  try { out = guard.check(dir, st, input); } catch { out = null; }
+  if (out) state.save(dir, st);
+  return out;
+}
+
+function merge(a, b) {
+  if (!a) return b;
+  if (!b) return a;
+  const x = a.hookSpecificOutput.additionalContext, y = b.hookSpecificOutput.additionalContext;
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: [x, y].filter(Boolean).join('\n') } };
+}
+
 function write(tool, ti, { dir }) {
   if (!ti.file_path) return null;
   const rel = relPath(dir, ti.file_path);
@@ -99,7 +116,7 @@ function remind(input, file, { dir }) {
 module.exports = function preToolUse(input, ctx) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
-  if (tool === 'Bash') return bash(ti, ctx);
+  if (tool === 'Bash') return bash(ti, ctx) || ruleGuard(input, ctx.dir);
   if (tool === 'Agent' || tool === 'Task') {
     const st = state.load(ctx.dir);
     moment.noteAgent(st, ti.prompt);
@@ -112,6 +129,10 @@ module.exports = function preToolUse(input, ctx) {
     const guard = write(tool, ti, ctx);
     if (guard || isInstruction(relPath(ctx.dir, file))) return guard;
   }
-  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') return remind(input, file, ctx);
+  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') {
+    const g = ruleGuard(input, ctx.dir);
+    if (g && g.hookSpecificOutput.permissionDecision) return g;
+    return merge(g, remind(input, file, ctx));
+  }
   return null;
 };

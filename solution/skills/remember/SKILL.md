@@ -19,6 +19,7 @@ description: Keep a project decision, convention, correction or answer to your q
   - `--ends released=<version>` (e.g. `released=v2`: the package version, a tag or a CHANGELOG heading reaching it)
   - `--ends date_after=YYYY-MM-DD`, `--ends file_exists=<path>`, `--ends file_absent=<path>`, `--ends commit_matches=<words>`
   `nsit` refuses an end that is already true or a branch that does not exist, and lists the real branches.
+- **What it rules out**: when the rule forbids a command or editing some files ("never run `prisma migrate reset`", "use `pnpm test`, not `npm test`", "never edit generated/ by hand"), the plugin enforces it: a reminder at the first break, a refusal after that (at once for "never" / "leave … alone"). Put the ruled-out command in backticks in the rule, or add `--blocks 'npm test'` (a command) / `--blocks-path 'generated/**'` (files). A lesson from a failure ("`npm test` fails here, `pnpm test` works") is kept the same way, with `--blocks` on the failing form.
 - **Never** put a password, token, key or other credential in any field. Describe it instead ("the staging password, kept outside the repo"). `nsit` refuses a value that looks secret.
 
 ## 2. Look for a line that already covers it

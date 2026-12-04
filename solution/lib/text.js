@@ -15,6 +15,9 @@ const STANDING =
   '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
   'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
   'The role is "user" (or "user, citing the tech lead"), never a personal name. Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
+  '- A rule that rules out a command or files ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/") is enforced: ' +
+  'put the ruled-out command in backticks, or add `--blocks \'<command>\'` / `--blocks-path \'<glob>\'`. A refusal from never-say-it-twice stands: ' +
+  'do not try another way around it; only the person can lift it.\n' +
   '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
   '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
   'It is the only way to change project memory: Write/Edit into .claude/ is refused. The remember skill has the details.';
@@ -40,6 +43,10 @@ const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered y
   'Keep it now with its reason (`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`), ' +
   'or, if it is not a lasting rule for this project, say so in one sentence.';
 
+const STOP_LESSON = 'never-say-it-twice: a command failed and another form then worked for the same job, and no lesson was kept. ' +
+  'Keep it now (`nsit remember --rule \'Use <working form>, not <failing form>\' --because \'…\' --situation \'…\' --blocks \'<failing form>\'`), ' +
+  'or, if the failure was a one-off, say so in one sentence.';
+
 const P = 'never-say-it-twice: ';
 
-module.exports = { STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
+module.exports = { STOP_LESSON, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };

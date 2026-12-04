@@ -25,6 +25,23 @@ function safe(s) {
   return s.replace(/;/g, ',').replace(/<!--|-->/g, '').replace(/[()]/g, (c) => (c === '(' ? '[' : ']'));
 }
 
+// Matchers in the trailing comment: words joined by +, alternatives by commas; those characters (and spaces) escaped.
+function enc(s) {
+  return String(s).replace(/[%+,\s<>]/g, (c) => '%' + c.charCodeAt(0).toString(16).padStart(2, '0'));
+}
+function dec(s) {
+  try { return decodeURIComponent(s); } catch { return s; }
+}
+function guardOf(metaRest) {
+  const b = /(?:^|\s)bash:(\S+)/.exec(metaRest || '');
+  const p = /(?:^|\s)path:(\S+)/.exec(metaRest || '');
+  if (!b && !p) return null;
+  return {
+    bash: b ? b[1].split(',').filter(Boolean).map((alt) => alt.split('+').map(dec).filter(Boolean)).filter((ws) => ws.length) : [],
+    paths: p ? p[1].split(',').map(dec).filter(Boolean) : [],
+  };
+}
+
 function newId() {
   return crypto.randomBytes(3).toString('hex');
 }
@@ -43,6 +60,8 @@ function format(l) {
   let meta = `m:${l.id}`;
   if (l.ends && l.ends.kind) meta += ` ends:${l.ends.kind}=${String(l.ends.value).replace(/\s+/g, '_')}`;
   if (l.ends && l.ends.tip) meta += ` tip:${l.ends.tip}`;
+  if (l.guard && l.guard.bash && l.guard.bash.length) meta += ' bash:' + l.guard.bash.map((ws) => ws.map(enc).join('+')).join(',');
+  if (l.guard && l.guard.paths && l.guard.paths.length) meta += ' path:' + l.guard.paths.map(enc).join(',');
   return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
 }
 
@@ -72,6 +91,8 @@ function parse(text) {
   const tm = /tip:([0-9a-f]{4,40})/.exec(metaRest || '');
   if (ends && tm) ends.tip = tm[1];
   const out = { rule, because, role, date, situation, scope, id, ends, commit, raw: text };
+  const guard = guardOf(metaRest);
+  if (guard) out.guard = guard;
   if (endsText) out.endsText = endsText;
   return out;
 }
@@ -86,4 +107,4 @@ function visible(text) {
   return text.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*[-*]\s+/, '').trim();
 }
 
-module.exports = { format, parse, idOf, missing, newId, visible, REQUIRED };
+module.exports = { format, parse, idOf, missing, newId, visible, guardOf, REQUIRED };

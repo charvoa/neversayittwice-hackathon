@@ -8,6 +8,7 @@ const { findSecrets } = require('./secrets');
 const { rank, conflicts } = require('./similarity');
 const conditions = require('./conditions');
 const scope = require('./scope');
+const SW = require('./shellwrites');
 
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
@@ -15,6 +16,8 @@ const USAGE = `usage:
   nsit edit <m:id | file:line> --rule R --because B --situation S [--role user] [--ends kind=value|none] [--why W]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
               file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
+      --blocks "<command>" / --blocks-path "<glob>": a command or files the rule rules out; the plugin reminds, then refuses,
+              before it happens again ("never run \`x\`" or "not \`y\`" in the rule is picked up by itself)
   nsit forget <m:id | file:line> --why W
   nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
@@ -58,7 +61,22 @@ function endsFor(opt, dir, keep) {
   return v.ends;
 }
 
-function buildLine(opt, id, dir, keepEnds) {
+// Matchers: what the rule's own words rule out, plus --blocks / --blocks-path; else the old line's (edit).
+function guardFor(opt, rule, dir, keepGuard) {
+  const G = require('./guard');
+  const d = G.derive(rule, dir);
+  const blocks = str(opt.blocks);
+  if (blocks) for (const alt of blocks.split(/\s*\|\|\s*|\s*,\s*(?=[a-z])/i)) {
+    const seg = SW.segments(alt)[0];
+    if (seg && seg.words.length && !d.bash.some((x) => x.join(' ') === seg.words.join(' '))) d.bash.push(seg.words);
+  }
+  const bp = str(opt['blocks-path']);
+  if (bp) for (const g of bp.split(',').map((x) => x.trim()).filter(Boolean)) if (!d.paths.includes(g)) d.paths.push(g.replace(/^\.\//, ''));
+  if (!d.bash.length && !d.paths.length && keepGuard) return keepGuard;
+  return d.bash.length || d.paths.length ? d : null;
+}
+
+function buildLine(opt, id, dir, keepEnds, keepGuard) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
     rule: str(opt.rule),
@@ -72,10 +90,12 @@ function buildLine(opt, id, dir, keepEnds) {
   };
   const ends = endsFor(opt, dir, keepEnds);
   if (ends) l.ends = ends;
+  const guard = guardFor(opt, l.rule, dir, keepGuard);
+  if (guard) l.guard = guard;
   const miss = lines.missing(l);
   if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
-  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why)].join('\n');
+  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path'])].join('\n');
   const sec = findSecrets(all, { projectDir: dir });
   if (sec.length) fail(2, `refused: the text contains what looks like a credential (${[...new Set(sec.map((s) => s.kind))].join(', ')}). Nothing secret is ever kept. Rewrite it without the value, e.g. "the staging password (kept outside the repo)".`);
   return { l, paths, text: lines.format(l) };
@@ -121,8 +141,14 @@ function cmdRemember(pos, opt, out) {
     }
   }
   const r = paths ? store.addScopedLine(dir, paths, text) : store.addProjectLine(dir, text);
-  out(`kept m:${l.id} in ${r.file}:${r.line}` + (l.ends ? ` (ends when ${conditions.describe(l.ends)}: the plugin retires it by itself)` : ''));
+  out(`kept m:${l.id} in ${r.file}:${r.line}` + (l.ends ? ` (ends when ${conditions.describe(l.ends)}: the plugin retires it by itself)` : '') + guardNote(l));
   return 0;
+}
+
+function guardNote(l) {
+  if (!l.guard) return '';
+  const what = [...l.guard.bash.map((w) => '`' + w.join(' ') + '`'), ...l.guard.paths.map((g) => g)].join(', ');
+  return ` (guards ${what}: reminder at the first break, refused after that${/\bnever\b|\balone\b|must not/i.test(l.rule) ? '; refused at once, it says never' : ''})`;
 }
 
 function cmdEdit(pos, opt, out) {
@@ -130,9 +156,10 @@ function cmdEdit(pos, opt, out) {
   if (!ref) fail(2, USAGE);
   const dir = projectDir();
   const target = store.find(dir, ref);
-  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text));
+  const old = lines.parse(target.text);
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard);
   const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
-  out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}`);
+  out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}` + guardNote(l));
   return 0;
 }
 

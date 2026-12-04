@@ -6,6 +6,7 @@ const store = require('../store');
 const { conflicts } = require('../similarity');
 const T = require('../text');
 const expiry = require('../expiry');
+const failures = require('../failures');
 
 function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
@@ -34,15 +35,24 @@ module.exports = function postToolUse(input, { dir }) {
     return ctx(T.ASKED);
   }
   if (tool === 'Bash') {
-    if (expiry.GIT_RE.test(String(ti.command || ''))) {
-      const st = state.load(dir);
-      const ended = expiry.sweep(dir, st);
-      state.save(dir, st);
-      return ended ? ctx(ended) : null;
+    const cmd = String(ti.command || '');
+    if (/(^|[\s/])nsit\s+(remember|edit|forget|move)\b/.test(cmd)) {
+      markRecorded(dir);
+      return recheck(dir);
     }
-    if (!/(^|[\s/])nsit\s+(remember|edit|forget)\b/.test(String(ti.command || ''))) return null;
-    markRecorded(dir);
-    return recheck(dir);
+    const st = state.load(dir);
+    const parts = [];
+    if (expiry.GIT_RE.test(cmd)) {
+      const ended = expiry.sweep(dir, st);
+      if (ended) parts.push(ended);
+    }
+    // A pipe hides the exit code: a failure shows in the output instead (docs/spikes.md S1).
+    const cls = failures.outputFailure(cmd, input.tool_response);
+    const t = cls ? failures.noteFailure(dir, st, { command: cmd, error: cls, session: input.session_id })
+      : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id });
+    if (t) parts.push(t);
+    state.save(dir, st);
+    return parts.length ? ctx(parts.join('\n\n')) : null;
   }
   if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && /(^|\/)CLAUDE(\.local)?\.md$/.test(String(ti.file_path || ''))) {
     markRecorded(dir);

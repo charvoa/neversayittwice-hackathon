@@ -13,9 +13,9 @@ module.exports = function stop(input, { dir }) {
 
   let out = null;
   const p = st.pending;
-  if (p && p.kind === 'decision' && !p.recorded && !p.blocked) {
+  if (p && (p.kind === 'decision' || p.kind === 'lesson') && !p.recorded && !p.blocked) {
     p.blocked = true;
-    out = { decision: 'block', reason: T.STOP_BLOCK };
+    out = { decision: 'block', reason: p.kind === 'lesson' ? T.STOP_LESSON : T.STOP_BLOCK };
   } else {
     delete st.pending;
   }

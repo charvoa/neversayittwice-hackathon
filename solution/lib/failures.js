@@ -1,0 +1,206 @@
+'use strict';
+// Learning from failure (J4). A failing command is reduced to its family ("npm test") and a fixed error class
+// ("wrong package manager"); nothing else is kept: no arguments, no output, no paths. When a later command for the
+// same job works with another form, Claude is asked to keep the lesson, with a matcher on the failing form.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const SW = require('./shellwrites');
+const state = require('./state');
+const { findSecrets } = require('./secrets');
+const { P } = require('./text');
+
+const SKIP = new Set(['cd', 'pushd', 'popd', 'export', 'set', 'source', '.', 'true', ':', 'echo', 'printf', 'unset', 'local']);
+const SUBCMD = new Set(['npm', 'pnpm', 'yarn', 'bun', 'git', 'cargo', 'go', 'docker', 'kubectl', 'make', 'prisma', 'pip', 'pip3', 'poetry',
+  'uv', 'deno', 'dotnet', 'gradle', 'mvn', 'bundle', 'rake', 'rails', 'composer', 'terraform', 'gh', 'brew', 'helm', 'mix', 'swift', 'flutter']);
+const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const X = new Set(['npx', 'bunx', 'pnpx']);
+const TEST_TOOLS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tap', 'pytest', 'rspec', 'phpunit', 'karma', 'playwright', 'cypress']);
+const RUNNERS = new Set([...PM, ...X, ...TEST_TOOLS, 'make', 'node', 'python', 'python3', 'cargo', 'go', 'tsc', 'eslint', 'deno', 'dotnet', 'gradle', 'mvn']);
+
+// Fixed classes: what is kept about an error. Ordered, first match wins.
+const RULES = [
+  ['wrong package manager', /this project uses (pnpm|yarn|bun|npm)|use (pnpm|yarn|bun) instead|only allows? (pnpm|yarn|bun)|npm is not supported|ERR_PNPM_BAD_PM|packageManager.*(pnpm|yarn)|Usage Error: This project is configured to use/i],
+  ['missing script', /missing script|ERR_PNPM_NO_SCRIPT|no such script|Command "[^"]*" not found|Unknown (command|script)|No rule to make target/i],
+  ['command not found', /command not found|not found: |ENOENT[^\n]*spawn|is not recognized as an internal|No such file or directory/i],
+  ['missing dependency', /Cannot find module|Module not found|ERR_MODULE_NOT_FOUND|No module named|ModuleNotFoundError|Cannot find package|could not resolve dependency/i],
+  ['type error', /error TS\d+|Type error:|mypy: error|error\[E\d+\]/i],
+  ['syntax error', /SyntaxError|Parse error|unexpected token/i],
+  ['test failure', /\b[1-9]\d* (failing|failed)\b|# fail [1-9]|^\s*FAIL\b|AssertionError|Tests?:\s+\d+ failed|✖ failing tests/im],
+  ['network', /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|getaddrinfo|Could not resolve host|network is unreachable/i],
+  ['permission denied', /EACCES|EPERM|Permission denied|Operation not permitted/i],
+  ['auth', /\b(401|403)\b|Unauthorized|Forbidden|authentication (failed|required)/i],
+  ['lint error', /\b\d+ (problems?|errors?) \(\d+ errors?|eslint/i],
+];
+const CLASSES = RULES.map((r) => r[0]).concat(['failed']);
+// Classes that say the *form* of the command is wrong for this project (worth a lesson when another form works),
+// as opposed to the code being wrong (a failing test is fixed in the code, not by another command).
+const FORM = new Set(['wrong package manager', 'missing script', 'command not found', 'missing dependency', 'permission denied', 'failed']);
+
+const MARKERS = /npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
+
+function base(w) { return path.basename(String(w || '')); }
+const WORD = /^[a-z][\w:.+-]{0,30}$/i;
+
+function mainSegment(cmd) {
+  return SW.segments(cmd).find((s) => s.words.length && !SKIP.has(base(s.words[0])));
+}
+
+function family(cmd) {
+  const seg = mainSegment(cmd);
+  if (!seg) return null;
+  const w = seg.words;
+  const prog = base(w[0]);
+  if (!WORD.test(prog)) return null;
+  const args = w.slice(1).filter((a) => !/^-/.test(a));
+  let fam = prog;
+  if (X.has(prog)) { if (args[0] && WORD.test(base(args[0]))) fam = `${prog} ${base(args[0])}`; } else if (SUBCMD.has(prog) && args[0] && WORD.test(args[0])) {
+    fam = `${prog} ${args[0]}`;
+    if (PM.has(prog) && (args[0] === 'run' || args[0] === 'run-script') && args[1] && WORD.test(args[1])) fam += ` ${args[1]}`;
+  }
+  if (findSecrets(fam).length) return null;
+  return fam;
+}
+
+function canon(fam) {
+  return String(fam || '').replace(/^(npm|pnpm|yarn|bun) (run|run-script) /, '$1 ');
+}
+
+function scriptPurpose(name) {
+  const n = String(name || '').toLowerCase();
+  if (/^(test|t|tests|spec)\b/.test(n)) return 'test';
+  if (/^(build|compile|bundle)\b/.test(n)) return 'build';
+  if (/^(lint|eslint)\b/.test(n)) return 'lint';
+  if (/^(typecheck|type-check|types|tsc|check-types)\b/.test(n)) return 'typecheck';
+  if (/^(format|fmt|prettier)\b/.test(n)) return 'format';
+  if (/^(install|i|ci|add)$/.test(n)) return 'install';
+  if (/^(dev|start|serve)\b/.test(n)) return 'run';
+  if (/^(gen|generate|codegen)\b/.test(n)) return 'generate';
+  return null;
+}
+
+function toolPurpose(prog, args) {
+  if (TEST_TOOLS.has(prog)) return 'test';
+  if (prog === 'tsc') return 'typecheck';
+  if (prog === 'eslint' || prog === 'biome' || prog === 'oxlint') return 'lint';
+  if (prog === 'prettier') return 'format';
+  return null;
+}
+
+function purpose(cmd) {
+  for (const seg of SW.segments(cmd)) {
+    let w = seg.words.slice();
+    if (!w.length || SKIP.has(base(w[0]))) continue;
+    let prog = base(w[0]);
+    if (X.has(prog)) { w = w.slice(1).filter((a, i) => i > 0 || !/^-/.test(a)); prog = base(w[0]); }
+    if (PM.has(prog) && ['exec', 'dlx', 'x'].includes(w[1])) { w = w.slice(2); prog = base(w[0]); }
+    const args = w.slice(1).filter((a) => !/^-/.test(a));
+    let p = null;
+    if (PM.has(prog)) p = scriptPurpose(args[0] === 'run' || args[0] === 'run-script' ? args[1] : args[0]);
+    else if (prog === 'node' && w.includes('--test')) p = 'test';
+    else if ((prog === 'python' || prog === 'python3') && w[1] === '-m') p = toolPurpose(w[2]);
+    else if (['go', 'cargo', 'dotnet', 'mvn', 'gradle', 'deno', 'make', 'mix', 'swift', 'flutter'].includes(prog)) p = scriptPurpose(args[0]);
+    else p = toolPurpose(prog, args);
+    if (p) return p;
+  }
+  return null;
+}
+
+function errorClass(text) {
+  const s = String(text || '');
+  for (const [cls, re] of RULES) if (re.test(s)) return cls;
+  const m = /^Exit code (\d+)/.exec(s);
+  return m ? `exit ${m[1]}` : 'failed';
+}
+
+// A command that exited 0 (a pipe) but whose output shows a failure: its class, or null.
+function outputFailure(cmd, resp) {
+  const seg = mainSegment(cmd);
+  if (!seg || !(RUNNERS.has(base(seg.words[0])) || purpose(cmd))) return null;
+  const r = resp && typeof resp === 'object' ? resp : {};
+  const text = `${r.stdout || ''}\n${r.stderr || ''}`;
+  if (!MARKERS.test(text)) return null;
+  const cls = errorClass(text);
+  return /^exit /.test(cls) ? 'failed' : cls;
+}
+
+// --- journal (private): family + class only, capped and rotated ---------------------------------------------
+const JOURNAL_MAX = 200;
+function journal(dir, st, row) {
+  try {
+    const d = path.dirname(state.fileFor(dir));
+    fs.mkdirSync(d, { recursive: true });
+    const f = path.join(d, 'journal.jsonl');
+    if (typeof st.jn !== 'number') {
+      try { st.jn = fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).length; } catch { st.jn = 0; }
+    }
+    if (st.jn >= JOURNAL_MAX) {
+      try { fs.renameSync(f, path.join(d, 'journal.1.jsonl')); } catch { /* none yet */ }
+      st.jn = 0;
+    }
+    fs.appendFileSync(f, JSON.stringify(row) + '\n');
+    st.jn++;
+  } catch { /* the journal is a cache */ }
+}
+
+function sid(session) {
+  return crypto.createHash('sha1').update(String(session || 'none')).digest('hex').slice(0, 8);
+}
+
+function guarded(dir, fam) {
+  try {
+    const G = require('./guard');
+    return G.all(dir).some((m) => G.bashHit(fam, m.bash));
+  } catch { return false; }
+}
+
+function sq(s) { return String(s).replace(/'/g, ''); }
+
+// A failure: journal it, remember it for pairing, and propose a CLAUDE.md line when the same family failed in 2 sessions.
+function noteFailure(dir, st, { command, error, session }) {
+  const fam = family(command);
+  if (!fam) return null;
+  const pur = purpose(command);
+  const cls = errorClass(error);
+  const s = sid(session);
+  const now = Date.now();
+  journal(dir, st, { at: new Date(now).toISOString(), family: fam, purpose: pur, class: cls, session: s });
+  st.fails = (Array.isArray(st.fails) ? st.fails : []).filter((f) => now - f.at < 2 * 60 * 60 * 1000).slice(-9);
+  st.fails.push({ fam, pur, cls, at: now, s });
+  st.famSessions = st.famSessions && typeof st.famSessions === 'object' ? st.famSessions : {};
+  const seen = new Set(st.famSessions[fam] || []);
+  seen.add(s);
+  delete st.famSessions[fam];
+  st.famSessions[fam] = [...seen].slice(-5);
+  const keys = Object.keys(st.famSessions);
+  for (const k of keys.slice(0, Math.max(0, keys.length - 30))) delete st.famSessions[k];
+  st.proposed = Array.isArray(st.proposed) ? st.proposed : [];
+  if (seen.size >= 2 && !st.proposed.includes(fam) && !guarded(dir, fam)) {
+    st.proposed.push(fam);
+    st.proposed = st.proposed.slice(-30);
+    return P + `\`${fam}\` has now failed in ${seen.size} sessions (${cls}). If it fails for a lasting reason in this project, keep one line in CLAUDE.md ` +
+      `so nobody tries it again: say what to do instead and why, with a matcher on the failing form: nsit remember --rule '<what to do instead of ${sq(fam)}>' ` +
+      `--because '<why it fails here>' --situation '<what you were doing>' --blocks '${sq(fam)}'. If it is a one-off, ignore this.`;
+  }
+  return null;
+}
+
+// A success: if the same job failed with another form a moment ago, ask for the lesson (once per failure).
+function noteSuccess(dir, st, { command }) {
+  const pur = purpose(command);
+  const fam = family(command);
+  if (!pur || !fam || !Array.isArray(st.fails)) return null;
+  const now = Date.now();
+  const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);
+  if (!f) return null;
+  f.paired = true;
+  if (guarded(dir, f.fam)) return null;
+  st.pending = { kind: 'lesson', at: now };
+  const job = { test: 'run the tests', build: 'build', lint: 'lint', typecheck: 'type-check', format: 'format the code', install: 'install dependencies', run: 'start the app', generate: 'generate code' }[pur] || pur;
+  return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
+    `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
+    `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --blocks '${sq(f.fam)}' ` +
+    `(or nsit edit <ref> with the same --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
+}
+
+module.exports = { family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };

@@ -8,6 +8,7 @@ const HANDLERS = {
   UserPromptSubmit: () => require('./events/userPromptSubmit'),
   PreToolUse: () => require('./events/preToolUse'),
   PostToolUse: () => require('./events/postToolUse'),
+  PostToolUseFailure: () => require('./events/postToolUseFailure'),
   Stop: () => require('./events/stop'),
   SubagentStart: () => require('./events/subagentStart'),
 };
