@@ -1,7 +1,7 @@
 # Video script (≤ 3 min)
 
 Recorded by a person; this is the script. Every prompt and every result below comes from a scripted run with the plugin,
-`node eval/video-run.mjs` (run `20261204T114642` at commit 334cf52, 11 steps, 100 s of Claude sessions in total, Claude Code 2.1.334). The
+`node eval/video-run.mjs` (run `20261204T114642` at commit 589990f, 11 steps, 100 s of Claude sessions in total, Claude Code 2.1.334). The
 run's log is `eval/results/<stamp>-video/run.md` (git-ignored); re-run it to get a fresh one before recording.
 
 **Set-up before recording (off camera):** a fresh practice project (`scripts/reset-sandbox.sh ~/demo-shop`), the plugin
