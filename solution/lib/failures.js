@@ -204,7 +204,7 @@ function noteSuccess(dir, st, { command }) {
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
     `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(f.fam)}' ` +
-    `(or nsit edit <ref> with the same --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
+    `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
 }
 
 // After Claude kept something while a lesson is pending: does a kept line now catch the failing form? Once.

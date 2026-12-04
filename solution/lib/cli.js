@@ -76,12 +76,12 @@ function guardFor(opt, rule, dir, keepGuard) {
   return d.bash.length || d.paths.length ? d : null;
 }
 
-function buildLine(opt, id, dir, keepEnds, keepGuard) {
+function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
     rule: str(opt.rule),
     because: str(opt.because),
-    role: str(opt.role) || 'user',
+    role: str(opt.role) || keepRole || 'user',
     date: store.today(),
     situation: str(opt.situation),
     scope: str(opt.scope) || (paths ? paths.join(', ') : 'the whole project'),
@@ -157,7 +157,8 @@ function cmdEdit(pos, opt, out) {
   const dir = projectDir();
   const target = store.find(dir, ref);
   const old = lines.parse(target.text);
-  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard);
+  // An edit keeps who the line came from unless --role says otherwise.
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard, old && old.role);
   const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
   out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}` + guardNote(l));
   return 0;

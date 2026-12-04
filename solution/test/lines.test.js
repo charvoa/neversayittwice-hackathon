@@ -83,3 +83,14 @@ test('a "user:" prefix in the reason is dropped', () => {
   const t = l.format({ rule: 'Use pnpm', because: "user: the lockfile is pnpm's", role: 'user', date: '2026-12-04', situation: 'agreed', scope: 'the whole project', id: 'abc123' });
   assert.match(t, /, because the lockfile is pnpm's\./);
 });
+
+test('parse keeps a role that has commas in it', () => {
+  const L = require('../lib/lines');
+  for (const role of ['user, citing the tech lead', 'Claude, after a failed command', 'user']) {
+    const p = L.parse(`- Use x, because y. (${role}, 2026-12-04, while z, at commit abc1234; applies to the whole project) <!-- m:abc123 -->`);
+    assert.equal(p.role, role);
+    assert.equal(p.date, '2026-12-04');
+    assert.equal(p.situation, 'while z');
+    assert.equal(p.commit, 'abc1234');
+  }
+});

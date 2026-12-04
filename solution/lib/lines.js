@@ -73,7 +73,9 @@ function parse(text) {
   const [, rule, because, provText, id, metaRest] = m;
   const parts = provText.split(';').map((s) => s.trim());
   const head = parts.shift().split(',').map((s) => s.trim());
-  const role = head.shift();
+  // The role may hold commas ("user, citing the tech lead"): it is everything before the date.
+  const di = head.findIndex((h) => /^\d{4}-\d{2}-\d{2}$/.test(h));
+  const role = di > 0 ? head.splice(0, di).join(', ') : head.shift();
   const date = head.shift();
   let commit = null;
   const last = head[head.length - 1] || '';

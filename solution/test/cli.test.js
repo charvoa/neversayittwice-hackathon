@@ -83,6 +83,15 @@ test('edit of one of our lines keeps its id', () => {
   assert.match(read(dir, 'CLAUDE.md'), new RegExp(`Use Zod v4.*m:${id}`));
 });
 
+test('edit without --role keeps the line\'s role; --role changes it', () => {
+  const dir = project({ 'CLAUDE.md': SANDBOX_MD });
+  const id = /m:([0-9a-f]{6})/.exec(nsit(dir, 'remember', '--rule', 'Use pnpm for the tests', '--because', 'npm fails here', '--situation', 'running the tests', '--role', 'Claude, after a failed command').out)[1];
+  assert.equal(nsit(dir, 'edit', `m:${id}`, '--rule', 'Use pnpm for every test run', '--because', 'npm fails here', '--situation', 'running the tests').code, 0);
+  assert.match(read(dir, 'CLAUDE.md'), new RegExp(`\\(Claude, after a failed command, .*m:${id}`));
+  assert.equal(nsit(dir, 'edit', `m:${id}`, '--rule', 'Use pnpm for every test run', '--because', 'the lockfile is pnpm\'s', '--situation', 'setting up CI', '--role', 'user').code, 0);
+  assert.match(read(dir, 'CLAUDE.md'), new RegExp(`\\(user, .*m:${id}`));
+});
+
 test('similar lists the contradicting line with its reference', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
   const r = nsit(dir, 'similar', 'we use pnpm not npm');
