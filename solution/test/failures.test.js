@@ -75,6 +75,7 @@ test('a failure then a success for the same job asks Claude to keep a lesson wit
   assert.match(text, /wrong package manager/);
   assert.match(text, /--blocks 'npm test'/);
   assert.match(text, /nsit remember/);
+  assert.match(text, /--role 'Claude, after a failed command'/, 'the person did not say it');
   assert.doesNotMatch(text, /"[^"]*`/, 'no backticks inside double quotes');
   assert.equal(F.noteSuccess(dir, st, { command: 'pnpm test', session: 's1' }), null, 'once per failure');
 });

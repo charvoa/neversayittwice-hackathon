@@ -100,7 +100,7 @@ function scriptFix(dir, a, scripts) {
     const before = scriptsAt(dir, `${c}^`), after = scriptsAt(dir, c);
     if (before[a.name] != null && after[a.name] == null) {
       const to = Object.keys(after).find((k) => before[k] == null && after[k] === before[a.name] && scripts[k] != null);
-      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}`, situation: `fixed after the script was renamed to ${to} at commit ${short(c)}` };
+      if (to) return { name: to, why: `the ${a.name} script was renamed to ${to} at commit ${short(c)}`, situation: `fixed after a package script was renamed to ${to}` };
       return { name: null, why: `the ${a.name} script was removed from package.json at commit ${short(c)}` };
     }
   }
@@ -119,10 +119,10 @@ function pathFix(dir, a, memo = {}) {
       if (/^[0-9a-f]{40}$/.test(row)) { sha = row; continue; }
       const m = /^R\d*\t(.+)\t(.+)$/.exec(row);
       if (!m) continue;
-      if (m[1] === p) return { name: m[2] + (a.name.endsWith('/') ? '/' : ''), why: `${p} was renamed to ${m[2]} at commit ${short(sha)}`, situation: `fixed after the file moved to ${m[2]} at commit ${short(sha)}` };
+      if (m[1] === p) return { name: m[2] + (a.name.endsWith('/') ? '/' : ''), why: `${p} was renamed to ${m[2]} at commit ${short(sha)}`, situation: `fixed after a file moved to ${m[2]}` };
       if (m[1].startsWith(p + '/')) {
         const rest = m[1].slice(p.length);
-        if (m[2].endsWith(rest)) { const np = m[2].slice(0, m[2].length - rest.length); return { name: np + (a.name.endsWith('/') ? '/' : ''), why: `${p} was moved to ${np} at commit ${short(sha)}`, situation: `fixed after the folder moved to ${np} at commit ${short(sha)}` }; }
+        if (m[2].endsWith(rest)) { const np = m[2].slice(0, m[2].length - rest.length); return { name: np + (a.name.endsWith('/') ? '/' : ''), why: `${p} was moved to ${np} at commit ${short(sha)}`, situation: `fixed after a folder moved to ${np}` }; }
       }
     }
   }
@@ -183,7 +183,7 @@ function staleText(dir, max = 3) {
     const rule = s.fix.text ? (s.id ? (lines.parse(s.fix.text) || {}).rule || lines.visible(s.fix.text) : lines.visible(s.fix.text)) : null;
     let r = `- ${where} is out of date: ${s.fix.why}, so \`${s.anchor.raw}\` ` + (s.fix.to ? `should read \`${s.fix.to}\`.` : 'points at nothing now.');
     if (rule) {
-      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.situation)} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.situation)} --role 'Claude, from the git history' --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
     } else {
       r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
     }

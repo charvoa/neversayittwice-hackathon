@@ -184,7 +184,7 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
     st.proposed = st.proposed.slice(-30);
     return P + `\`${fam}\` has now failed in ${seen.size} sessions (${cls}). If it fails for a lasting reason in this project, keep one line in CLAUDE.md ` +
       `so nobody tries it again: say what to do instead and why, with a matcher on the failing form: nsit remember --rule '<what to do instead of ${sq(fam)}>' ` +
-      `--because '<why it fails here>' --situation '<what you were doing>' --blocks '${sq(fam)}'. If it is a one-off, ignore this.`;
+      `--because '<why it fails here>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(fam)}'. If it is a one-off, ignore this.`;
   }
   return null;
 }
@@ -203,7 +203,7 @@ function noteSuccess(dir, st, { command }) {
   const job = { test: 'run the tests', build: 'build', lint: 'lint', typecheck: 'type-check', format: 'format the code', install: 'install dependencies', run: 'start the app', generate: 'generate code' }[pur] || pur;
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
-    `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --blocks '${sq(f.fam)}' ` +
+    `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(f.fam)}' ` +
     `(or nsit edit <ref> with the same --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
 }
 

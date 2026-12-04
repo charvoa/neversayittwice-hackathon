@@ -10,9 +10,9 @@ description: Keep a project decision, convention, correction or answer to your q
 ## 1. Word the rule
 
 - **Rule**: one imperative sentence a newcomer can follow: "Use pnpm for every command (tests: `pnpm test`), not npm".
-- **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask.
-- **Situation**: what was going on, paraphrased ("agreed while adding the euro price formatter"). Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
-- **Role**: `user`, or `user, citing the tech lead`. Never a personal name.
+- **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask. The reason itself, not who gave it: never "because the user asked", and no tags such as "[stated by the user]" (the role says who). Don't restate the rule as its reason.
+- **Situation**: what was going on, concretely: the task or topic ("agreed while adding the euro price formatter", "while setting up the test run"). Not filler such as "no task in progress" or "no code change was made". Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
+- **Role**: who the line comes from, as a role. `user` when the person said or decided it (`user, citing the tech lead` when they pass on someone's call); `Claude, after a failed command` for a lesson you learned from a failure; `Claude, from the git history` for a line you fixed after a rename. Never a personal name.
 - **Where**: the whole project by default. Add `--paths "src/api/**"` when the rule is about one folder: it then loads only when files there are touched, and the plugin reminds whoever edits a file there (subagents too). `nsit remember` refuses a rule that names one folder without `--paths`; pass `--scope "the whole project"` only if it really applies everywhere.
 - **When it ends**: if the rule holds only until something happens ("until the redesign branch merges", "until we ship v2", "until 31 January"), add the end so the plugin retires the rule by itself when it happens (it removes the line and records it in HISTORY.md):
   - `--ends branch_merged=<exact branch name>` (a normal merge, a squash merge or deleting the branch all count)
