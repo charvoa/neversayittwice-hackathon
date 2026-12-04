@@ -5,6 +5,7 @@ const anchors = require('../anchors');
 const moment = require('../moment');
 const scope = require('../scope');
 const usage = require('../usage');
+const backing = require('../backing');
 const { STANDING } = require('../text');
 const fs = require('node:fs');
 
@@ -47,6 +48,9 @@ module.exports = function sessionStart(input, { dir }) {
   let idle = null;
   try { idle = usage.sessionStart(dir, st, input.source); } catch { /* never block the session */ }
   if (idle) parts.push(idle);
+  let backed = null;
+  if (input.source !== 'resume' && input.source !== 'compact') { try { backed = backing.offers(dir, st, 1); } catch { /* never block the session */ } }
+  if (backed) parts.push(backed);
   state.save(dir, st);
   return { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: parts.join('\n\n') } };
 };

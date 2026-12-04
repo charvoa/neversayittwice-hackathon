@@ -7,6 +7,7 @@ const { conflicts } = require('../similarity');
 const T = require('../text');
 const expiry = require('../expiry');
 const failures = require('../failures');
+const backing = require('../backing');
 
 function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
@@ -39,11 +40,13 @@ module.exports = function postToolUse(input, { dir }) {
     if (/(^|[\s/])nsit\s+(remember|edit|forget|move)\b/.test(cmd)) {
       const st = state.load(dir);
       const lesson = failures.lessonCheck(dir, st);
+      let backed = null;
+      try { backed = /\bnsit\s+(remember|edit)\b/.test(cmd) ? backing.offers(dir, st, 2) : null; } catch { backed = null; }
       state.save(dir, st);
       markRecorded(dir);
       const r = recheck(dir);
-      if (!lesson) return r;
-      return ctx([lesson, r && r.hookSpecificOutput.additionalContext].filter(Boolean).join('\n'));
+      const all = [lesson, r && r.hookSpecificOutput.additionalContext, backed].filter(Boolean);
+      return all.length ? ctx(all.join('\n')) : null;
     }
     const st = state.load(dir);
     const parts = [];
