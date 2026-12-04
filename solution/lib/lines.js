@@ -47,6 +47,19 @@ function guardOf(metaRest) {
   return out;
 }
 
+// Task triggers in the trailing comment: task:<kind>[,<kind>], onbash:<words+joined>, onpath:<glob>.
+function taskOf(metaRest) {
+  const t = /(?:^|\s)task:(\S+)/.exec(metaRest || '');
+  const b = /(?:^|\s)onbash:(\S+)/.exec(metaRest || '');
+  const p = /(?:^|\s)onpath:(\S+)/.exec(metaRest || '');
+  if (!t && !b && !p) return null;
+  return {
+    kinds: t ? t[1].split(',').filter(Boolean) : [],
+    bash: b ? b[1].split(',').filter(Boolean).map((alt) => alt.split('+').map(dec).filter(Boolean)).filter((ws) => ws.length) : [],
+    paths: p ? p[1].split(',').map(dec).filter(Boolean) : [],
+  };
+}
+
 function newId() {
   return crypto.randomBytes(3).toString('hex');
 }
@@ -69,6 +82,9 @@ function format(l) {
   if (l.guard && l.guard.paths && l.guard.paths.length) meta += ' path:' + l.guard.paths.map(enc).join(',');
   if (l.guard && l.guard.imports && l.guard.imports.length) meta += ' import:' + l.guard.imports.map(enc).join(',');
   if (l.guard && l.guard.code && l.guard.code.length) meta += ' code:' + l.guard.code.map(enc).join(',');
+  if (l.task && l.task.kinds && l.task.kinds.length) meta += ' task:' + l.task.kinds.join(',');
+  if (l.task && l.task.bash && l.task.bash.length) meta += ' onbash:' + l.task.bash.map((ws) => ws.map(enc).join('+')).join(',');
+  if (l.task && l.task.paths && l.task.paths.length) meta += ' onpath:' + l.task.paths.map(enc).join(',');
   return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
 }
 
@@ -102,6 +118,8 @@ function parse(text) {
   const out = { rule, because, role, date, situation, scope, id, ends, commit, raw: text };
   const guard = guardOf(metaRest);
   if (guard) out.guard = guard;
+  const task = taskOf(metaRest);
+  if (task) out.task = task;
   if (endsText) out.endsText = endsText;
   return out;
 }
@@ -116,4 +134,4 @@ function visible(text) {
   return text.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*[-*]\s+/, '').trim();
 }
 
-module.exports = { format, parse, idOf, missing, newId, visible, guardOf, REQUIRED };
+module.exports = { format, parse, idOf, missing, newId, visible, guardOf, taskOf, REQUIRED };

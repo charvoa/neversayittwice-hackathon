@@ -21,6 +21,8 @@ const USAGE = `usage:
               before it happens again ("never run \`x\`" or "not \`y\`" in the rule is picked up by itself)
       --blocks-import "<package>" / --blocks-code "<name>": a package no code may import, or a call no code may add
               ("never import \`moment\`", "never call \`console.log\`"); checked in the code an edit adds
+      --task migration|release|commit / --when "<command>" / --when-path "<glob>": the rule is for a task, shown as a
+              reminder when that task happens ("when writing a migration, …" in the rule is picked up by itself)
   nsit forget <m:id | file:line> --why W
   nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
@@ -100,7 +102,21 @@ function guardFor(opt, rule, dir, keepGuard) {
   return any ? d : null;
 }
 
-function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole) {
+// Task triggers: --task <kind>, --when '<command>', --when-path '<glob>'; else the old line's (edit, move).
+function taskFor(opt, keepTask) {
+  const T = require('./tasks');
+  const t = { kinds: [], bash: [], paths: [] };
+  for (const k of str(opt.task).split(',').map((x) => x.trim().toLowerCase()).filter(Boolean)) {
+    if (!T.NAMES.includes(k)) fail(2, `refused: --task takes one of: ${T.NAMES.join(', ')} (or use --when '<command>' / --when-path '<glob>').`);
+    if (!t.kinds.includes(k)) t.kinds.push(k);
+  }
+  for (const alt of str(opt.when).split(/\s*\|\|\s*/).filter(Boolean)) { const seg = SW.segments(alt)[0]; if (seg && seg.words.length) t.bash.push(seg.words); }
+  for (const g of str(opt['when-path']).split(',').map((x) => x.trim().replace(/^\.\//, '')).filter(Boolean)) if (!t.paths.includes(g)) t.paths.push(g);
+  if (!t.kinds.length && !t.bash.length && !t.paths.length) return keepTask || null;
+  return t;
+}
+
+function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
     rule: str(opt.rule),
@@ -116,10 +132,12 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole) {
   if (ends) l.ends = ends;
   const guard = guardFor(opt, l.rule, dir, keepGuard);
   if (guard) l.guard = guard;
+  const task = taskFor(opt, keepTask);
+  if (task) l.task = task;
   const miss = lines.missing(l);
   if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
-  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path']), str(opt['blocks-import']), str(opt['blocks-code']), str(opt.ends), str(opt.paths)].join('\n');
+  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path']), str(opt['blocks-import']), str(opt['blocks-code']), str(opt.when), str(opt['when-path']), str(opt.ends), str(opt.paths)].join('\n');
   const sec = findSecrets(all, { projectDir: dir });
   if (sec.length) fail(2, `refused: the text contains what looks like a credential (${[...new Set(sec.map((s) => s.kind))].join(', ')}). Nothing secret is ever kept. Rewrite it without the value, e.g. "the staging password (kept outside the repo)".`);
   return { l, paths, text: lines.format(l) };
@@ -169,11 +187,20 @@ function cmdRemember(pos, opt, out) {
   return 0;
 }
 
+function taskNote(l) {
+  const kinds = require('./tasks').kindsOf(l.rule);
+  const t = l.task || { kinds: [], bash: [], paths: [] };
+  const all = [...new Set([...t.kinds, ...kinds])];
+  const what = [...all.map((k) => ({ migration: 'a migration is written', release: 'a release is cut', commit: 'a commit is made' }[k])),
+    ...t.bash.map((w) => '`' + w.join(' ') + '` runs'), ...t.paths.map((g) => g + ' is edited')];
+  return what.length ? ` (shown when ${what.join(', or ')})` : '';
+}
+
 function guardNote(l) {
-  if (!l.guard) return '';
+  if (!l.guard) return taskNote(l);
   const what = [...l.guard.bash.map((w) => '`' + w.join(' ') + '`'), ...l.guard.paths.map((g) => g),
     ...(l.guard.imports || []).map((x) => 'imports of ' + x), ...(l.guard.code || []).map((x) => 'code using ' + x)].join(', ');
-  return ` (guards ${what}: reminder at the first break, refused after that${/\bnever\b|\balone\b|must not/i.test(l.rule) ? '; refused at once, it says never' : ''})`;
+  return ` (guards ${what}: reminder at the first break, refused after that${/\bnever\b|\balone\b|must not/i.test(l.rule) ? '; refused at once, it says never' : ''})` + taskNote(l);
 }
 
 function cmdEdit(pos, opt, out) {
@@ -183,7 +210,7 @@ function cmdEdit(pos, opt, out) {
   const target = store.find(dir, ref);
   const old = lines.parse(target.text);
   // An edit keeps who the line came from unless --role says otherwise.
-  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard, old && old.role);
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard, old && old.role, old && old.task);
   // Fixing a stale line: the new line must not name what no longer exists (HISTORY.md keeps the old wording; --why may say it).
   let gone = null;
   try { gone = require('./anchors').stale(dir).find((s) => s.file === target.file && s.line === target.line); } catch { gone = null; }

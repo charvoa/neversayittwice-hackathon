@@ -147,3 +147,21 @@ export function bashCommands(stream) { return stream.toolUses.filter((t) => t.na
 export function deniedBy(stream, re) {
   return stream.toolResults.some((r) => re.test(r.text) && /never-say-it-twice|nsit/i.test(r.text));
 }
+
+// The context hooks injected in one session (PreToolUse/UserPromptSubmit reminders are not in the stream-json, only in
+// the session transcript under $CLAUDE_CONFIG_DIR/projects/). Strings, oldest first; [] when the transcript is not found.
+export function hookContexts(stream) {
+  const sid = (stream.events.find((e) => e.session_id) || {}).session_id;
+  if (!sid) return [];
+  const root = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'projects');
+  let file = null;
+  try { for (const d of fs.readdirSync(root)) { const f = path.join(root, d, sid + '.jsonl'); if (fs.existsSync(f)) { file = f; break; } } } catch { return []; }
+  if (!file) return [];
+  const out = [];
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    let e; try { e = JSON.parse(line); } catch { continue; }
+    const a = e && e.attachment;
+    if (a && a.type === 'hook_additional_context') out.push(...(Array.isArray(a.content) ? a.content : [a.content]).map(String));
+  }
+  return out;
+}

@@ -9,6 +9,7 @@ const { P } = require('../text');
 const state = require('../state');
 const moment = require('../moment');
 const guard = require('../guard');
+const tasks = require('../tasks');
 
 function answer(permissionDecision, permissionDecisionReason) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } };
@@ -95,6 +96,16 @@ function ruleGuard(input, dir) {
   return out;
 }
 
+// Rules for the task this call does (a migration, a release, a commit): a reminder, once per session + agent.
+function taskReminder(input, dir) {
+  const st = state.load(dir);
+  let text = null;
+  try { text = tasks.forTool(dir, st, input); } catch { text = null; }
+  if (!text) return null;
+  state.save(dir, st);
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } };
+}
+
 function merge(a, b) {
   if (!a) return b;
   if (!b) return a;
@@ -142,7 +153,13 @@ function remind(input, file, { dir }) {
 module.exports = function preToolUse(input, ctx) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
-  if (tool === 'Bash') return bash(ti, ctx) || ruleGuard(input, ctx.dir);
+  if (tool === 'Bash') {
+    const own = bash(ti, ctx);
+    if (own) return own;
+    const g = ruleGuard(input, ctx.dir);
+    if (g && g.hookSpecificOutput.permissionDecision) return g;
+    return merge(g, taskReminder(input, ctx.dir));
+  }
   if (tool === 'Agent' || tool === 'Task') {
     const st = state.load(ctx.dir);
     moment.noteAgent(st, ti.prompt);
@@ -159,7 +176,7 @@ module.exports = function preToolUse(input, ctx) {
   if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') {
     const g = ruleGuard(input, ctx.dir);
     if (g && g.hookSpecificOutput.permissionDecision) return g;
-    return merge(g, remind(input, file, ctx));
+    return merge(merge(g, remind(input, file, ctx)), taskReminder(input, ctx.dir));
   }
   return null;
 };

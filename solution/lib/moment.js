@@ -93,4 +93,4 @@ function forPrompt(dir, st, input, prompt) {
   return 'never-say-it-twice: folder rules for the files this message names; follow them there:\n' + list(fresh);
 }
 
-module.exports = { forPrompt, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, MAX };
+module.exports = { forPrompt, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };
