@@ -5,8 +5,11 @@ const DECISION_RE = new RegExp([
   String.raw`\bfrom now on\b`, String.raw`\bgoing forward\b`, String.raw`\bfrom here on\b`,
   String.raw`\bwe(?:'ll| will| now| always| should| must)? (?:use|prefer|go with|stick with|standardi[sz]e on|switch(?:ed)? to|keep)\b`,
   String.raw`\blet'?s (?:use|go with|stick with|always|never|switch to|keep)\b`,
-  String.raw`\b(?:always|never)\b`, String.raw`\bwe(?:'ve)? decided\b`, String.raw`\b(?:the |our )?(?:rule|convention|policy) (?:is|here)\b`,
-  String.raw`\binstead of\b`, String.raw`\brather than\b`, String.raw`\bwe prefer\b`, String.raw`\bfor everything\b`,
+  // "always/never" as a directive (sentence start, "we/you/please/let's …", ", never npm"), not "it always crashes"
+  String.raw`(?:^|[.!?:;,(]\s*|\b(?:we|you|please|let'?s|and|but|so|important:?|rule:?|note:?)\s+)(?:always|never)\b(?!\s+mind\b)`,
+  String.raw`\bwe(?:'ve)? decided\b`, String.raw`\b(?:the |our )?(?:rule|convention|policy) (?:is|here)\b`,
+  // "use X rather than Y", not "rather than guessing" (a task, -ing) unless it is "instead of using"
+  String.raw`\b(?:instead of|rather than)\s+(?:using\b|(?!\w+ing\b)\S)`, String.raw`\bwe prefer\b`, String.raw`\bfor everything\b`,
   String.raw`\bremember (?:that|to)\b`, String.raw`\bkeep in mind\b`, String.raw`\bdon'?t ever\b`, String.raw`\bleave [\w/.-]+ alone\b`,
   String.raw`\bmake sure (?:you|we) always\b`,
   // corrections
