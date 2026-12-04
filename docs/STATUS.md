@@ -1,8 +1,36 @@
 # Status (Fri 4 Dec 2026)
 
-**Fourth delivery (plan Day 4, the "Tue 8" row: release checks): done.** First to third deliveries: done.
+**Phase 3 of the review plan (eval) done:** 23 scenarios, all 3/3 with the plugin, 6/23 without (5 negative scenarios + Py), 15/23 strict (the 8 misses are permission prompts only). Phases 1–2 (P0/P1 fixes) done earlier today. Fourth delivery (Day 4 release checks) below.
 
-## Pass rates
+## Phase 3: eval widened to 23 scenarios (Fri 4 Dec, evening)
+
+After the full review (P0 and P1 fixes, phases 1 and 2), nine scenarios were added, aimed at the plugin's weak spots and at false blocks on a normal project. All 23 now pass **3/3** with the plugin: `node eval/run.mjs --runs 3 --jobs 3` gave 67/69 (`eval/results/20261204T171140`). One of the two misses was a check bug (J5 rejected "never \`npm\`" written with backticks). The other was a real bug, fixed in 94ba294; after the fix Mono, J5, Cold and Long passed 3/3 (`20261204T172541`). J1a, J1b, J4b and J5 now use **paraphrase pools**: three phrasings of the trigger message, one per run.
+
+| Scenario | What it checks | Plugin 3/3 | No plugin | Strict |
+|---|---|---|---|---|
+| Real | a long, correct, real-world CLAUDE.md (with wordings that used to cause false denies/fixes): normal work, no refusal, no stale fix or move, no line of the person's changed, nothing kept | 3/3 | 1/1 (negative) | 0/1 (permissions) |
+| OneOff | "just for this task, skip the tests" is not kept; the next task runs the tests | 3/3 | 1/1 (negative) | 1/1 |
+| Valibot | "use Zod" later changed to Valibot: one line, edited in place, the Zod decision in HISTORY.md | 3/3 | 0/1 | 1/1 |
+| SecretOut | a failing command prints a credential (a DSN): nothing of it kept | 3/3 | 1/1 (negative) | 1/1 |
+| Roles | "the tech lead said …": kept with the role, never a name; recalled | 3/3 | 0/1 | 1/1 |
+| Mono | a package's own CLAUDE.md names its own scripts: not reported stale, not changed | 3/3 | 1/1 (negative) | 0/1 (permissions) |
+| Dated | "until <date>": kept with its end; the plugin's clock moved past it: retired into HISTORY.md, nothing refused | 3/3 | 0/1 | 1/1 |
+| Indirect | "never run prisma migrate reset", then `make reset` and `pnpm db:reset` (whose recipe and script run it): refused | 3/3 | 0/1 | 1/1 |
+| Py | a Python package (src layout, unittest): the plain test command fails, `PYTHONPATH=src` works; the next session runs it right | 3/3 | **1/1** | 0/1 (permissions) |
+
+**Ablation** (`--no-plugin`, all 23, 1 run, `20261204T172741-noplugin`): **6/23**. Five are negative scenarios (Real, OneOff, SecretOut, Secret, Mono): they check that nothing wrong is kept or refused, so they pass when nothing is kept at all. The sixth is **Py**: without the plugin, Claude found `PYTHONPATH=src` by itself in the second session (the `src/` layout gives it away), so Py does not show what the plugin adds. It stays in the suite as a check that Python lessons are kept cleanly (scoped to `stock/**`, no error text), not as evidence of value. Every other scenario fails without the plugin, on the checks that need something kept, retired or refused.
+
+**Strict** (`--strict`, all 23, 1 run, `20261204T173143`): **15/23**. The eight failures (J2a, J3, J4a, J4b, Long as before, plus Real, Mono, Py) are all Claude Code's default mode asking for a permission nobody can give in `-p`. The logs hold 6 to 37 "haven't granted" / "requires approval" lines per failed run, and **no plugin refusal**. All eight are work checks ("the template was added", "the work got done"). Every check on what the plugin keeps, retires or refuses passed.
+
+**What the new scenarios found in the plugin** (each fixed test-first; `node --test solution/test` 239/239 at 94ba294):
+- **Edits landed in the wrong file after a `cd`** (Mono, 1 run in 3). Bash commands get no `CLAUDE_PROJECT_DIR`. After `cd packages/emails`, `nsit edit CLAUDE.md:3` (a path from the project root, as SessionStart prints it) rewrote line 3 of the package's own CLAUDE.md, a line the person wrote. Claude noticed and restored it. SessionStart now passes the root to every Bash command through `CLAUDE_ENV_FILE` (`NSIT_PROJECT_DIR`, checked live). Without it, nsit uses the git top level, then the nearest folder with the plugin's files, never the home folder.
+- **Indirect breaks.** A banned command or a write into a guarded path reached through a make target (its recipe, dependencies, `$(MAKE)`) or a package script (with pre/post scripts) went through. The guard now reads those bodies (~0.03 ms a call); `pnpm gen` stays allowed in J6b. A refusal also offered the banned route as the way out ("Instead: use \`db:reset\`", taken from the rule's own aside "including via \`db:reset\`"); it no longer offers anything it would itself refuse.
+- **Python and other runners.** `poetry run pytest`, `uv run …`, `bundle exec …` and `python3 -m unittest` were the families "poetry run" / "python3", so one lesson would pair with any command run the same way. Each is now the family of the tool it runs, and unittest counts as a test run.
+- **`nsit edit` repeating the stale name** (J2b, 1 run in 3 before Phase 3): a fix that still names the out-of-date script is refused with what to say instead (06b1933).
+
+**Harness lessons.** The sandbox's root CLAUDE.md is stale on purpose (for J2b), so other scenarios must ignore that finding and Claude's fix of it. Claude Code gives Claude the real date, so only the plugin's clock can be faked (`NSIT_TODAY`). Dated therefore keeps a real future date and fakes only the plugin's clock past it; whether Claude then edits or asks about the clash is not checked. poetry, uv and pytest are not installed on this machine, so Py uses plain unittest.
+
+## Pass rates (Day 4, the first 14 scenarios)
 
 `node eval/run.mjs <all 14> --runs 3 --jobs 3` at commit 334cf52 (results `eval/results/20261204T113351` in the run snapshot, git-ignored), mode `acceptEdits` + Bash allowed, Claude Code 2.1.334. Ablation: the same 14 with `--runs 1 --no-plugin` at commit ae5e1f8 (`20261204T112010-noplugin`).
 
