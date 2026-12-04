@@ -1,0 +1,201 @@
+'use strict';
+// The instruction files of a project, and the only code that changes them.
+//   CLAUDE.md "## Project memory"          project-wide lines (at most CAP)
+//   .claude/rules/memory/<scope>.md        folder-scoped lines, native `paths:` frontmatter
+//   .claude/memory/HISTORY.md              what ended or was replaced, never loaded
+const fs = require('node:fs');
+const path = require('node:path');
+const lines = require('./lines');
+
+const CAP = 25;
+const SECTION = '## Project memory';
+const HISTORY = '.claude/memory/HISTORY.md';
+const SKIP_DIRS = new Set(['.git', 'node_modules', '.runs', 'dist', 'build', 'vendor', '.next', 'coverage', '.venv', 'venv', 'target']);
+
+function rel(dir, abs) {
+  return path.relative(dir, abs).split(path.sep).join('/');
+}
+
+function instructionFiles(dir) {
+  const out = [];
+  let budget = 3000; // directories visited, so a huge repo can't stall a hook
+  const walk = (d, depth) => {
+    if (depth > 8 || budget-- <= 0) return;
+    let list;
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    for (const e of list) {
+      const p = path.join(d, e.name);
+      if (e.isDirectory()) {
+        if (SKIP_DIRS.has(e.name)) continue;
+        if (e.name === '.claude' && d === dir) continue; // handled below
+        if (e.name.startsWith('.') && e.name !== '.claude') continue;
+        walk(p, depth + 1);
+      } else if (e.name === 'CLAUDE.md' || e.name === 'CLAUDE.local.md') out.push(rel(dir, p));
+    }
+  };
+  walk(dir, 0);
+  const mdUnder = (sub, recursive) => {
+    const base = path.join(dir, sub);
+    const go = (d) => {
+      let list;
+      try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+      for (const e of list) {
+        const p = path.join(d, e.name);
+        if (e.isDirectory() && recursive) go(p);
+        else if (e.isFile() && e.name.endsWith('.md') && rel(dir, p) !== HISTORY) out.push(rel(dir, p));
+      }
+    };
+    go(base);
+  };
+  mdUnder('.claude/rules', true);
+  mdUnder('.claude/memory', false);
+  return out;
+}
+
+function readText(dir, file) {
+  try { return fs.readFileSync(path.join(dir, file), 'utf8'); } catch { return null; }
+}
+
+function frontmatter(text) {
+  const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+  if (!m) return { paths: null, end: 0 };
+  const body = m[1];
+  let paths = null;
+  const inline = /^paths:\s*\[(.*)\]\s*$/m.exec(body);
+  if (inline) paths = inline[1].split(',').map((s) => s.trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+  else {
+    const block = /^paths:\s*\n((?:\s+-\s+.*\n?)+)/m.exec(body);
+    if (block) paths = block[1].split('\n').map((s) => s.replace(/^\s*-\s*/, '').trim().replace(/^["']|["']$/g, '')).filter(Boolean);
+    else {
+      const one = /^paths:\s*(\S.*)$/m.exec(body);
+      if (one) paths = [one[1].trim().replace(/^["']|["']$/g, '')];
+    }
+  }
+  return { paths, end: m[0].split('\n').length - 1 };
+}
+
+// Rule-like lines: bullets and prose, not headings, frontmatter, code or bare comments.
+function fileEntries(dir, file) {
+  const text = readText(dir, file);
+  if (text == null) return [];
+  const fm = frontmatter(text);
+  const out = [];
+  let inCode = false;
+  text.split('\n').forEach((t, i) => {
+    if (i < fm.end) return;
+    if (/^\s*(```|~~~)/.test(t)) { inCode = !inCode; return; }
+    if (inCode || !t.trim() || /^\s*#/.test(t) || /^\s*<!--.*-->\s*$/.test(t) || /^\s*[|>]/.test(t)) return;
+    out.push({ file, line: i + 1, text: t, id: lines.idOf(t), paths: fm.paths });
+  });
+  return out;
+}
+
+function entries(dir) {
+  return instructionFiles(dir).sort().flatMap((f) => fileEntries(dir, f));
+}
+
+function write(dir, file, text) {
+  const abs = path.join(dir, file);
+  fs.mkdirSync(path.dirname(abs), { recursive: true });
+  fs.writeFileSync(abs, text);
+}
+
+function addProjectLine(dir, line) {
+  const file = 'CLAUDE.md';
+  let text = readText(dir, file);
+  if (text == null) text = '# Project instructions\n';
+  let rows = text.split('\n');
+  if (rows[rows.length - 1] === '') rows.pop();
+  let h = rows.findIndex((r) => r.trim() === SECTION);
+  if (h < 0) {
+    while (rows.length && rows[rows.length - 1].trim() === '') rows.pop();
+    rows.push('', SECTION, '');
+    h = rows.length - 2;
+  }
+  let end = rows.length;
+  for (let i = h + 1; i < rows.length; i++) if (/^#{1,2}\s/.test(rows[i])) { end = i; break; }
+  const count = rows.slice(h + 1, end).filter((r) => /^\s*[-*]\s/.test(r)).length;
+  if (count >= CAP) throw new Error(`the ${SECTION} section is at its cap of ${CAP} lines: give the rule a folder scope (--paths), or replace an older line with nsit edit`);
+  let at = end;
+  while (at > h + 1 && rows[at - 1].trim() === '') at--;
+  if (at === h + 1) { rows.splice(at, 0, ''); at++; }
+  rows.splice(at, 0, line);
+  write(dir, file, rows.join('\n') + '\n');
+  return { file, line: at + 1 };
+}
+
+function slugFor(paths) {
+  const s = String(paths[0] || '').replace(/[*{}[\]?]+/g, '').replace(/\/+$/, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase();
+  return s || 'general';
+}
+
+function addScopedLine(dir, paths, line) {
+  const file = `.claude/rules/memory/${slugFor(paths)}.md`;
+  let text = readText(dir, file);
+  if (text == null) {
+    text = '---\npaths:\n' + paths.map((p) => `  - "${p}"`).join('\n') + '\n---\n\n' + `# Rules for ${paths.join(', ')}\n\n`;
+  }
+  const count = fileEntries(dir, file).length;
+  if (count >= 40) throw new Error(`${file} is at its cap of 40 lines: replace an older line with nsit edit`);
+  if (!text.endsWith('\n')) text += '\n';
+  text += line + '\n';
+  write(dir, file, text);
+  return { file, line: text.split('\n').length - 1 };
+}
+
+function find(dir, ref) {
+  ref = String(ref || '').trim();
+  const idm = /^m:([0-9a-z]+)$/i.exec(ref) || /^([0-9a-f]{6})$/.exec(ref);
+  if (idm) {
+    const e = entries(dir).find((x) => x.id === idm[1]);
+    if (!e) throw new Error(`no line with id m:${idm[1]} in the instruction files`);
+    return e;
+  }
+  const fm = /^(.+):(\d+)$/.exec(ref);
+  if (!fm) throw new Error(`bad reference "${ref}": use m:<id> or <file>:<line> as printed by nsit similar`);
+  const file = fm[1].replace(/^\.\//, '');
+  const text = readText(dir, file);
+  if (text == null) throw new Error(`no line: ${file} does not exist`);
+  const e = fileEntries(dir, file).find((x) => x.line === Number(fm[2]));
+  if (!e) throw new Error(`${file}:${fm[2]} is not a rule line (heading, blank or outside the file)`);
+  return e;
+}
+
+function appendHistory(dir, row) {
+  let text = readText(dir, HISTORY);
+  if (text == null) text = '# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n';
+  if (!text.endsWith('\n')) text += '\n';
+  write(dir, HISTORY, text + row + '\n');
+}
+
+function quote(t) {
+  return '"' + lines.visible(t).replace(/"/g, "'") + '"';
+}
+
+function setLine(dir, e, newText) {
+  const rows = readText(dir, e.file).split('\n');
+  if (newText == null) rows.splice(e.line - 1, 1);
+  else rows[e.line - 1] = newText;
+  write(dir, e.file, rows.join('\n'));
+}
+
+function today() {
+  return process.env.NSIT_TODAY || new Date().toISOString().slice(0, 10);
+}
+
+function replace(dir, ref, newLine, { why, date } = {}) {
+  const e = find(dir, ref);
+  setLine(dir, e, newLine);
+  const id = lines.idOf(newLine);
+  appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(e.text)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
+  return { file: e.file, line: e.line, old: e.text };
+}
+
+function forget(dir, ref, { why, date } = {}) {
+  const e = find(dir, ref);
+  setLine(dir, e, null);
+  appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
+  return { file: e.file, line: e.line, old: e.text };
+}
+
+module.exports = { CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
