@@ -80,4 +80,15 @@ function forSubagent(dir, st, input) {
   return text;
 }
 
-module.exports = { forEdit, noteAgent, forSubagent, forget, seenKey, relOf, MAX };
+// Rules for the files a user's message names (main agent), counted as shown like any other moment.
+function forPrompt(dir, st, input, prompt) {
+  const rules = [];
+  for (const p of scope.pathsIn(String(prompt || '')).slice(0, 10)) {
+    for (const r of scope.rulesForFile(dir, relOf(dir, p))) if (!rules.some((x) => x.key === r.key)) rules.push(r);
+  }
+  const fresh = take(st, seenKey(input), rules);
+  if (!fresh.length) return null;
+  return 'never-say-it-twice: folder rules for the files this message names; follow them there:\n' + list(fresh);
+}
+
+module.exports = { forPrompt, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, MAX };

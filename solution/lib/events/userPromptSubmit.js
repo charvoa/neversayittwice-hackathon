@@ -1,7 +1,7 @@
 'use strict';
 const state = require('../state');
 const capture = require('../capture');
-const scope = require('../scope');
+const moment = require('../moment');
 const { findSecrets } = require('../secrets');
 const T = require('../text');
 const expiry = require('../expiry');
@@ -35,10 +35,8 @@ module.exports = function userPromptSubmit(input, { dir }) {
   }
   if (st.question) delete st.question;
 
-  const rules = scope.rulesFor(dir, prompt, 2);
-  if (rules.length) {
-    parts.push('never-say-it-twice: rules kept for the files this message names:\n' + rules.map((r) => `- (${r.file}) ${r.visible}`).join('\n'));
-  }
+  const folder = moment.forPrompt(dir, st, input, prompt);
+  if (folder) parts.push(folder);
 
   state.save(dir, st);
   if (!parts.length) return null;

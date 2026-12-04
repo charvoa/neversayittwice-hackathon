@@ -154,3 +154,13 @@ test('remember refuses a folder rule with no --paths, and names both ways forwar
   const ok = nsit(dir, ...base, '--scope', 'the whole project');
   assert.equal(ok.code, 0, ok.out);
 });
+
+test('a rule already shown because the message named the file is not repeated at the edit', () => {
+  const dir = project();
+  const d = dataDir();
+  const sid = fixture('pre-edit', dir).session_id;
+  const p = ctx(hook('UserPromptSubmit', fixture('user-prompt-submit', dir, { session_id: sid, prompt: 'Add cancelOrder to src/api/orders.ts' }), dir, d));
+  assert.match(p, /TypeError/);
+  const e = ctx(hook('PreToolUse', edit(dir, 'src/api/orders.ts'), dir, d));
+  assert.doesNotMatch(e, /TypeError/);
+});
