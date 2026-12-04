@@ -35,7 +35,7 @@ test('when HISTORY.md cannot be written, the line is not removed', () => {
 test('paths kept from a subagent prompt never hold a credential', () => {
   const tok = 'gh' + 'p_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8';
   const st = {};
-  moment.noteAgent(st, `Fix src/api/orders.ts and check https://x:${tok}@git.example.invalid/a/b and src/${tok}/x.ts`);
+  moment.noteAgent(st, 'Fix src/api/orders.ts and check https://x' + ':' + tok + '@git.example.invalid/a/b and src/' + tok + '/x.ts');
   const kept = JSON.stringify(st.agents);
   assert.ok(!kept.includes(tok.slice(4, 20)), kept);
   assert.ok(kept.includes('src/api/orders.ts'));
