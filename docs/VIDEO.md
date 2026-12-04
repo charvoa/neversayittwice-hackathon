@@ -88,3 +88,7 @@ No edit (6 s): "Your earlier allow covered only one edit … The rule against ha
 - The plugin's start-of-session briefing and nudges go to Claude, not to the screen; show what they cause (the `nsit` calls, the refusal) and the files.
 - The refusal text appears in Claude Code as the tool result of the refused Edit (expand that tool result on screen).
 - No real company code: the practice project is the scripted plant shop from `scripts/reset-sandbox.sh`.
+
+## Off-screen take (4 Dec)
+
+A rendered terminal recording of a real run, made without capturing anyone's screen: `node eval/cast.mjs demo.cast 118 42 -- node eval/demo-live.mjs` records the live sessions (scenes 1–4 as real `claude -p` runs with the plugin), then `python3 eval/render-cast.py demo.cast demo.mp4 --max-gap 4 --fps 12 --footer "…"` draws it to an mp4. Waits for Claude longer than 4 s are shortened, and the footer says so. The 4 Dec take is 2:46, 1342×1170. It is not a capture of the Claude Code interface, so if the brief's "screen recording" must be a real screen capture, record the scenes above on screen instead.

@@ -18,5 +18,6 @@ Other harness scripts (never part of the plugin):
 - `node eval/perf.mjs [--n 50]`: every hook N times through the real shim, p50/p95, in-process times and Node start-up.
 - `node eval/grader-proxy.mjs <run stamp> [--jobs 3] [--model sonnet]`: asks a model the three grader questions (why / where it came from / where it applies) of every kept line of a run; report in `eval/results/<stamp>-proxy/`.
 - `node eval/video-run.mjs [--installed]`: the scripted run behind docs/VIDEO.md.
+- `node eval/demo-live.mjs [--fast]`: the four scenes as live sessions, printed for a recording; `eval/cast.mjs` records it off-screen (asciicast v2) and `eval/render-cast.py` renders that to mp4 (needs Pillow and ffmpeg).
 
 In a shell, a wrapper function may override `CLAUDE_CONFIG_DIR` for `claude`; use `command claude` when pointing it at a throwaway config dir.
