@@ -1,0 +1,95 @@
+'use strict';
+// Allow our own memory command; guard writes to instruction files (no secrets, no rule without its provenance).
+const fs = require('node:fs');
+const path = require('node:path');
+const shell = require('../shell');
+const lines = require('../lines');
+const { findSecrets } = require('../secrets');
+const { P } = require('../text');
+
+function answer(permissionDecision, permissionDecisionReason) {
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason } };
+}
+
+function kinds(found) {
+  return [...new Set(found.map((f) => f.kind))].join(', ');
+}
+
+function relPath(dir, file) {
+  const abs = path.isAbsolute(file) ? file : path.join(dir, file);
+  let r = path.relative(dir, abs).split(path.sep).join('/');
+  if (r.startsWith('..')) {
+    // the project dir may be reached through a symlink (/tmp vs /private/tmp)
+    try { r = path.relative(fs.realpathSync(dir), fs.realpathSync(path.dirname(abs)) + '/' + path.basename(abs)).split(path.sep).join('/'); } catch { /* keep */ }
+  }
+  return r;
+}
+
+function isOurs(rel) {
+  return /^\.claude\/(rules\/memory|memory)\//.test(rel);
+}
+function isInstruction(rel) {
+  return /(^|\/)CLAUDE(\.local)?\.md$/.test(rel) || /^\.claude\/(rules|memory)\/.+\.md$/.test(rel);
+}
+
+// The lines a Write/Edit/MultiEdit adds (lines present after but not before).
+function addedLines(tool, ti, dir, rel) {
+  const split = (s) => String(s || '').split('\n');
+  if (tool === 'Write') {
+    let before = '';
+    try { before = fs.readFileSync(path.join(dir, rel), 'utf8'); } catch { /* new file */ }
+    const old = new Set(split(before));
+    return split(ti.content).filter((l) => !old.has(l));
+  }
+  const edits = tool === 'MultiEdit' ? (ti.edits || []) : [ti];
+  const out = [];
+  for (const e of edits) {
+    const old = new Set(split(e.old_string));
+    out.push(...split(e.new_string).filter((l) => !old.has(l)));
+  }
+  return out;
+}
+
+function bash(ti, { dir, root }) {
+  const cmd = String(ti.command || '');
+  const sec = findSecrets(cmd, { projectDir: dir });
+  if (sec.length && (shell.mentionsNsit(cmd) || shell.writesInstructionFile(cmd))) {
+    return answer('deny', P + `refused: this command would keep what looks like a credential (${kinds(sec)}) in project memory. ` +
+      'Nothing secret is ever kept: rewrite the rule without the value (e.g. "the staging password, kept outside the repo").');
+  }
+  if (shell.isNsitOnly(cmd, root)) return answer('allow', P + 'its own project-memory command');
+  return null;
+}
+
+function write(tool, ti, { dir }) {
+  if (!ti.file_path) return null;
+  const rel = relPath(dir, ti.file_path);
+  if (!isInstruction(rel)) return null;
+  const added = addedLines(tool, ti, dir, rel);
+  const sec = findSecrets(added.join('\n'), { projectDir: dir });
+  if (sec.length) {
+    return answer('deny', P + `refused: this would write what looks like a credential (${kinds(sec)}) into ${rel}. ` +
+      'Nothing secret is ever kept in instruction files: rewrite it without the value.');
+  }
+  if (isOurs(rel)) {
+    return answer('deny', P + `${rel} is kept by nsit, not edited directly. Use \`nsit remember …\`, \`nsit edit <ref> …\` or \`nsit forget <ref> --why …\` (run \`nsit\` for the flags).`);
+  }
+  if (/(^|\/)CLAUDE(\.local)?\.md$/.test(rel)) {
+    const bare = added.filter((l) => /^\s*[-*]\s+\S/.test(l) && !lines.idOf(l));
+    if (bare.length) {
+      return answer('deny', P + `a rule added to ${rel} must say why, who, when and where it applies. ` +
+        'Use `nsit similar "<rule>"`, then `nsit edit <file:line> …` to change an existing line in place, or `nsit remember …` to add one ' +
+        '(both write the full line for you).');
+    }
+    return answer('allow', P + `a checked change to ${rel}`);
+  }
+  return null;
+}
+
+module.exports = function preToolUse(input, ctx) {
+  const tool = input.tool_name;
+  const ti = input.tool_input || {};
+  if (tool === 'Bash') return bash(ti, ctx);
+  if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') return write(tool, ti, ctx);
+  return null;
+};

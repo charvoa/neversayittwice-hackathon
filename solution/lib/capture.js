@@ -1,0 +1,29 @@
+'use strict';
+// Does a prompt state a decision, a convention or a correction? Regex only (EN/FR), tuned for precision:
+// "do not edit any file" is a task instruction, not a project rule, so plain "do not" is not a trigger.
+const DECISION_RE = new RegExp([
+  String.raw`\bfrom now on\b`, String.raw`\bgoing forward\b`, String.raw`\bfrom here on\b`,
+  String.raw`\bwe(?:'ll| will| now| always| should| must)? (?:use|prefer|go with|stick with|standardi[sz]e on|switch(?:ed)? to|keep)\b`,
+  String.raw`\blet'?s (?:use|go with|stick with|always|never|switch to|keep)\b`,
+  String.raw`\b(?:always|never)\b`, String.raw`\bwe(?:'ve)? decided\b`, String.raw`\b(?:the |our )?(?:rule|convention|policy) (?:is|here)\b`,
+  String.raw`\binstead of\b`, String.raw`\brather than\b`, String.raw`\bwe prefer\b`, String.raw`\bfor everything\b`,
+  String.raw`\bremember (?:that|to)\b`, String.raw`\bkeep in mind\b`, String.raw`\bdon'?t ever\b`, String.raw`\bleave [\w/.-]+ alone\b`,
+  String.raw`\bmake sure (?:you|we) always\b`,
+  // corrections
+  String.raw`^\s*(?:no|nope|actually)[,.!]`, String.raw`\bthat'?s (?:wrong|not right|not how)\b`, String.raw`\bwe (?:don'?t|do not|never) use\b`,
+  // French
+  String.raw`\bà partir de maintenant\b`, String.raw`\bdésormais\b`, String.raw`\bdorénavant\b`, String.raw`\bon utilise\b`, String.raw`\bon (?:part|reste) sur\b`,
+  String.raw`\btoujours\b`, String.raw`\bjamais\b`, String.raw`\bon a décidé\b`, String.raw`\bplutôt que\b`, String.raw`\bau lieu de\b`, String.raw`\bla règle\b`,
+].join('|'), 'i');
+
+function isDecision(prompt) {
+  return DECISION_RE.test(String(prompt || ''));
+}
+
+// Did the assistant end its turn on a question to the user?
+function askedQuestion(message) {
+  const tail = String(message || '').trim().slice(-400);
+  return /\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'));
+}
+
+module.exports = { isDecision, askedQuestion, DECISION_RE };

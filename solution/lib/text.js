@@ -1,0 +1,38 @@
+'use strict';
+// Everything the hooks say to the model, in one place. Short, factual, with the exact command to run.
+
+const HOW = 'run `nsit similar "<rule>"`; if it lists a contradiction or duplicate, change that line in place with ' +
+  '`nsit edit <ref> --rule "…" --because "…" --situation "…" --why "…"`, otherwise run ' +
+  '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>"`';
+
+const STANDING =
+  'never-say-it-twice (project memory) is active in this project.\n' +
+  '- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, ' +
+  'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
+  '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
+  'The role is "user" (or "user, citing the tech lead"), never a personal name. Paraphrase; do not quote the chat.\n' +
+  '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
+  '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
+  'It is the only way to change project memory: Write/Edit into .claude/ is refused. The remember skill has the details.';
+
+const DECISION = 'never-say-it-twice: this message states a decision or a convention. Before you finish, keep it with its reason: ' +
+  '`nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it).';
+
+const ANSWER = 'never-say-it-twice: this message answers the question you asked. If the answer settles a choice for this project, ' +
+  'keep it with its reason before you finish: `nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`.';
+
+const ASKED = 'never-say-it-twice: the user answered your question. If the answer settles a choice for this project, keep it with its reason: ' +
+  '`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`.';
+
+function secretWarning(kinds) {
+  return `never-say-it-twice: this message contains a credential (${kinds.join(', ')}). Use it for the task if needed, but never write it ` +
+    'into any file, rule or memory. If a rule is worth keeping, keep it without the value (e.g. "the staging password, kept outside the repo").';
+}
+
+const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered your question this turn, and nothing was kept. ' +
+  'Keep it now with its reason (`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`), ' +
+  'or, if it is not a lasting rule for this project, say so in one sentence.';
+
+const P = 'never-say-it-twice: ';
+
+module.exports = { STANDING, DECISION, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };

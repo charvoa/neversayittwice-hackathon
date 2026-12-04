@@ -1,0 +1,12 @@
+#!/bin/sh
+# never-say-it-twice hook entry: `nsit-hook <Event>` with the hook JSON on stdin.
+# Fails open: whatever goes wrong, exit 0 with no output, so the user's session never breaks.
+here=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
+if ! command -v node >/dev/null 2>&1; then
+  if [ "$1" = "SessionStart" ]; then
+    printf '%s\n' '{"systemMessage":"never-say-it-twice: Node.js 18 or later is not installed, so project memory is off. Install Node.js (see the plugin README) and restart Claude Code."}'
+  fi
+  exit 0
+fi
+node "$here/../lib/hook.js" "$1" 2>/dev/null
+exit 0

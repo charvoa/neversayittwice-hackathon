@@ -1,5 +1,7 @@
 {
   "name": "never-say-it-twice",
-  "version": "0.1.0",
-  "description": "My entry for the Never say it twice challenge."
+  "version": "0.2.0",
+  "description": "Project memory for Claude Code: keeps decisions with why, who, when and where they apply; edits old lines in place instead of piling up; never keeps a secret.",
+  "author": { "name": "charvoa" },
+  "license": "MIT"
 }
