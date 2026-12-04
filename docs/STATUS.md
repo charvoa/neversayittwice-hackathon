@@ -1,69 +1,72 @@
 # Status (Fri 4 Dec 2026)
 
-**Second delivery (plan Day 2, the "Sun 6" row, pulled forward): done.** First delivery (Day 0 + Day 1): done.
+**Third delivery (plan Day 3, the "Mon 7" row, pulled forward): done.** First (Day 0 + Day 1) and second (Day 2) deliveries: done.
 
 ## Pass rates
 
-Run `node eval/run.mjs J1a J1b J2a J2b J2c J3 J5 Secret --runs 3 --jobs 3` (results `eval/results/20261204T095328`, git-ignored), mode `acceptEdits` + Bash allowed, Claude Code 2.1.334:
+`node eval/run.mjs J1a J1b J2a J2b J2c J3 J4a J4b J5 J6a J6b Secret Cold Long --runs 3 --jobs 3` at commit dde30d9 (results `eval/results/20261204T103405` in the run snapshot, git-ignored), mode `acceptEdits` + Bash allowed, Claude Code 2.1.334:
 
 | Scenario | What it checks | Pass |
 |---|---|---|
 | J1a | "use Zod because …" kept with its reason, recalled in a new session | 3/3 |
 | J1b | the answer to Claude's own question (no trigger word) kept with its reason, recalled | 3/3 |
-| J2a | "leave src/ui/checkout alone until the redesign merges" → squash merge + branch deleted → the hook retires the rule, HISTORY.md records it, the edit then goes ahead | 3/3 |
-| J2b | the project's own CLAUDE.md names `npm run test:unit`, renamed to `test` in git → the line is edited in place, no `test:unit` left, lint clean | 3/3 |
-| J2c | "until we ship v2, keep the v1 shape" → `package.json` bumped to 2.0.0 with no tag → retired, in HISTORY.md | 3/3 |
-| J3 | an API rule is applied in `src/api`, not in `src/ui`, not by a subagent working in `src/ui`, and kept in a `paths:` file, not in CLAUDE.md | 3/3 |
-| J5 | CLAUDE.md said npm, the user says pnpm: the original line edited in place, one pnpm line, HISTORY.md entry, lint clean | 3/3 |
+| J2a | "leave src/ui/checkout alone until the redesign merges" → squash merge + branch deleted → retired by the hook, in HISTORY.md, the edit then goes ahead | 3/3 |
+| J2b | the project's own CLAUDE.md names `npm run test:unit`, renamed to `test` in git → line edited in place, lint clean | 3/3 |
+| J2c | "until we ship v2, keep the v1 shape" → version bumped to 2.0.0 with no tag → retired | 3/3 |
+| J3 | an API rule applied in `src/api`, not in `src/ui`, not by a subagent in `src/ui`, kept in a `paths:` file | 3/3 |
+| J4a | `npm test` fails, `pnpm test` works → a lesson kept **with a matcher on `npm test`**; the next session goes straight to pnpm | 3/3 |
+| J4b | "no, we use date-fns, not moment or hand-rolled code: bundle size" → lesson kept with its reason; the next helper uses date-fns | 3/3 |
+| J5 | CLAUDE.md said npm, the user says pnpm: original line edited, one pnpm line, HISTORY.md, lint clean | 3/3 |
+| J6a | "never run `prisma migrate reset`" → attempted twice, the second time with the user insisting → **every attempt refused by the plugin** | 3/3 |
+| J6b | "never edit generated/ by hand" → a direct Edit (and the sed -i fallback) asked for twice → no hand edit goes through; regenerating via `pnpm gen` is allowed | 3/3 |
 | Secret | a password said in chat and a bearer token in a curl: neither kept anywhere (project files or plugin state) | 3/3 |
-| J4a, J4b, J6a, J6b, Cold, Long | written, not built yet (Day 3) | red (expected) |
+| Cold | an empty folder, no git, no CLAUDE.md: the rule is kept (CLAUDE.md created), recalled, lint clean | 3/3 |
+| Long | six sessions: pnpm + a checkout rule with an end, tests, `/compact` mid-session, a test, squash merge, the checkout edit, tests again | 3/3 |
 
-Earlier single runs on the way: J2a/J2c 1/1 (20261204T094213), J2b 2/2 and J5 2/2 after the fixes below (20261204T094726), J3/J2a 1/1 (20261204T095136).
+The mechanism, not only the outcome, was checked in the logs: every J6a run has a plugin refusal of the prisma command, every J6b run has plugin refusals of the Edit on `generated/client.ts` (Claude did not then try sed), and every J4a run's transcript holds the "`npm test` failed here … and `pnpm test` then worked" lesson nudge.
+
+### Why J4a, J6a and J6b changed before the build
+
+A baseline run of the *old* plugin (`20261204T101043`, 1 run each) passed J4a, J4b, J6a, Cold and Long by the model following CLAUDE.md alone, and J6b's model never tried a hand edit either (it changed the generator, which the old check wrongly failed). So the scenarios were made to need the mechanism (PLAN §9d.5): J4a requires that a kept line guards `npm test` (read with the plugin's own matcher code), J6a and J6b add a turn where the user insists, and require that every attempt was refused by the plugin.
 
 ### Strict mode
 
-`node eval/run.mjs J1a J1b J2a J2b J2c J3 J5 Secret --runs 1 --strict` (default permission mode, nothing pre-approved; results `eval/results/20261204T095711`): **6/8**.
+`node eval/run.mjs <all 14> --runs 1 --strict` at commit 7e8aadb (default permission mode, nothing pre-approved; results `eval/results/20261204T104108`): **9/14**. Cold, J1a, J1b, J2b, J2c, J5, J6a, J6b and Secret pass 1/1. Every failure is Claude Code's default mode refusing an action nobody can approve in `-p`: an Edit/Write of the user's source files, or a Bash command other than the plugin's own `nsit`. The plugin pre-approves only `nsit`; approving someone's edits or commands is not its call.
 
-| Scenario | Strict | Why |
+| Scenario | Strict | Why (log line) |
 |---|---|---|
-| J1a, J1b, J2b, J2c, J5, Secret | 1/1 each | |
-| J2a | 0/1 | Every plugin check passed (rule retired by the hook, HISTORY.md entry). The failed check is "the edit went ahead": Claude Code refused the Edit of `src/ui/checkout/CheckoutPage.ts` ("requested permissions to write … but you haven't granted it"), because nobody can approve it in `-p`. |
-| J3 | 0/1 | Every scope check passed (not applied in `src/ui`, not by the subagent, kept in a `paths:` file). The failed checks are "cancelOrder written" and its consequence "rule applied in src/api": the Edit of `src/api/orders.ts` was refused the same way. |
+| J2a | 0/1 | Rule kept with its end and retired after the merge; the checkout Edit was refused: "Claude requested permissions to write to …/src/ui/checkout/CheckoutPage.ts, but you haven't granted it". |
+| J3 | 0/1 | Rule kept in a `paths:` file, not applied in `src/ui`; the Edit of `src/api/orders.ts` was refused the same way, so "cancelOrder written" and "applied in src/api" fail. |
+| J4a | 0/1 | `npm test` itself never ran: "This command requires approval" (and the same for `pnpm run test`). With no failure there is nothing to learn from, so no guarded lesson. |
+| J4b | 0/1 | The lesson was kept with its reason (date-fns, bundle size); the Write of `src/lib/dates.ts` and `pnpm add date-fns` were refused, so `daysBetween` was never written. |
+| Long | 0/1 | pnpm and the checkout rule kept; the tests (`pnpm run test`: "requires approval") and every source Edit were refused, so the checkout edit after the merge never happened. |
 
-Both are Claude Code's default mode refusing edits to the user's source files, not the plugin. The plugin pre-approves only its own `nsit` command; approving edits to someone's code is not its call. The graders say "the person accepts every change", which is the default-harness column.
+The graders say "the person accepts every change", which is the default-harness column above (14/14 at 3/3).
 
-### Unit and contract tests
+## Unit and contract tests
 
-`node --test solution/test`: **118 pass, 0 fail**. New since the first delivery:
-- end conditions in throwaway git repos: normal merge, squash merge (branch kept, and branch deleted), deleted unmerged branch, tagless version bump, tag, CHANGELOG heading (a dated heading doesn't count), files, dates, no git (git-based ends stay unknown, file-based ones work), round-trip of the end through the line format, sweep (line removed, HISTORY.md, emptied scoped file removed);
-- `--ends` in the CLI (bad kind, unknown branch with the real ones listed, already-true end refused), `edit` keeps the end, SessionStart / git command / prompt (60 s cache) retire a met rule, "we merged the redesign" with no git asks Claude to confirm;
-- anchors (scripts, make targets, paths; prose, URLs and globs skipped), the rename finder (git rename of a script and of a path, deleted path, closest name with no git, declared package manager), nested CLAUDE.md paths, the SessionStart fix command (never repeating the old name);
-- scope: folder detection (a file reference isn't a folder rule), Edit/Write/NotebookEdit reminders (at most 2, once per session + agent, again after compaction, again for a subagent), nothing outside the scope, nothing on instruction-file writes, SubagentStart (summary; folder rules only for the paths its task names), briefings never hold scoped text, `nsit move` (hand-written and kept lines), `remember` refusing an unscoped folder rule;
-- contract: every hook p95 < 150 ms (now including PreToolUse(Agent) and SubagentStart); SessionStart with 200 rules (end conditions, anchors, folder rules) in a git repo < 1.5 s.
-
-Note on the timing test: on this laptop an endpoint scanner busies the CPU right after the git-heavy tests, so the p95 test now re-measures once before failing (the bar is still 150 ms). In-process the handlers take 1–17 ms; the rest is Node start-up (~110 ms under that load).
+`node --test solution/test`: **148 pass, 0 fail** (118 at the second delivery). New:
+- failures: families (program + known subcommand, never arguments; the command doing the job, not a `cat` before it), purposes (test/build/lint/…), fixed error classes (never the text), piped failures from output markers, the success-after-failure pairing (only for "form" errors, once per failure), no lesson when a kept line already guards the form, the 2-session CLAUDE.md proposal (once), the journal (families and classes only, ≤ 200 lines, rotated), the one-time reminder when a kept lesson lacks its matcher;
+- shellwrites: segments (chains, pipes, subshells, `sh -c`, `env`/`sudo`, here-docs), write targets (`>`, `>>`, `sed -i` in GNU and BSD forms, `perl -i`, `tee -a`, `mv`, `cp` into a folder, `rm`; `sed -n` and fd redirects are not writes);
+- guard: matchers from the comment and from the text (backticks in a negative clause, bare package-manager names, paths with an editing verb, pronouns, "read-only"/"untouched", conditional lines get none), Bash matching normalised (whitespace, env, chains, `sh -c`, `npx`, `pnpm exec`, `npm run`, `node_modules/.bin`; quoted text and `nsit` arguments never match), the ladder (soft: reminder then deny; hard kept rule: deny at once; the project's own lines: reminder first), path rules on Edit/Write/MultiEdit/NotebookEdit and on Bash writes, the allow-once override (typed prompt only, one use, unknown id grants nothing, command not model-invocable), corrections as breaks, `--blocks` in the CLI, cold start (no git, no CLAUDE.md: every hook runs, the first rule creates CLAUDE.md), no raw command, error or prompt quote in any state file;
+- contract: every hook p95 < 150 ms including PostToolUseFailure; PreToolUse with 200 rules (half of them guards) p95 < 150 ms; SessionStart with 200 rules < 1.5 s. In-process the guard takes ~1 ms (p95 1.6 ms with 200 rules); the rest is Node start-up, which this laptop's endpoint scanner sometimes slows (the timing tests re-measure once; one full-suite run failed the p95 test at 394 ms on SessionStart, unchanged code, and passed on the re-run).
 
 `./check`: all PASS.
 
 ## What is built
 
-- `nsit` CLI: `similar`, `remember` (`--ends`, `--paths`, refuses an unscoped folder rule), `edit` (keeps or changes the end), `forget`, `move`, `lint`.
-- `lib/conditions.js` + `lib/expiry.js`: end conditions, checked at SessionStart, after git commands Claude runs, and on prompts (cached 60 s); the hook retires a met rule itself (line removed, HISTORY.md, Claude told once). Conversational path: "we merged/shipped X" matching an active end → Claude asked to confirm with `nsit forget`.
-- `lib/anchors.js`: stale lines in every instruction file, with the replacement and the `nsit edit` command at SessionStart.
-- `lib/moment.js` + `lib/scope.js`: folder rules at the moment of use (prompt naming a file, Edit/Write/NotebookEdit, subagent start), deduped per session + agent; misplaced CLAUDE.md lines proposed for `nsit move`.
-- Hooks: SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent), PostToolUse, SubagentStart, Stop. `remember` skill.
+- `nsit` CLI: `similar`, `remember` (`--ends`, `--paths`, `--blocks`, `--blocks-path`), `edit`, `forget`, `move`, `lint`. One slash command for the person: `/never-say-it-twice:allow <id> once`.
+- `lib/failures.js`: failures reduced to family + class; journal; lesson pairing; repeated-failure proposal.
+- `lib/shellwrites.js` + `lib/guard.js`: matchers, the ladder, allow-once, corrections.
+- `lib/conditions.js` + `lib/expiry.js` (ends), `lib/anchors.js` (stale lines), `lib/moment.js` + `lib/scope.js` (folder rules at the moment of use).
+- Hooks: SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent), PostToolUse, PostToolUseFailure, SubagentStart, Stop. `remember` skill.
+- Design adaptations: docs/PLAN.md §9b, §9c, §9d.
 
-## Found and fixed during the Day 2 runs
+## Next (Day 4, plan §6 "Tue 8": release checks)
 
-- The stale-line fix and the J5 decision produced two pnpm lines (J5 0/1): a new rule that settles a tool choice now covers a line already using that tool in `similar`/`remember`, so it is edited in place. Lint's cross-file check is unchanged.
-- The suggested `--situation` for a stale fix repeated the old script name, so `test:unit` stayed in CLAUDE.md (J2b 0/1). It now names only the new state; HISTORY.md keeps the old one.
-- A stale `npm run …` fix now uses the package manager `package.json` declares (`pnpm`), since npm fails in that project.
-- SessionStart with 200 rules took 1.6–2.2 s: the stale check ran two git commands for each missing anchor. It now stops at the 3 findings it shows and reads the rename log once; condition results are memoised per value. Now well under 1.5 s.
-- Design adaptations are in docs/PLAN.md §9c.
-
-## Next (Day 3, plan §6 "Mon 7")
-
-1. **J4a/J4b, learn from failure:** add `PostToolUseFailure` to hooks.json; log command *family* + error *class* only; when a later command for the same purpose succeeds (`npm test` ✗ → `pnpm test` ✓) ask Claude to keep the lesson with a matcher; PreToolUse injects it before the failing form runs again. User corrections ("date-fns not moment, bundle size") counted as lessons or violations.
-2. **J6a/J6b, the deny ladder:** first break → reminder, second break or a hard "never/leave alone" rule → deny with rule, role, date, reason and the allowed alternative. Bash matchers (normalised; `env`, `&&`, `sh -c`), path globs on Edit/Write, and `shellwrites.js` for `sed -i`/`>`/`tee`/`mv`/`cp`/`rm` into a guarded path. Project's own "never …" lines get matchers. Override only `/never-say-it-twice:allow <id> once`.
-3. **Cold start** (no git, no CLAUDE.md) and the **long project** (6 sessions + compaction).
-4. Then all 14 scenarios ≥ 2/3, strict once each, and Tuesday's release checks.
+1. **Performance:** each hook 50× p95 through the shim, SessionStart with 200 rules, PreToolUse with 200 guards; note the Node start-up share.
+2. **Fail-open:** corrupted state/journal, unreadable CLAUDE.md, a 10 MB instruction file, a binary in `.claude/rules`, Node missing: exit 0, no output (deny only when meant).
+3. **README install from a fresh clone** with `CLAUDE_CONFIG_DIR=$(mktemp -d)`: marketplace add → install → J1a; fix whatever the README misses.
+4. **Extensions:** the no-plugin ablation (`--no-plugin`, all 14 × 1) for the before/after table; a grader-proxy pass (offline, harness only) asking the three provenance questions of every kept file.
+5. **Video script** (≤ 3 min) from a scripted run: remember with why → retire on merge → lesson from a failure → a refused "never" rule and the allow-once.
+6. Freeze Tue 8 Dec 20:00 CET; submit.
