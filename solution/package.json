@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "commonjs",
+  "description": "Marks the plugin's scripts as CommonJS, whatever package.json sits above the folder it is installed in. No dependencies."
+}

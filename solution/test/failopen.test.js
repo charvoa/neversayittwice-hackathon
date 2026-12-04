@@ -166,3 +166,18 @@ test('without Node on PATH every event exits 0; only SessionStart says so', (t) 
     else assert.equal(r.stdout, '', ev);
   }
 });
+
+test('installed under a folder whose package.json says "type": "module": nsit and the hooks still run', () => {
+  const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-esm-'));
+  fs.writeFileSync(path.join(parent, 'package.json'), JSON.stringify({ name: 'x', type: 'module' }));
+  const copy = path.join(parent, 'plugin');
+  fs.cpSync(ROOT, copy, { recursive: true, filter: (p) => !p.includes(`${path.sep}test${path.sep}`) && !p.endsWith(`${path.sep}test`) });
+  const e = project();
+  const lint = spawnSync('node', [path.join(copy, 'bin', 'nsit'), 'lint'], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: e.dir } });
+  assert.equal(lint.stderr, '', lint.stderr.slice(0, 300));
+  assert.equal(lint.status, 0, lint.stdout);
+  const r = spawnSync('sh', [path.join(copy, 'bin', 'nsit-hook'), 'SessionStart'], {
+    input: input('session-start', e), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: e.dir, CLAUDE_PLUGIN_DATA: e.data, CLAUDE_PLUGIN_ROOT: copy },
+  });
+  assert.match(r.stdout, /nsit similar/, 'SessionStart answered');
+});
