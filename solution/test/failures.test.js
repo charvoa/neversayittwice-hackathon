@@ -115,3 +115,35 @@ test('the journal holds families and classes only, and is capped and rotated', (
   assert.ok(files.includes('journal.1.jsonl'), 'rotated');
   assert.deepEqual(Object.keys(JSON.parse(lines[0])).sort(), ['at', 'class', 'family', 'purpose', 'session']);
 });
+
+test('a piped failure keeps the class seen in its output', () => {
+  const dir = tmp();
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const { run } = require('../lib/hook');
+  try {
+    run('PostToolUse', JSON.stringify({ session_id: 's', cwd: dir, tool_name: 'Bash', tool_input: { command: 'npm test 2>&1 | tail -5' }, tool_response: { stdout: 'npm ERR! code 1\nError: this project uses pnpm. npm is not supported here', stderr: '' } }));
+    const out = run('PostToolUse', JSON.stringify({ session_id: 's', cwd: dir, tool_name: 'Bash', tool_input: { command: 'pnpm test' }, tool_response: { stdout: '# pass 2', stderr: '' } }));
+    assert.match(out.hookSpecificOutput.additionalContext, /\(wrong package manager\)/);
+  } finally { delete process.env.CLAUDE_PROJECT_DIR; }
+});
+
+test('the family is the command doing the job, not what is read before it', () => {
+  assert.equal(F.family('cat package.json; ls; npm test 2>&1 | tail -30'), 'npm test');
+  assert.equal(F.family('ls && git status'), 'git status');
+  assert.equal(F.family('cat a.txt | grep x'), 'cat');
+});
+
+test('a lesson kept without a matcher on the failing form gets one reminder to add it', () => {
+  const dir = tmp();
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  const { run } = require('../lib/hook');
+  const post = (command, stdout = 'ok') => run('PostToolUse', JSON.stringify({ session_id: 's', cwd: dir, tool_name: 'Bash', tool_input: { command }, tool_response: { stdout, stderr: '' } }));
+  try {
+    run('PostToolUseFailure', JSON.stringify({ session_id: 's', cwd: dir, tool_name: 'Bash', tool_input: { command: 'npm test' }, error: 'Exit code 1\nthis project uses pnpm' }));
+    post('pnpm test');
+    fs.writeFileSync(path.join(dir, 'CLAUDE.md'), '# x\n\n- Use pnpm for the tests, because npm is refused. (user, 2026-12-04, tests; applies to the whole project) <!-- m:abc123 -->\n');
+    const r = post('nsit remember --rule "Use pnpm for the tests" --because x --situation y', 'kept m:abc123');
+    assert.match(r.hookSpecificOutput.additionalContext, /--blocks 'npm test'/);
+    assert.equal(post('nsit edit m:abc123 --rule x --because y --situation z', 'edited'), null, 'once');
+  } finally { delete process.env.CLAUDE_PROJECT_DIR; }
+});

@@ -42,8 +42,12 @@ const MARKERS = /npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAI
 function base(w) { return path.basename(String(w || '')); }
 const WORD = /^[a-z][\w:.+-]{0,30}$/i;
 
+// Reading commands chained before the real one ("cat package.json; ls; npm test | tail") don't name the job.
+const LOOK = new Set(['cat', 'ls', 'head', 'tail', 'grep', 'rg', 'wc', 'which', 'find', 'pwd', 'tree', 'less', 'more', 'sort', 'uniq', 'jq', 'date', 'env', 'type', 'file', 'stat', 'awk', 'cut', 'tr', 'sleep', 'clear']);
+function segPurpose(seg) { return purpose(seg.words.map((w) => (/[\s'"]/.test(w) ? `'${w.replace(/'/g, '')}'` : w)).join(' ')); }
 function mainSegment(cmd) {
-  return SW.segments(cmd).find((s) => s.words.length && !SKIP.has(base(s.words[0])));
+  const segs = SW.segments(cmd).filter((s) => s.words.length && !SKIP.has(base(s.words[0])));
+  return segs.find((s) => segPurpose(s)) || segs.find((s) => RUNNERS.has(base(s.words[0]))) || segs.find((s) => !LOOK.has(base(s.words[0]))) || segs[0];
 }
 
 function family(cmd) {
@@ -157,11 +161,11 @@ function guarded(dir, fam) {
 function sq(s) { return String(s).replace(/'/g, ''); }
 
 // A failure: journal it, remember it for pairing, and propose a CLAUDE.md line when the same family failed in 2 sessions.
-function noteFailure(dir, st, { command, error, session }) {
+function noteFailure(dir, st, { command, error, cls: known, session }) {
   const fam = family(command);
   if (!fam) return null;
   const pur = purpose(command);
-  const cls = errorClass(error);
+  const cls = known || errorClass(error);
   const s = sid(session);
   const now = Date.now();
   journal(dir, st, { at: new Date(now).toISOString(), family: fam, purpose: pur, class: cls, session: s });
@@ -195,7 +199,7 @@ function noteSuccess(dir, st, { command }) {
   if (!f) return null;
   f.paired = true;
   if (guarded(dir, f.fam)) return null;
-  st.pending = { kind: 'lesson', at: now };
+  st.pending = { kind: 'lesson', at: now, fam: f.fam };
   const job = { test: 'run the tests', build: 'build', lint: 'lint', typecheck: 'type-check', format: 'format the code', install: 'install dependencies', run: 'start the app', generate: 'generate code' }[pur] || pur;
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
@@ -203,4 +207,14 @@ function noteSuccess(dir, st, { command }) {
     `(or nsit edit <ref> with the same --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
 }
 
-module.exports = { family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+// After Claude kept something while a lesson is pending: does a kept line now catch the failing form? Once.
+function lessonCheck(dir, st) {
+  const p = st.pending;
+  if (!p || p.kind !== 'lesson' || !p.fam || p.checked) return null;
+  p.checked = true;
+  if (guarded(dir, p.fam)) return null;
+  return P + `the line you kept does not catch \`${sq(p.fam)}\` before it runs again. Add the matcher: nsit edit <ref of that line> ` +
+    `--rule '…' --because '…' --situation '…' --blocks '${sq(p.fam)}' (same wording, plus --blocks).`;
+}
+
+module.exports = { lessonCheck, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };

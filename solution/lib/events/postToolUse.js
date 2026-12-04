@@ -37,8 +37,13 @@ module.exports = function postToolUse(input, { dir }) {
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
     if (/(^|[\s/])nsit\s+(remember|edit|forget|move)\b/.test(cmd)) {
+      const st = state.load(dir);
+      const lesson = failures.lessonCheck(dir, st);
+      state.save(dir, st);
       markRecorded(dir);
-      return recheck(dir);
+      const r = recheck(dir);
+      if (!lesson) return r;
+      return ctx([lesson, r && r.hookSpecificOutput.additionalContext].filter(Boolean).join('\n'));
     }
     const st = state.load(dir);
     const parts = [];
@@ -48,7 +53,7 @@ module.exports = function postToolUse(input, { dir }) {
     }
     // A pipe hides the exit code: a failure shows in the output instead (docs/spikes.md S1).
     const cls = failures.outputFailure(cmd, input.tool_response);
-    const t = cls ? failures.noteFailure(dir, st, { command: cmd, error: cls, session: input.session_id })
+    const t = cls ? failures.noteFailure(dir, st, { command: cmd, cls, session: input.session_id })
       : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id });
     if (t) parts.push(t);
     state.save(dir, st);
