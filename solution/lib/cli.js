@@ -1,0 +1,168 @@
+'use strict';
+// nsit: the only way the model writes project memory (Claude Code refuses Write/Edit into .claude/, see docs/spikes.md S2).
+const path = require('node:path');
+const lines = require('./lines');
+const store = require('./store');
+const git = require('./git');
+const { findSecrets } = require('./secrets');
+const { rank, conflicts } = require('./similarity');
+
+const USAGE = `usage:
+  nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
+  nsit remember --rule R --because B --situation S [--role user] [--paths "src/api/**"] [--scope S] [--new]
+  nsit edit <m:id | file:line> --rule R --because B --situation S [--role user] [--why W]
+  nsit forget <m:id | file:line> --why W
+  nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
+
+function parseArgs(argv) {
+  const pos = [], opt = {};
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a.startsWith('--')) {
+      const eq = a.indexOf('=');
+      if (eq > 0) opt[a.slice(2, eq)] = a.slice(eq + 1);
+      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) opt[a.slice(2)] = argv[++i];
+      else opt[a.slice(2)] = true;
+    } else pos.push(a);
+  }
+  return { pos, opt };
+}
+
+function projectDir() {
+  return process.env.CLAUDE_PROJECT_DIR || process.cwd();
+}
+
+function fail(code, msg) {
+  const e = new Error(msg);
+  e.exitCode = code;
+  throw e;
+}
+
+function str(v) {
+  return typeof v === 'string' ? v.trim() : '';
+}
+
+function buildLine(opt, id, dir) {
+  const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
+  const l = {
+    rule: str(opt.rule),
+    because: str(opt.because),
+    role: str(opt.role) || 'user',
+    date: store.today(),
+    situation: str(opt.situation),
+    scope: str(opt.scope) || (paths ? paths.join(', ') : 'the whole project'),
+    commit: git.headSha(dir),
+    id,
+  };
+  const miss = lines.missing(l);
+  if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
+  if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
+  const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why)].join('\n');
+  const sec = findSecrets(all, { projectDir: dir });
+  if (sec.length) fail(2, `refused: the text contains what looks like a credential (${[...new Set(sec.map((s) => s.kind))].join(', ')}). Nothing secret is ever kept. Rewrite it without the value, e.g. "the staging password (kept outside the repo)".`);
+  return { l, paths, text: lines.format(l) };
+}
+
+function describe(m) {
+  const tag = m.id ? ` m:${m.id}` : '';
+  return `  [${m.kind}] ${m.file}:${m.line}${tag}  ${lines.visible(m.text).slice(0, 160)}\n      why: ${m.why}`;
+}
+
+function cmdSimilar(pos, opt, out) {
+  const text = pos.slice(1).join(' ') || str(opt.rule);
+  if (!text) fail(2, USAGE);
+  const dir = projectDir();
+  const found = rank(text, store.entries(dir)).slice(0, 5);
+  if (!found.length) { out('no similar line: add it with nsit remember.'); return 0; }
+  out('similar lines (a contradiction or duplicate must be edited in place, not added again):');
+  for (const m of found) out(describe(m));
+  const first = found.find((m) => m.kind !== 'related');
+  if (first) out(`\nnext: nsit edit ${first.file}:${first.line} --rule "..." --because "..." --situation "..." --why "..."`);
+  return 0;
+}
+
+function cmdRemember(pos, opt, out) {
+  const dir = projectDir();
+  const { text, paths, l } = buildLine(opt, lines.newId(), dir);
+  if (opt.new !== true) {
+    const hits = rank(l.rule + ', because ' + l.because, store.entries(dir)).filter((m) => m.kind !== 'related');
+    if (hits.length) {
+      out('not added: this rule repeats or contradicts a line that is already kept. Change that line in place instead:');
+      for (const m of hits.slice(0, 3)) out(describe(m));
+      out(`\nnext: nsit edit ${hits[0].file}:${hits[0].line} --rule "${l.rule}" --because "${l.because}" --situation "${l.situation}" --why "..."`);
+      out('(only if it really is a different rule: run the same remember command again with --new)');
+      return 3;
+    }
+  }
+  const r = paths ? store.addScopedLine(dir, paths, text) : store.addProjectLine(dir, text);
+  out(`kept m:${l.id} in ${r.file}:${r.line}`);
+  return 0;
+}
+
+function cmdEdit(pos, opt, out) {
+  const ref = pos[1];
+  if (!ref) fail(2, USAGE);
+  const dir = projectDir();
+  const target = store.find(dir, ref);
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir);
+  const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
+  out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}`);
+  return 0;
+}
+
+function cmdForget(pos, opt, out) {
+  const ref = pos[1];
+  if (!ref) fail(2, USAGE);
+  const dir = projectDir();
+  const why = str(opt.why);
+  if (!why) fail(2, 'refused: say why the rule no longer applies (--why).');
+  if (findSecrets(why, { projectDir: dir }).length) fail(2, 'refused: --why contains what looks like a credential.');
+  const r = store.forget(dir, ref, { why });
+  out(`removed ${r.file}:${r.line}; recorded in ${store.HISTORY}`);
+  return 0;
+}
+
+function lintProblems(dir) {
+  const problems = [];
+  const all = store.entries(dir);
+  for (const e of all) {
+    if (!e.id) continue;
+    const p = lines.parse(e.text);
+    if (!p) { problems.push(`${e.file}:${e.line} m:${e.id} is not in the kept format: "- <rule>, because <reason>. (<role>, <date>, <situation>; applies to <scope>) <!-- m:id -->"`); continue; }
+    const miss = lines.missing(p);
+    if (miss.length) problems.push(`${e.file}:${e.line} m:${e.id} is missing: ${miss.join(', ')}`);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has no date`);
+  }
+  for (const c of conflicts(all)) problems.push(`${c.kind}: ${c.a.file}:${c.a.line} and ${c.b.file}:${c.b.line} (${c.why})`);
+  for (const f of [...store.instructionFiles(dir), store.HISTORY]) {
+    const t = store.readText(dir, f);
+    if (t == null) continue;
+    const s = findSecrets(t, { projectDir: dir });
+    if (s.length) problems.push(`${f}: contains what looks like a credential (${[...new Set(s.map((x) => x.kind))].join(', ')})`);
+  }
+  return { problems, count: all.length };
+}
+
+function cmdLint(pos, opt, out) {
+  const dir = projectDir();
+  const { problems, count } = lintProblems(dir);
+  if (!problems.length) { out(`nsit lint: clean (${count} lines checked)`); return 0; }
+  out(`nsit lint: ${problems.length} problem(s)`);
+  for (const p of problems) out('  ' + p);
+  return 1;
+}
+
+function main(argv, out = (s) => process.stdout.write(s + '\n')) {
+  const { pos, opt } = parseArgs(argv);
+  const cmds = { similar: cmdSimilar, remember: cmdRemember, edit: cmdEdit, forget: cmdForget, lint: cmdLint };
+  const fn = cmds[pos[0]];
+  if (!fn) { out(USAGE); return 2; }
+  try {
+    return fn(pos, opt, out);
+  } catch (e) {
+    out(e.exitCode ? e.message : `nsit: ${e.message}`);
+    return e.exitCode || 1;
+  }
+}
+
+module.exports = { main, lintProblems, parseArgs, USAGE };

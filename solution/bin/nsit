@@ -1,0 +1,4 @@
+#!/usr/bin/env node
+'use strict';
+// never-say-it-twice CLI. On the Bash PATH while the plugin is enabled. See `nsit` with no arguments.
+process.exitCode = require('../lib/cli').main(process.argv.slice(2));

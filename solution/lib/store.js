@@ -109,8 +109,8 @@ function addProjectLine(dir, line) {
   let h = rows.findIndex((r) => r.trim() === SECTION);
   if (h < 0) {
     while (rows.length && rows[rows.length - 1].trim() === '') rows.pop();
-    rows.push('', SECTION, '');
-    h = rows.length - 2;
+    rows.push('', SECTION);
+    h = rows.length - 1;
   }
   let end = rows.length;
   for (let i = h + 1; i < rows.length; i++) if (/^#{1,2}\s/.test(rows[i])) { end = i; break; }
