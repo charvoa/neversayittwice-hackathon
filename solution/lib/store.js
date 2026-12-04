@@ -58,7 +58,7 @@ function readText(dir, file) {
 }
 
 function frontmatter(text) {
-  const m = /^---\n([\s\S]*?)\n---\n?/.exec(text);
+  const m = /^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n)?/.exec(text);
   if (!m) return { paths: null, end: 0 };
   const body = m[1];
   let paths = null;
@@ -203,16 +203,17 @@ function today() {
 
 function replace(dir, ref, newLine, { why, date } = {}) {
   const e = find(dir, ref);
-  setLine(dir, e, newLine);
   const id = lines.idOf(newLine);
+  // The record first: if it cannot be written, the line stays as it was.
   appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(dir, e.text)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
+  setLine(dir, e, newLine);
   return { file: e.file, line: e.line, old: e.text };
 }
 
 function forget(dir, ref, { why, date } = {}) {
   const e = find(dir, ref);
-  setLine(dir, e, null);
   appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(dir, e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
+  setLine(dir, e, null);
   return { file: e.file, line: e.line, old: e.text };
 }
 
@@ -223,8 +224,8 @@ function move(dir, ref, paths, newText, { date } = {}) {
     throw new Error('refused: the line contains what looks like a credential, so it is not copied anywhere. Remove the value from it first (nsit edit), then move it.');
   }
   const r = addScopedLine(dir, paths, newText == null ? e.text : newText);
-  setLine(dir, e, null);
   appendHistory(dir, `- ${date || today()}: moved from ${e.file} to ${r.file}: ${quote(dir, e.text)}. Why: it only applies to ${paths.join(', ')}`);
+  setLine(dir, e, null);
   return { from: e.file, to: r.file, line: r.line };
 }
 
