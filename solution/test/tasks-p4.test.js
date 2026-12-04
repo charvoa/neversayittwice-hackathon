@@ -68,6 +68,9 @@ test('the moment: which tool calls do which task', () => {
   assert.equal(e('db/migrate/20261204_create_orders.rb').kind, 'migration');
   assert.equal(e('CHANGELOG.md').kind, 'release');
   assert.equal(e('package.json', '"version": "1.4.0"', '"version": "1.5.0"').kind, 'release');
+  assert.equal(b("mkdir -p db/migrations && printf 'CREATE TABLE x;' > db/migrations/002_orders.sql").kind, 'migration', 'a migration written by a shell redirect (seen in the Task scenario)');
+  assert.equal(b('cat notes.txt >> CHANGELOG.md').kind, 'release');
+  assert.equal(b('cat db/migrations/001.sql'), null, 'reading a migration writes none');
   assert.equal(b('git status'), null);
   assert.equal(b('git tag --list'), null, 'listing tags is not a release');
   assert.equal(b('pnpm test'), null);

@@ -72,6 +72,15 @@ function taskOfTool(dir, input) {
       if (a[0] === 'git' && a[1] === 'tag' && a.length > 2 && !s.words.some((x) => /^(-l|--list|-d|--delete|-v|--verify|-n\d*)$/.test(x))) return { kind: 'release', what: 'this command' };
       if (a[0] === 'git' && a[1] === 'commit') return { kind: 'commit', what: 'this command' };
     }
+    // a migration or changelog written by the shell (printf > …, tee, cp, mv)
+    let targets = [];
+    try { targets = SW.writeTargets(String(ti.command || '')); } catch { targets = []; }
+    for (const t of targets) {
+      const rel = moment.relOf(dir, t);
+      if (!rel || rel.startsWith('..')) continue;
+      if (MIGRATION_PATH.test(rel)) return { kind: 'migration', what: `this command (it writes ${rel})` };
+      if (/(^|\/)(CHANGELOG|CHANGES)\.md$/i.test(rel)) return { kind: 'release', what: `this command (it writes ${rel})` };
+    }
     return null;
   }
   if (!['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) return null;
