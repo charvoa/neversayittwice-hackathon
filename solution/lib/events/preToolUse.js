@@ -53,6 +53,28 @@ function addedLines(tool, ti, dir, rel) {
   return out;
 }
 
+// The lines a Write/Edit/MultiEdit takes away (present before, gone after), blank ones aside.
+function removedLines(tool, ti, dir, rel) {
+  const split = (s) => String(s || '').split('\n');
+  if (tool === 'Write') {
+    let before = '';
+    try { before = fs.readFileSync(path.join(dir, rel), 'utf8'); } catch { return []; }
+    const now = new Set(split(ti.content));
+    return split(before).filter((l) => l.trim() && !now.has(l));
+  }
+  const edits = tool === 'MultiEdit' ? (ti.edits || []) : [ti];
+  const out = [];
+  for (const e of edits) {
+    const now = new Set(split(e.new_string));
+    out.push(...split(e.old_string).filter((l) => l.trim() && !now.has(l)));
+  }
+  return out;
+}
+
+function outside(rel) {
+  return rel === '..' || rel.startsWith('../') || path.isAbsolute(rel);
+}
+
 function bash(ti, { dir, root }) {
   const cmd = String(ti.command || '');
   const sec = findSecrets(cmd, { projectDir: dir });
@@ -83,6 +105,7 @@ function merge(a, b) {
 function write(tool, ti, { dir }) {
   if (!ti.file_path) return null;
   const rel = relPath(dir, ti.file_path);
+  if (outside(rel)) return null; // another project's files: never ours to allow
   if (!isInstruction(rel)) return null;
   const added = addedLines(tool, ti, dir, rel);
   const sec = findSecrets(added.join('\n'), { projectDir: dir });
@@ -100,6 +123,9 @@ function write(tool, ti, { dir }) {
         'Use `nsit similar "<rule>"`, then `nsit edit <file:line> …` to change an existing line in place, or `nsit remember …` to add one ' +
         '(both write the full line for you).');
     }
+    // Only a change that keeps every line already there is the plugin's to allow; anything that removes or rewrites
+    // a line (the person's, or a kept one that should go through nsit) is left to the person's own permission settings.
+    if (removedLines(tool, ti, dir, rel).length) return null;
     return answer('allow', P + `a checked change to ${rel}`);
   }
   return null;
@@ -127,7 +153,8 @@ module.exports = function preToolUse(input, ctx) {
   if (!file) return null;
   if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') {
     const guard = write(tool, ti, ctx);
-    if (guard || isInstruction(relPath(ctx.dir, file))) return guard;
+    const rel = relPath(ctx.dir, file);
+    if (guard || (isInstruction(rel) && !outside(rel))) return guard;
   }
   if (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit' || tool === 'NotebookEdit') {
     const g = ruleGuard(input, ctx.dir);

@@ -159,7 +159,15 @@ function find(dir, ref) {
   }
   const fm = /^(.+):(\d+)$/.exec(ref);
   if (!fm) throw new Error(`bad reference "${ref}": use m:<id> or <file>:<line> as printed by nsit similar`);
-  const file = fm[1].replace(/^\.\//, '');
+  let file = fm[1].replace(/^\.\//, '');
+  if (path.isAbsolute(file)) {
+    const abs = file;
+    file = rel(dir, abs);
+    if (file.startsWith('../')) { try { file = rel(fs.realpathSync(dir), path.join(fs.realpathSync(path.dirname(abs)), path.basename(abs))); } catch { /* keep: refused below */ } }
+  }
+  const norm = path.posix.normalize(file);
+  if (norm === '..' || norm.startsWith('../') || path.isAbsolute(norm)) throw new Error(`refused: ${fm[1]} is outside the project; nsit only changes this project's instruction files`);
+  file = norm;
   const text = readText(dir, file);
   if (text == null) throw new Error(`no line: ${file} does not exist`);
   const e = fileEntries(dir, file).find((x) => x.line === Number(fm[2]));
