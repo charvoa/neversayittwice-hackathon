@@ -64,3 +64,16 @@ test('lowercases a leading article or pronoun after "because", but not a name', 
   assert.match(lines.format({ ...base, because: 'The German shops expect it' }), /, because the German shops expect it\./);
   assert.match(lines.format({ ...base, because: 'Zod gives types' }), /, because Zod gives types\./);
 });
+
+test('drops a role tag the model appends to the reason, and lowercases a common first word of the situation', () => {
+  const s = lines.format({ ...base, because: 'the team knows it (user)', situation: 'User settled the library' });
+  assert.match(s, /, because the team knows it\. \(user, 2026-12-04, user settled the library;/);
+  assert.match(lines.format({ ...base, situation: 'Zod was discussed' }), /, Zod was discussed;/);
+});
+
+test('a semicolon inside the situation still round-trips', () => {
+  const p = lines.parse(lines.format({ ...base, situation: 'switched to pnpm; the script was renamed too', commit: 'abc1234' }));
+  assert.equal(p.commit, 'abc1234');
+  assert.equal(p.scope, 'src/api');
+  assert.match(p.situation, /renamed too/);
+});

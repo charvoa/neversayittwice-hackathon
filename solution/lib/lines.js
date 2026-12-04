@@ -14,12 +14,15 @@ function stripEnd(s) {
   return clean(s).replace(/[.;,\s]+$/, '');
 }
 function stripBecause(s) {
-  return stripEnd(s).replace(/^because\s+/i, '')
+  return stripEnd(stripEnd(s).replace(/\s*[([](user|the user|you)[)\]]$/i, '')).replace(/^because\s+/i, '')
     .replace(/^(The|This|That|These|Those|It|Its|We|Our|They|Their|There|A|An|Otherwise|Every|All)\b/, (w) => w.toLowerCase());
+}
+function lowerSituation(s) {
+  return stripEnd(s).replace(/^(User|The|While|When|During|After|Before|Adding|Agreed|Said|Asked|In|On|At|A|An|It|We|Our)\b/, (w) => w.toLowerCase());
 }
 // Keep our own delimiters out of the free-text parts so a line always parses back.
 function safe(s) {
-  return s.replace(/<!--|-->/g, '').replace(/[()]/g, (c) => (c === '(' ? '[' : ']'));
+  return s.replace(/;/g, ',').replace(/<!--|-->/g, '').replace(/[()]/g, (c) => (c === '(' ? '[' : ']'));
 }
 
 function newId() {
@@ -31,9 +34,9 @@ function missing(l) {
 }
 
 function format(l) {
-  const rule = safe(stripEnd(l.rule));
+  const rule = stripEnd(l.rule).replace(/<!--|-->/g, '');
   const because = safe(stripBecause(l.because));
-  let prov = `${safe(clean(l.role))}, ${clean(l.date)}, ${safe(stripEnd(l.situation))}`;
+  let prov = `${safe(clean(l.role))}, ${clean(l.date)}, ${safe(lowerSituation(l.situation))}`;
   if (l.commit) prov += `, at commit ${clean(l.commit)}`;
   prov += `; applies to ${safe(stripEnd(l.scope))}`;
   if (l.ends && l.ends.kind) prov += `; ends when ${safe(stripEnd(l.endsText || `${l.ends.kind} ${l.ends.value}`))}`;
