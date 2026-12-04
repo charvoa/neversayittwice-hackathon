@@ -43,21 +43,70 @@ function content(text) {
   return new Set(tokens(text).filter((t) => !STOP.has(t) && t.length > 1).map(stem));
 }
 
-const NEG_RE = /(?:\bnot|\binstead of|\brather than|\bnever(?: use| run)?|\bno|\bdon't use|\bdo not use|\bavoid|\bpas)\s+`?([a-z0-9@.\-_]+)/g;
+const NEG_RE = /(?:\bnot|\binstead of|\brather than|\bnever(?: use| run)?|\bno|\bdon't use|\bdo not use|\bavoid|\bpas)\s+(`[^`]+`|[a-z0-9@.\-_]+)/g;
+// What a rule rules out: single words ("not npm"), or a whole backticked command ("never run `prisma migrate reset`"),
+// which rules out that command only, not every use of the tool.
 function negated(text) {
   const s = visible(String(text)).toLowerCase();
-  const out = new Set();
+  const out = new Set(), phrases = new Set(), heads = new Set();
   let m;
   NEG_RE.lastIndex = 0;
-  while ((m = NEG_RE.exec(s))) out.add(m[1].replace(/[.,]+$/, ''));
-  return out;
+  while ((m = NEG_RE.exec(s))) {
+    const v = m[1].replace(/^`|`$/g, '').trim().replace(/[.,]+$/, '');
+    if (/\s/.test(v)) { phrases.add(v); heads.add(v.split(/\s+/)[0]); } else if (v) out.add(v);
+  }
+  return Object.assign(out, { phrases, heads });
 }
 
 function tools(text) {
   const neg = negated(text);
   const pos = new Set();
-  for (const t of tokens(text)) if (FAMILY_OF.has(t) && !neg.has(t)) pos.add(t);
+  for (const t of tokens(text)) if (FAMILY_OF.has(t) && !neg.has(t) && !neg.heads.has(t)) pos.add(t);
   return { pos, neg };
+}
+
+// Polarity: the rule itself says "never / do not / avoid …" (in its first words), as opposed to "always / do …".
+function negativeRule(text) {
+  return /^\W*(?:\S+\s+){0,2}?(?:never|not|don'?t|do not|does not|must not|mustn'?t|should not|shouldn'?t|no longer|avoid|stop)\b/i.test(ruleOnly(text));
+}
+
+// Where a rule applies, from its words ("in packages/legacy", "Go files", "`*.ts` files", "applies to src/api/**")
+// and from the file it sits in (a package's own CLAUDE.md, a rule file's paths:).
+const TYPE_ALIAS = { yml: 'yaml', py: 'python', ts: 'typescript', js: 'javascript', md: 'markdown', sh: 'shell', rs: 'rust', rb: 'ruby', golang: 'go', kt: 'kotlin' };
+const TYPE_WORD = /\b(go|golang|yaml|yml|python|py|typescript|ts|tsx|javascript|js|jsx|css|scss|json|markdown|md|sql|shell|sh|rust|rs|ruby|rb|java|kotlin|kt|swift|html|vue|svelte|terraform|proto)\s+(?:files?|code|sources?)\b|`?\*\.([a-z0-9]+)`?|\b(makefiles?|dockerfiles?)\b/gi;
+const IN_DIR = /\b(?:in|under|inside|within|for|across)\s+(?:the\s+)?`?((?:\.\/)?[\w@.-]+(?:\/[\w@.*-]+)*\/?)`?/gi;
+function base(glob) {
+  return String(glob).replace(/^\.\//, '').replace(/\/?\*.*$/, '').replace(/\/$/, '');
+}
+function scopeOf(text, entry) {
+  const v = visible(String(text));
+  const dirs = new Set(), types = new Set();
+  for (const m of ruleOnly(v).matchAll(IN_DIR)) if (m[1].includes('/')) dirs.add(base(m[1]));
+  const ap = /applies to ([^)]+)\)\s*$/i.exec(v);
+  if (ap && !/whole project|everywhere|all code/i.test(ap[1])) for (const g of ap[1].split(',')) if (g.includes('/')) dirs.add(base(g.trim()));
+  for (const m of ruleOnly(v).matchAll(TYPE_WORD)) {
+    const t = (m[1] || m[2] || m[3]).toLowerCase().replace(/s$/, (x) => (/(makefile|dockerfile)s$/.test((m[3] || '').toLowerCase()) ? '' : x));
+    types.add(TYPE_ALIAS[t] || t);
+  }
+  if (entry) for (const d of fileScope(entry)) dirs.add(d);
+  return { dirs, types };
+}
+function fileScope(entry) {
+  if (!entry || !entry.file) return [];
+  const f = String(entry.file);
+  if (Array.isArray(entry.paths) && entry.paths.length) return entry.paths.map(base).filter(Boolean);
+  const m = /^(.+)\/CLAUDE(?:\.local)?\.md$/.exec(f);
+  return m && !f.startsWith('.claude/') ? [m[1]] : [];
+}
+function sameSet(a, b, related) {
+  if (!a.size && !b.size) return true;
+  if (!a.size || !b.size) return false;
+  for (const x of a) for (const y of b) if (related(x, y)) return true;
+  return false;
+}
+const under = (x, y) => x === y || x.startsWith(y + '/') || y.startsWith(x + '/');
+function sameScope(A, B) {
+  return sameSet(A.dirs, B.dirs, under) && sameSet(A.types, B.types, (x, y) => x === y);
 }
 
 function anchors(text) {
@@ -81,19 +130,54 @@ function jaccard(a, b) {
   return { j: inter / (a.size + b.size - inter), c: inter / Math.min(a.size, b.size), inter };
 }
 
-// compare(newText, oldText) -> null | {kind: contradiction|duplicate|related, score, why}
-function compare(newText, oldText) {
-  const A = tools(newText), B = tools(oldText);
+// Per-line features are pure functions of the text: cache them (conflicts compares every pair).
+const CACHE = new Map();
+function cached(kind, text, fn) {
+  const k = kind + '\u0000' + text;
+  let v = CACHE.get(k);
+  if (v === undefined) {
+    if (CACHE.size > 5000) CACHE.clear();
+    v = fn(text);
+    CACHE.set(k, v);
+  }
+  return v;
+}
+
+function contradiction(newText, oldText) {
+  const A = cached('tools', newText, tools), B = cached('tools', oldText, tools);
+  // The text minus what it rules out itself ("not npm test"), so a shared ban never reads as a use.
+  const positive = (t) => visible(String(t)).toLowerCase().replace(NEG_RE, ' ');
+  const bLow = positive(oldText), aLow = positive(newText);
   for (const t of A.neg) if (B.pos.has(t)) return { kind: 'contradiction', score: 1, why: `the new rule rules out ${t}, this line uses it` };
   for (const t of B.neg) if (A.pos.has(t)) return { kind: 'contradiction', score: 1, why: `this line rules out ${t}, the new rule uses it` };
+  const has = (txt, ph) => new RegExp('(^|[^a-z0-9@._/-])' + ph.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9_-])').test(txt);
+  for (const ph of A.neg.phrases) if (has(bLow, ph) && !B.neg.phrases.has(ph)) return { kind: 'contradiction', score: 1, why: `the new rule rules out \`${ph}\`, this line uses it` };
+  for (const ph of B.neg.phrases) if (has(aLow, ph) && !A.neg.phrases.has(ph)) return { kind: 'contradiction', score: 1, why: `this line rules out \`${ph}\`, the new rule uses it` };
   for (const x of A.pos) for (const y of B.pos) {
     if (x !== y && FAMILY_OF.get(x) === FAMILY_OF.get(y) && !A.pos.has(y) && !B.pos.has(x)) {
       return { kind: 'contradiction', score: 0.9, why: `${x} (new) vs ${y} (this line)` };
     }
   }
-  const ov = jaccard(content(ruleOnly(newText)), content(ruleOnly(oldText)));
-  if (ov && ov.inter >= 2 && (ov.j >= 0.6 || ov.c >= 0.8)) return { kind: 'duplicate', score: ov.j, why: 'same wording' };
-  const an = anchors(newText), bn = anchors(oldText);
+  return null;
+}
+
+// compare(newText, oldText, newEntry?, oldEntry?) -> null | {kind: contradiction|duplicate|related, score, why}
+// A contradiction needs the same scope: a rule for one folder or one file type is an exception, not a clash.
+function compare(newText, oldText, newEntry, oldEntry) {
+  const sc = (t, e) => { const s = cached('scope', t, (x) => scopeOf(x)); const f = fileScope(e); return f.length ? { dirs: new Set([...s.dirs, ...f]), types: s.types } : s; };
+  const scoped = sameScope(sc(newText, newEntry), sc(oldText, oldEntry));
+  const c = contradiction(newText, oldText);
+  if (c && scoped) return c;
+  const ov = jaccard(cached('content', newText, (x) => content(ruleOnly(x))), cached('content', oldText, (x) => content(ruleOnly(x))));
+  if (ov && ov.inter >= 2 && (ov.j >= 0.6 || ov.c >= 0.8)) {
+    if (cached('neg', newText, negativeRule) !== cached('neg', oldText, negativeRule)) {
+      if (scoped) return { kind: 'contradiction', score: ov.j, why: 'one says to do it, the other says not to' };
+      return { kind: 'related', score: ov.j, why: 'opposite wording for another scope' };
+    }
+    return { kind: 'duplicate', score: ov.j, why: 'same wording' };
+  }
+  if (c) return { kind: 'related', score: 0.5, why: `${c.why}, but for another scope` };
+  const an = cached('anchors', newText, anchors), bn = cached('anchors', oldText, anchors);
   const shared = [...an].filter((x) => bn.has(x));
   if (shared.length) return { kind: 'related', score: 0.5, why: `both mention ${shared[0]}` };
   if (ov && ov.inter >= 2 && ov.j >= 0.3) return { kind: 'related', score: ov.j, why: 'overlapping words' };
@@ -116,7 +200,7 @@ const ORDER = { contradiction: 0, duplicate: 1, related: 2 };
 function rank(text, entries) {
   const out = [];
   for (const e of entries) {
-    let r = compare(text, e.text);
+    let r = compare(text, e.text, null, e);
     if (!r || r.kind === 'related') r = covers(text, e.text) || r;
     if (r) out.push({ ...e, ...r });
   }
@@ -132,7 +216,9 @@ function conflicts(entries, maxPairs = MAX_PAIRS) {
   for (let i = 0; i < entries.length; i++) {
     for (let j = i + 1; j < entries.length; j++) {
       if (++pairs > maxPairs) return out;
-      const r = compare(entries[i].text, entries[j].text);
+      const fa = fileScope(entries[i]), fb = fileScope(entries[j]);
+      if ((fa.length || fb.length) && !sameSet(new Set(fa), new Set(fb), under)) continue; // a package's own file overrides, it does not clash
+      const r = compare(entries[i].text, entries[j].text, entries[i], entries[j]);
       if (r && r.kind !== 'related') out.push({ a: entries[i], b: entries[j], kind: r.kind, why: r.why });
     }
   }
