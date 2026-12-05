@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const lines = require('./lines');
 const { findSecrets } = require('./secrets');
+const crypto = require('node:crypto');
 
 const CAP = 25;
 const SECTION = '## Project memory';
@@ -147,13 +148,67 @@ function entries(dir) {
   return instructionFiles(dir).sort().flatMap((f) => fileEntries(dir, f));
 }
 
+// Atomic: a temp file next to the real one (through a symlink: next to its target), then rename. A reader or a
+// crash never sees half a file (audit E-2: two parallel forgets used to leave CLAUDE.md empty).
 function write(dir, file, text) {
-  const abs = path.join(dir, file);
+  let abs = path.join(dir, file);
+  try { abs = fs.realpathSync(abs); } catch { /* new file */ }
   fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, text);
+  let mode = null;
+  try { mode = fs.statSync(abs).mode & 0o777; } catch { /* new file */ }
+  const tmp = `${abs}.nsit-${process.pid}-${crypto.randomBytes(4).toString('hex')}.tmp`;
+  try {
+    fs.writeFileSync(tmp, text, mode != null ? { mode } : undefined);
+    fs.renameSync(tmp, abs);
+  } catch (err) {
+    try { fs.unlinkSync(tmp); } catch { /* gone */ }
+    throw err;
+  }
 }
 
-function addProjectLine(dir, line) {
+// One writer at a time per project (audit E-1/E-2): an O_EXCL lock file in .claude/memory, git-ignored. A lock left by
+// a dead process or older than LOCK_STALE_MS is taken over; after LOCK_WAIT_MS the write goes ahead (fail open: a
+// hook must never hang). Re-entrant within a process (move -> addScopedLine).
+const LOCK = '.claude/memory/.lock';
+const LOCK_STALE_MS = 10000, LOCK_WAIT_MS = 2000;
+let lockDepth = 0;
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function lockStale(f) {
+  try {
+    const st = fs.statSync(f);
+    if (Date.now() - st.mtimeMs > LOCK_STALE_MS) return true;
+    const pid = Number(JSON.parse(fs.readFileSync(f, 'utf8')).pid);
+    if (!pid) return false;
+    try { process.kill(pid, 0); return false; } catch (e) { return e.code === 'ESRCH'; }
+  } catch { return false; } // being written or just removed: wait
+}
+function ignoreLock(dir) {
+  const g = path.join(dir, '.claude/memory/.gitignore');
+  if (!fs.existsSync(g)) { try { fs.writeFileSync(g, '# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n'); } catch { /* read-only */ } }
+}
+function withLock(dir, fn) {
+  if (lockDepth > 0) { lockDepth++; try { return fn(); } finally { lockDepth--; } }
+  const f = path.join(dir, LOCK);
+  let fd = null;
+  try { fs.mkdirSync(path.dirname(f), { recursive: true }); ignoreLock(dir); } catch { /* read-only: no lock */ }
+  const until = Date.now() + LOCK_WAIT_MS;
+  while (fd == null) {
+    try { fd = fs.openSync(f, 'wx'); fs.writeSync(fd, JSON.stringify({ pid: process.pid, at: Date.now() })); break; } catch (e) {
+      if (e.code !== 'EEXIST') break; // no lock possible: go ahead
+      if (lockStale(f)) { try { fs.unlinkSync(f); } catch { /* someone else did */ } continue; }
+      if (Date.now() > until) break;
+      sleep(5 + Math.floor(Math.random() * 15));
+    }
+  }
+  lockDepth++;
+  try { return fn(); } finally {
+    lockDepth--;
+    if (fd != null) { try { fs.closeSync(fd); } catch { /* closed */ } try { fs.unlinkSync(f); } catch { /* gone */ } }
+  }
+}
+
+function addProjectLine(dir, line) { return withLock(dir, () => addProjectLineNow(dir, line)); }
+function addProjectLineNow(dir, line) {
   const file = 'CLAUDE.md';
   let text = readText(dir, file);
   if (text == null) text = '# Project instructions\n';
@@ -182,7 +237,8 @@ function slugFor(paths) {
   return s || 'general';
 }
 
-function addScopedLine(dir, paths, line) {
+function addScopedLine(dir, paths, line) { return withLock(dir, () => addScopedLineNow(dir, paths, line)); }
+function addScopedLineNow(dir, paths, line) {
   const file = `.claude/rules/memory/${slugFor(paths)}.md`;
   let text = readText(dir, file);
   if (text == null) {
@@ -242,6 +298,11 @@ function quote(dir, t) {
 function setLine(dir, e, newText) {
   const rows = readText(dir, e.file).split('\n');
   const n = (e.end || e.line) - e.line + 1; // a wrapped line spans several rows
+  // E-3: the row must still be the one found; never remove whatever now sits at that number.
+  const was = e.text.split('\n')[0];
+  if (rows[e.line - 1] == null || !(rows[e.line - 1] === was || was.startsWith(rows[e.line - 1].replace(/\s+$/, '')))) {
+    throw new Error(`${e.file}:${e.line} changed since it was read; nothing was changed. Run nsit similar again and retry.`);
+  }
   if (newText == null) rows.splice(e.line - 1, n);
   else rows.splice(e.line - 1, n, newText);
   write(dir, e.file, rows.join('\n'));
@@ -251,7 +312,8 @@ function today() {
   return process.env.NSIT_TODAY || new Date().toISOString().slice(0, 10);
 }
 
-function replace(dir, ref, newLine, { why, date } = {}) {
+function replace(dir, ref, newLine, { why, date } = {}) { return withLock(dir, () => replaceNow(dir, ref, newLine, { why, date })); }
+function replaceNow(dir, ref, newLine, { why, date } = {}) {
   const e = find(dir, ref);
   const id = lines.idOf(newLine);
   // The record first: if it cannot be written, the line stays as it was.
@@ -260,14 +322,16 @@ function replace(dir, ref, newLine, { why, date } = {}) {
   return { file: e.file, line: e.line, old: e.text };
 }
 
-function forget(dir, ref, { why, date } = {}) {
+function forget(dir, ref, { why, date } = {}) { return withLock(dir, () => forgetNow(dir, ref, { why, date })); }
+function forgetNow(dir, ref, { why, date } = {}) {
   const e = find(dir, ref);
   appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(dir, e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
   setLine(dir, e, null);
   return { file: e.file, line: e.line, old: e.text };
 }
 
-function move(dir, ref, paths, newText, { date } = {}) {
+function move(dir, ref, paths, newText, { date } = {}) { return withLock(dir, () => moveNow(dir, ref, paths, newText, { date })); }
+function moveNow(dir, ref, paths, newText, { date } = {}) {
   const e = find(dir, ref);
   if (e.file.startsWith('.claude/rules/memory/') && e.paths && e.paths.join() === paths.join()) throw new Error(`${e.file} already applies to ${paths.join(', ')}`);
   if (findSecrets([e.text, newText || '', paths.join(' ')].join('\n'), { projectDir: dir }).length) {
@@ -279,4 +343,4 @@ function move(dir, ref, paths, newText, { date } = {}) {
   return { from: e.file, to: r.file, line: r.line };
 }
 
-module.exports = { WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
+module.exports = { withLock, setLine, WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
