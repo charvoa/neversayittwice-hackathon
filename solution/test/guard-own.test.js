@@ -105,3 +105,33 @@ test('a long path ending in a #anchor link derives quickly (no catastrophic back
   G.deriveContent(line, '/nonexistent', { own: true });
   assert.ok(Date.now() - t < 200, `took ${Date.now() - t} ms`);
 });
+
+// Unseen-repo check (5 Dec, posthog): the person's own lines in a nested CLAUDE.md or a `paths:` rule file guarded the
+// whole repo, and code-pattern matchers from prose refused normal work. Now: such lines apply only in their folder
+// (and never to Bash), and only a project-wide line about a command or a path can be refused; the rest only remind.
+test('an own line in a nested CLAUDE.md only applies in its folder, and only reminds', () => {
+  const dir = project('# app\n');
+  fs.mkdirSync(path.join(dir, 'tools', 'sandbox'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'tools', 'sandbox', 'CLAUDE.md'), '# sandbox\n\n- Never run `pip install` here.\n- Never edit generated/ by hand.\n');
+  for (let i = 0; i < 2; i++) assert.equal(bash(dir, 'pip install pytest-xdist'), null, 'a folder line never guards Bash');
+  for (let i = 0; i < 2; i++) assert.equal(edit(dir, 'generated/client.ts'), null, 'outside its folder: nothing');
+  fs.mkdirSync(path.join(dir, 'tools', 'sandbox', 'generated'));
+  const a = edit(dir, 'tools/sandbox/generated/x.ts');
+  const b = edit(dir, 'tools/sandbox/generated/x.ts');
+  assert.match(context(a), /tools\/sandbox\/CLAUDE\.md/);
+  assert.equal(decision(b), undefined, 'a folder line reminds, never refuses');
+});
+
+test('an own line in a paths: rule file only applies to its paths', () => {
+  const dir = project('# app\n');
+  fs.mkdirSync(path.join(dir, '.claude', 'rules'), { recursive: true });
+  fs.writeFileSync(path.join(dir, '.claude', 'rules', 'api.md'), '---\npaths:\n  - "src/api/**"\n---\n\n- Never edit generated/ by hand.\n');
+  assert.equal(edit(dir, 'generated/client.ts'), null);
+});
+
+test('an own code-pattern line (import or call) only reminds, never refuses', () => {
+  const dir = project('# app\n\n- Never import `moment`; use date-fns.\n');
+  const w = (f) => hookIn(dir, 'PreToolUse', { tool_name: 'Write', tool_input: { file_path: path.join(dir, f), content: "import moment from 'moment';\n" } });
+  assert.match(context(w('src/a.ts')), /own instructions/);
+  assert.equal(decision(w('src/b.ts')), undefined);
+});

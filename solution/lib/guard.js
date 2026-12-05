@@ -304,6 +304,21 @@ function denyText(m, n, what, dir) {
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
 }
 
+// A path rule from a nested CLAUDE.md names paths from its own folder ("generated/" there is <folder>/generated/).
+function pathHitFor(dir, m, file) {
+  const d = m.entry.id || (m.entry.paths && m.entry.paths.length) ? '.' : path.posix.dirname(m.entry.file);
+  return d === '.' || m.entry.file.startsWith('.claude/') ? pathHit(dir, file, m.paths) : pathHit(path.join(dir, d), file, m.paths);
+}
+
+// The person's own line from a nested CLAUDE.md or a `paths:` rule file: a test for the files it covers, else null.
+function ownScope(e) {
+  if (e.id) return null;
+  if (e.paths && e.paths.length) return (f) => e.paths.some((g) => matches(g, f));
+  const d = path.posix.dirname(e.file);
+  if (d === '.' || e.file.startsWith('.claude/')) return null;
+  return (f) => String(f).startsWith(d + '/');
+}
+
 // The person's own line, first break: a reminder that says the next one is refused.
 function ownRemindText(m, what, dir) {
   return P + `${what} goes against the project's own instructions (${m.entry.file}:${m.entry.line}): ${quoteRule(m)}. ` +
@@ -330,7 +345,7 @@ function bump(st, key, by = 1) {
 function check(dir, st, input) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
-  let hits = [], what = '';
+  let hits = [], what = '', contentHit = false;
   const ms = all(dir);
   if (!ms.length) return null;
   if (tool === 'Bash') {
@@ -352,15 +367,18 @@ function check(dir, st, input) {
   } else {
     const file = ti.file_path || ti.notebook_path;
     if (!file) return null;
-    hits = ms.filter((m) => m.paths.length && pathHit(dir, file, m.paths));
+    hits = ms.filter((m) => m.paths.length && pathHitFor(dir, m, file));
     what = `this change to ${relTo(dir, file)}`;
     if (!hits.length && (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && C.langOf(file) && !relTo(dir, file).startsWith('..')) {
       // what the change adds: an import or a call a rule rules out
       let desc = null;
       hits = ms.filter((m) => { const d = (m.imports.length || m.code.length) ? C.hit(tool, ti, dir, m) : null; if (d && !desc) desc = d; return !!d; });
-      if (desc) what = `this change to ${relTo(dir, file)} (it ${desc})`;
+      if (desc) { what = `this change to ${relTo(dir, file)} (it ${desc})`; contentHit = true; }
     }
   }
+  // The person's own lines in a nested CLAUDE.md or a `paths:` rule file apply only there, and never to Bash.
+  const fileOf = tool === 'Bash' ? null : (ti.file_path || ti.notebook_path);
+  hits = hits.filter((h) => { const sc = ownScope(h.entry); return !sc || (fileOf && sc(relTo(dir, fileOf))); });
   if (!hits.length) return null;
   hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
   const m = hits[0];
@@ -368,6 +386,10 @@ function check(dir, st, input) {
   if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
     delete st.allow[m.key];
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: P + `allowed once by the person: ${quoteRule(m)} (${m.key}). The rule stays in force after this.` } };
+  }
+  if (!m.entry.id && (ownScope(m.entry) || contentHit)) {
+    // A folder line, or a code pattern read from prose: too easy to misread, so a reminder only.
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir).replace(' The next break of this line is refused.', '') } };
   }
   if (!m.entry.id) {
     // The person's own line (job 6: a written rule that keeps getting broken is blocked): a reminder first, a refusal
