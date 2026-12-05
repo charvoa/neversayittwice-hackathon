@@ -21,7 +21,14 @@ const NAMES = new Set(['CLAUDE.md', 'CLAUDE.local.md']);
 
 // CLAUDE.md files git tracks (16 ms on posthog; asking git for untracked files too costs 350 ms there, on every hook).
 // null when there is no git or no repo.
+// Asked once per process: a hook lists the files several times, and what git tracks does not change meanwhile (new
+// files are found by the walk, which is not cached).
+const trackedMemo = new Map();
 function gitTracked(dir) {
+  if (!trackedMemo.has(dir)) trackedMemo.set(dir, gitTrackedNow(dir));
+  return trackedMemo.get(dir);
+}
+function gitTrackedNow(dir) {
   let t;
   try {
     t = require('node:child_process').execFileSync('git', ['ls-files', '-z', '--', '*CLAUDE.md', '*CLAUDE.local.md'],
@@ -31,24 +38,31 @@ function gitTracked(dir) {
     !f.split('/').slice(0, -1).some((d) => SKIP_DIRS.has(d)));
 }
 
-// Every CLAUDE.md / CLAUDE.local.md: the ones git tracks, then a breadth-first walk (shallow folders first) for new or
-// ignored ones, and each found file's CLAUDE.local.md sibling (usually git-ignored, still loaded by Claude Code).
-// The walk is capped (folders visited) so a huge repo can't stall a hook; with git it only has to catch new files.
+// Every CLAUDE.md / CLAUDE.local.md: a breadth-first walk (shallow folders first) finds them in a normal project; when
+// the walk runs out of budget (a big repo), git adds every tracked one (posthog: 81 of 81, where the old capped walk
+// saw 39). Small projects never pay the git call. Each found file's CLAUDE.local.md sibling (usually git-ignored, still
+// loaded by Claude Code) is added. With no git, the walk gets the old 3000-folder budget.
 function instructionFiles(dir) {
-  const tracked = gitTracked(dir);
-  const found = new Set(tracked || []);
-  let budget = tracked ? 300 : 3000;
+  const found = new Set();
   const queue = [[dir, 0]];
-  while (queue.length && budget-- > 0) {
-    const [d, depth] = queue.shift();
-    let list;
-    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
-    for (const e of list) {
-      if (e.isDirectory()) {
-        if (SKIP_DIRS.has(e.name) || e.name.startsWith('.') || depth >= 8) continue; // .claude is read below
-        queue.push([path.join(d, e.name), depth + 1]);
-      } else if (NAMES.has(e.name)) found.add(rel(dir, path.join(d, e.name)));
+  const walk = (budget) => {
+    while (queue.length && budget-- > 0) {
+      const [d, depth] = queue.shift();
+      let list;
+      try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
+      for (const e of list) {
+        if (e.isDirectory()) {
+          if (SKIP_DIRS.has(e.name) || e.name.startsWith('.') || depth >= 8) continue; // .claude is read below
+          queue.push([path.join(d, e.name), depth + 1]);
+        } else if (NAMES.has(e.name)) found.add(rel(dir, path.join(d, e.name)));
+      }
     }
+  };
+  walk(300);
+  if (queue.length) {
+    const tracked = gitTracked(dir);
+    if (tracked) for (const f of tracked) found.add(f);
+    else walk(2700);
   }
   for (const f of [...found]) {
     const local = path.posix.join(path.posix.dirname(f), 'CLAUDE.local.md');
