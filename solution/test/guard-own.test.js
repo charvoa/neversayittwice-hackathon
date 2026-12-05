@@ -54,17 +54,44 @@ test('a plain, explicit ban in the project\'s own words still gets a matcher', (
   assert.deepEqual(G.derive('Never run `prisma migrate reset`, because it wipes the data when others use it.', '/nonexistent', { own: true }).bash, [['prisma', 'migrate', 'reset']]);
 });
 
-test('the project\'s own "never" lines are reminders every time, never a deny, and keep no break count', () => {
+// Job 6 ("when a written rule keeps getting broken, block the action rather than repeat the reminder"), 5 Dec:
+// the person's own explicit lines climb the ladder too: a reminder first, a refusal on the next break, in this session
+// or a later one (Claude Code gives every session a new id). A break 7+ days after the last starts again.
+test('the project\'s own "never" lines: a reminder first, refused on the next break, even in another session', () => {
   const dir = project('# app\n\n- Never edit generated/ by hand.\n- Never run `prisma migrate reset`.\n');
-  for (let i = 0; i < 3; i++) {
-    const e = edit(dir, 'generated/client.ts');
-    assert.equal(decision(e), undefined, `edit ${i}`);
-    assert.match(context(e), /CLAUDE\.md:3/);
-    assert.doesNotMatch(context(e), /refused/i);
-    const b = bash(dir, 'npx prisma migrate reset --force');
-    assert.equal(decision(b), undefined, `bash ${i}`);
-    assert.doesNotMatch(context(b), /refused/i);
-  }
+  const e1 = edit(dir, 'generated/client.ts');
+  assert.equal(decision(e1), undefined);
+  assert.match(context(e1), /CLAUDE\.md:3/);
+  assert.match(context(e1), /next .*refused/i);
+  const e2 = edit(dir, 'generated/client.ts');
+  assert.equal(decision(e2), 'deny');
+  const why = e2.hookSpecificOutput.permissionDecisionReason;
+  assert.match(why, /CLAUDE\.md:3/);
+  assert.match(why, /\/never-say-it-twice:allow h:[0-9a-f]+ once/);
+  const b1 = bash(dir, 'npx prisma migrate reset --force');
+  assert.equal(decision(b1), undefined, 'each rule has its own count');
+  assert.equal(decision(bash(dir, 'npx prisma migrate reset --force')), 'deny');
+  const other = hookIn(dir, 'PreToolUse', { session_id: 's2', tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'generated/client.ts'), old_string: 'a', new_string: 'b' } });
+  assert.equal(decision(other), 'deny', 'another session: still refused');
+});
+
+test('an own line broken again more than 7 days later starts again at the reminder', () => {
+  const dir = project('# app\n\n- Never edit generated/ by hand.\n');
+  edit(dir, 'generated/client.ts');
+  const { save } = require('../lib/state');
   const st = load(dir);
-  assert.deepEqual(Object.keys(st.breaks || {}).filter((k) => k.startsWith('h:')), []);
+  for (const k of Object.keys(st.ownAt)) st.ownAt[k] -= 8 * 24 * 60 * 60 * 1000;
+  save(dir, st);
+  assert.equal(decision(edit(dir, 'generated/client.ts')), undefined, 'old break forgotten: a reminder');
+  assert.equal(decision(edit(dir, 'generated/client.ts')), 'deny');
+});
+
+test('the person can lift their own refused line once', () => {
+  const dir = project('# app\n\n- Never edit generated/ by hand.\n');
+  edit(dir, 'generated/client.ts');
+  const d = edit(dir, 'generated/client.ts');
+  const key = /allow (h:[0-9a-f]+) once/.exec(d.hookSpecificOutput.permissionDecisionReason)[1];
+  hookIn(dir, 'UserPromptSubmit', { prompt: `/never-say-it-twice:allow ${key} once` });
+  assert.equal(decision(edit(dir, 'generated/client.ts')), undefined, 'allowed once');
+  assert.equal(decision(edit(dir, 'generated/client.ts')), 'deny', 'then refused again');
 });

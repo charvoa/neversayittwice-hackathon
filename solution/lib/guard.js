@@ -2,6 +2,7 @@
 // Stop a rule being broken again (J6). Every instruction line that rules out a command or a path gets a matcher:
 // from its trailing comment (`bash:` / `path:`) or from its own words ("never run `x`", "not `y`", "leave dir/ alone").
 // The ladder: first break -> a reminder; second break, or a hard kept rule ("never", "leave X alone") -> deny.
+// The person's own lines (no m: id) always start at the reminder; the next break within 7 days is refused.
 // The only override is `/never-say-it-twice:allow <id> once`, typed by the person (UserPromptSubmit only).
 // Private state holds counts and grants keyed by rule id, never text.
 const fs = require('node:fs');
@@ -28,6 +29,7 @@ const BOUNDARY = /[,;:.(—]|\s-\s/g;
 // Words after an import verb or a negation that are never a package name.
 const BARE_SKIP = /^(it|them|any|anything|something|one|a|an|its|their|our|your|only|just|always|never|be|do|run|use|edit|touch|change|write|commit|push|add|import|so|more|less|all|every|each|yet|ask|asking|too|much|many|that|this|these|those|what|how|when|where|why|who|by|hand|manually|directly|again|here|there|over|before|after|unless|until|without|with|from|of|as|if|or|and|but)$/i;
 const GRANT_TTL_MS = 60 * 60 * 1000;
+const OWN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
 function ruleText(entry) {
   const p = lines.parse(entry.text);
@@ -302,10 +304,11 @@ function denyText(m, n, what, dir) {
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
 }
 
-// The person's own line: they wrote it for Claude, not for the plugin, so it is never turned into a refusal.
+// The person's own line, first break: a reminder that says the next one is refused.
 function ownRemindText(m, what, dir) {
   return P + `${what} goes against the project's own instructions (${m.entry.file}:${m.entry.line}): ${quoteRule(m)}. ` +
-    `Follow them: ${alternative(m, dir)}. If the line does not apply to this case, say why to the person in one line before going on.`;
+    `Follow them: ${alternative(m, dir)}. If the line does not apply to this case, say why to the person in one line before going on. ` +
+    'The next break of this line is refused.';
 }
 
 function remindText(m, what, dir) {
@@ -361,11 +364,22 @@ function check(dir, st, input) {
   if (!hits.length) return null;
   hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
   const m = hits[0];
-  if (!m.entry.id) return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir) } };
   const grant = st.allow && st.allow[m.key];
   if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
     delete st.allow[m.key];
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: P + `allowed once by the person: ${quoteRule(m)} (${m.key}). The rule stays in force after this.` } };
+  }
+  if (!m.entry.id) {
+    // The person's own line (job 6: a written rule that keeps getting broken is blocked): a reminder first, a refusal
+    // on the next break. A break more than OWN_WINDOW_MS after the last one starts again at the reminder.
+    st.ownAt = st.ownAt && typeof st.ownAt === 'object' ? st.ownAt : {};
+    const now = Date.now();
+    if (!(now - (Number(st.ownAt[m.key]) || 0) <= OWN_WINDOW_MS) && st.breaks) delete st.breaks[m.key];
+    st.ownAt[m.key] = now;
+    for (const k of Object.keys(st.ownAt)) if (!st.breaks || !(k in st.breaks)) { if (k !== m.key) delete st.ownAt[k]; }
+    const n = bump(st, m.key);
+    if (n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir) } };
   }
   const n = bump(st, m.key);
   if (m.hard || n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };

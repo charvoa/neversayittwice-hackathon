@@ -109,13 +109,12 @@ test('"never import moment" without backticks is a kept ban too', () => {
   assert.equal(decision(write(dir, 'src/a.ts', "import moment from 'moment';\n")), 'deny');
 });
 
-test('the person\'s own line only reminds, never refuses, however often', () => {
+test('the person\'s own line reminds first, then refuses a repeat in the same session (job 6)', () => {
   const dir = project(OWN);
-  for (let i = 0; i < 3; i++) {
-    const r = write(dir, `src/a${i}.ts`, "import moment from 'moment';\n");
-    assert.equal(decision(r), undefined, JSON.stringify(r));
-    assert.match(context(r), /project's own instructions/);
-  }
+  const r = write(dir, 'src/a0.ts', "import moment from 'moment';\n");
+  assert.equal(decision(r), undefined, JSON.stringify(r));
+  assert.match(context(r), /project's own instructions/);
+  assert.equal(decision(write(dir, 'src/a1.ts', "import moment from 'moment';\n")), 'deny');
 });
 
 test('a kept "never call `console.log`" catches the call in code, not in a string or comment', () => {
