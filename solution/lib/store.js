@@ -215,6 +215,8 @@ function find(dir, ref) {
   const norm = path.posix.normalize(file);
   if (norm === '..' || norm.startsWith('../') || path.isAbsolute(norm)) throw new Error(`refused: ${fm[1]} is outside the project; nsit only changes this project's instruction files`);
   file = norm;
+  // Only the instruction files nsit reads (audit B-1: `forget package.json:1` used to empty package.json).
+  if (!instructionFiles(dir).includes(file)) throw new Error(`refused: ${file} is not an instruction file; nsit only changes CLAUDE.md, CLAUDE.local.md and .claude/rules or .claude/memory rule files`);
   const text = readText(dir, file);
   if (text == null) throw new Error(`no line: ${file} does not exist`);
   const e = fileEntries(dir, file).find((x) => x.line === Number(fm[2]));
