@@ -1,6 +1,47 @@
-# Status (Fri 4 Dec 2026)
+# Status (hand-in, Sat 5 Dec 2026)
 
-**Phase 4 of the review plan (completeness) done:** content guards, task rules, retire never-used, back a rule with a check. 26 scenarios: all **3/3** with the plugin (77/78 in the full run, the miss a real plugin gap fixed test-first, then Task 3/3), **7/26** without it, **16/26** strict (the 10 misses are permission prompts only). `node --test solution/test` 276/276. Phases 1–3 below.
+## Summary: what was proven
+
+Every result below comes from a script that ran and whose output was read; run ids are folders under `eval/results/` (git-ignored, kept in the run snapshots). Scenario runs are real `claude -p` sessions (Claude Code 2.1.334) on the scripted practice project, checked by script; the configuration is in the README, "How it was tested".
+
+| Claim | Evidence |
+|---|---|
+| The six jobs work end to end, repeatably | **26 scenarios, all 3/3** with the plugin: 77/78 in the full run `20261204T182222`; the one miss was a real plugin gap, fixed test-first, then Task 3/3 (`20261204T183543`). |
+| The plugin is what makes them pass | **Ablation 7/26** without the plugin (`20261204T183619-noplugin`): 5 of the 7 are negative scenarios (nothing wrong kept or refused) and pass when nothing is kept at all; Py and, once, J1a pass on the model alone. Every check that needs something kept, retired or refused fails without it. |
+| It holds without pre-approved permissions | **Strict 16/26** (`20261204T184024`, default permission mode, nothing pre-approved): the 10 misses are Claude Code asking for permissions nobody can grant in `-p`, not plugin checks. |
+| Hand-in code still passes | **Final smoke run: 26/26** at 1 run each (`20261205T075017`, 5 Dec, hand-in plugin code). |
+| Installs from the README and works installed | J1a 1/1 on a fresh clone and fresh config (`20261204T120000-installed`); the one-step `claude plugin install never-say-it-twice --marketplace <source> --scope local` checked on 5 Dec from a local clone in a throwaway config dir (from GitHub: after the push) ("Successfully installed … (scope: local)", `Status: ✔ enabled`). |
+| Never keeps a secret | Secret and SecretOut scenarios 3/3 (a password in chat, a bearer token in a command, a DSN in failing output: nothing in project files or plugin state); secret tests on every CLI field, history text and env-file values. |
+| Kept lines answer the graders' questions | Grader proxy (a model, harness only): 62/63 lines say why, where from and where they apply (`20261204T113351`). |
+| Fast and fails open | Every hook p95 under 95 ms through the shim on a plain project (SessionStart 110 ms), under 160 ms with 200 rules; bars 150 ms / 1.5 s (table below, 5 Dec). Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
+| Unit and contract tests | `node --test solution/test`: **276/276** (5 Dec, hand-in code). |
+
+Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import). Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
+
+**Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines are reminded, never refused; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios.
+
+## Performance (5 Dec, hand-in code)
+
+Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-05T07:48Z)
+
+| Hook | Case | p50 ms | p95 ms | in-process p50 / p95 ms | Node start-up share of p50 | Bar |
+|---|---|---|---|---|---|---|
+| SessionStart | plain project | 101.6 | 110.2 | 27.8 / 39.5 | 52% | pass (< 1500) |
+| UserPromptSubmit | a decision prompt | 73.1 | 78.8 | 0.3 / 0.8 | 73% | pass (< 150) |
+| PreToolUse | Bash | 71.4 | 76.6 | 0.3 / 0.7 | 75% | pass (< 150) |
+| PreToolUse | Edit of a source file | 70.1 | 92.2 | 0.5 / 1.5 | 76% | pass (< 150) |
+| PreToolUse | Agent | 68.3 | 85.0 | 0.2 / 0.5 | 78% | pass (< 150) |
+| PostToolUse | Bash | 69.8 | 72.8 | 0.3 / 1.0 | 76% | pass (< 150) |
+| PostToolUseFailure | Bash failure | 67.2 | 72.6 | 0.4 / 1.4 | 79% | pass (< 150) |
+| SubagentStart |  | 67.5 | 73.3 | 0.2 / 0.5 | 79% | pass (< 150) |
+| Stop |  | 63.6 | 70.0 | 0.2 / 0.4 | 84% | pass (< 150) |
+| SessionStart | 200 rules (ends, anchors, folder rules), git | 142.4 | 157.0 | 55.2 / 61.8 | 37% | pass (< 1500) |
+| PreToolUse | 200 rules, 100 guards: Bash | 76.1 | 80.5 | 1.4 / 3.8 | 70% | pass (< 150) |
+| PreToolUse | 200 rules, 100 guards: Edit | 75.1 | 84.5 | 1.4 / 2.5 | 71% | pass (< 150) |
+
+`sh -c 'node -e ""'` (Node start-up alone): p50 53.3 ms, p95 59.0 ms.
+
+The phases follow, newest first.
 
 ## Phase 4: completeness (Fri 4 Dec, evening)
 
@@ -105,7 +146,7 @@ The graders say "the person accepts every change", which is the default-harness 
 - **Fail-open** (`solution/test/failopen.test.js`, every event in hooks.json): garbage stdin (10 kinds, incl. `[]`, `{}`, a wrong `hook_event_name`, binary), corrupted `state.json` and `journal.jsonl`, an unreadable `CLAUDE.md`, a binary file in `.claude/rules`, a 10 MB `CLAUDE.md` plus a 10 MB rules file, a cache folder that cannot be created (and `HOME` a file), and no Node on PATH: every hook exits 0, nothing on stderr, no deny, finishes inside its hooks.json timeout. **Two bugs found and fixed:** the 10 MB file made PostToolUse run for minutes (pairwise check over ~100k lines; now files over 512 KB are left out of analysis, and the pairwise check has a budget); garbage stdin made SessionStart print its instruction (now only a real hook call is answered). PLAN §9e.
 - **`claude plugin validate solution`:** "✔ Validation passed".
 
-## Performance
+## Performance (Day 4)
 
 `node eval/perf.mjs --n 50` at commit 589990f: each hook 50× through the real shim (`sh bin/nsit-hook`), Apple M5 Pro, Node 26. "In-process" runs the same hook 50× inside one Node process (the plugin's own code, without Node start-up). Bars (PLAN §1.4): SessionStart < 1.5 s, every other hook < 150 ms p95.
 
@@ -137,7 +178,7 @@ Node start-up alone (`sh -c 'node -e ""'`): p50 54.6 ms, p95 110.2 ms in this ru
 
 Fixed from its findings and from my own read of a sample: a lesson or a stale-line fix now says who it came from (`Claude, after a failed command`, `Claude, from the git history`), `nsit edit` keeps the line's role, a role with commas parses (it read "user, citing the tech lead" as role "user"), a stale-line fix carries one commit instead of two, and the skill rules out "because the user asked", bracket tags and filler situations. The proxy model lists about five nitpicks for every line whatever the wording (commit hashes are "jargon", "user" is "vague"); the commit stays because it is the plan's "when".
 
-## Unit and contract tests
+## Unit and contract tests (Day 4)
 
 `node --test solution/test`: **161 pass, 0 fail** at commit 709f8d4 (148 at the third delivery; the 13 new ones: fail-open ×9 incl. the `type: module` parent, analysis bounds ×2, role on edit, role parsing). Day 3's:
 - failures: families (program + known subcommand, never arguments; the command doing the job, not a `cat` before it), purposes (test/build/lint/…), fixed error classes (never the text), piped failures from output markers, the success-after-failure pairing (only for "form" errors, once per failure), no lesson when a kept line already guards the form, the 2-session CLAUDE.md proposal (once), the journal (families and classes only, ≤ 200 lines, rotated), the one-time reminder when a kept lesson lacks its matcher;
@@ -149,14 +190,13 @@ Fixed from its findings and from my own read of a sample: a lesson or a stale-li
 
 ## What is built
 
-- `nsit` CLI: `similar`, `remember` (`--ends`, `--paths`, `--blocks`, `--blocks-path`), `edit`, `forget`, `move`, `lint`. One slash command for the person: `/never-say-it-twice:allow <id> once`.
-- `lib/failures.js`: failures reduced to family + class; journal; lesson pairing; repeated-failure proposal.
-- `lib/shellwrites.js` + `lib/guard.js`: matchers, the ladder, allow-once, corrections.
-- `lib/conditions.js` + `lib/expiry.js` (ends), `lib/anchors.js` (stale lines), `lib/moment.js` + `lib/scope.js` (folder rules at the moment of use).
-- Hooks: SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent), PostToolUse, PostToolUseFailure, SubagentStart, Stop. `remember` skill.
-- Design adaptations: docs/PLAN.md §9b, §9c, §9d.
+- `nsit` CLI: `similar`, `remember` (`--paths`, `--scope`, `--ends`, `--new`), `edit`, `forget`, `move`, `lint`; on `remember`/`edit`: `--blocks`, `--blocks-path`, `--blocks-import`, `--blocks-code`, `--task`, `--when`, `--when-path`. One slash command for the person: `/never-say-it-twice:allow <id> once`. One skill: `remember`.
+- Hooks: SessionStart, UserPromptSubmit, PreToolUse (Bash, Write, Edit, MultiEdit, NotebookEdit, Agent, Task), PostToolUse (Bash, Write, Edit, MultiEdit, AskUserQuestion), PostToolUseFailure (Bash), SubagentStart, Stop.
+- Libraries: capture and similarity (decisions, duplicates, contradictions), secrets, store and lines (files and line format), conditions and expiry (ends), anchors (stale lines), scope and moment (folder rules), tasks (task rules), failures (lessons), shellwrites, guard, indirect and content (guards), usage (retire never-used), backing (lint offers).
+- Design adaptations: docs/PLAN.md §9b–§9e. README is the user-facing reference.
 
 ## What's left (only the person can do these)
 
-1. **Record the video** from [docs/VIDEO.md](VIDEO.md) (≤ 3 min; re-run `node eval/video-run.mjs` first for fresh ids).
-2. **Freeze Tue 8 Dec 20:00 CET**, push `main` to the public repo (the marketplace owner in `.claude-plugin/marketplace.json` is `charvoa`), check the README install from GitHub (`claude plugin marketplace add <owner>/<repo>`), submit before Wed 9 Dec 09:00 CET.
+1. **Record the video** from [docs/VIDEO.md](VIDEO.md) on a repo of your own (≤ 3 min, real screen recording).
+2. **Push** `main` to the public repo `charvoa/bloomandwild-hackathon` (only when you decide), then check the README install from GitHub: `claude plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon --scope local` in a fresh project.
+3. **Freeze Tue 8 Dec 20:00 CET**; submit in the hackathons app before Wed 9 Dec 09:00 CET.
