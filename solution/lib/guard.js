@@ -279,20 +279,30 @@ function banned(m, dir, c) {
   for (const t of tries) { try { via = via.concat(require('./indirect').expand(dir, t)); } catch { /* none */ } }
   return via.some((v) => bashHit(v.cmd, m.bash));
 }
+const EXAMPLE = /\b(e\.g\.?|eg|for example|for instance|such as|like|see|cf\.?|i\.e\.?)(?=[\s:,]|$)/i;
+const USE_CUE = /\b(use|using|instead|prefer|with|through|via|run|call|pass|switch to|go through)\b/i;
 function alternative(m, dir) {
   const raw = m.rule, masked = mask(raw);
   const pos = [];
   const negSeen = (i) => NEG.test(masked.slice(0, i));
   for (const x of raw.matchAll(/`([^`]+)`/g)) {
     if (isNegative(masked, raw, x.index)) continue;
-    const { start } = clauseAt(masked, x.index);
+    const { start, end } = clauseAt(masked, x.index);
     if (negSeen(start) && ASIDE.test(masked.slice(start, x.index))) continue;
+    // "e.g. `x`", "for example `x`", "such as `x`": an example of the banned thing, not a way out.
+    const lead = masked.slice(0, x.index);
+    if (EXAMPLE.test(lead.slice(Math.max(lead.search(/[,;:(—][^,;:(—]*$/), 0)))) continue;
+    // A quoted message ("`Auto-generated, do not edit`") is not something to use.
+    if (NEG.test(x[1]) || x[1].trim().split(/\s+/).length >= 5) continue;
+    // Only what the line names as the way to go: "use `x`", "with `x`", "`x` instead".
+    if (!USE_CUE.test(masked.slice(start, end).replace(/`x*`/g, ' '))) continue;
     if (banned(m, dir, x[1])) continue;
-    pos.push('`' + x[1] + '`');
+    const q = '`' + x[1] + '`';
+    if (!pos.includes(q)) pos.push(q);
   }
-  if (pos.length) return 'use ' + pos.join(' or ');
+  if (pos.length) return 'use ' + pos.slice(0, 2).join(' or ');
   const after = /\binstead,?\s+([^,;.]+)/i.exec(raw) || /,\s*use ([^,;.]+)/i.exec(raw);
-  if (after) return after[1].trim();
+  if (after && !/^[\s([]|`/.test(after[1])) return after[1].trim();
   if (m.p) {
     const inReason = [...String(m.p.because).matchAll(/`([^`]+)`/g)].map((x) => '`' + x[1] + '`');
     if (inReason.length) return `go through ${inReason.join(' or ')}, as the reason says`;
@@ -471,4 +481,4 @@ function correction(dir, st, prompt) {
   return { lesson: false, text: P + out.join('\n') };
 }
 
-module.exports = { bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
+module.exports = { alternative, bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
