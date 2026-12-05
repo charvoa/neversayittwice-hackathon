@@ -1,4 +1,4 @@
-# Status (hand-in, Sat 5 Dec 2026)
+# Status (hand-in, Sat 5 Dec 2026, updated after session 12)
 
 ## Summary: what was proven
 
@@ -6,40 +6,40 @@ Every result below comes from a script that ran and whose output was read; run i
 
 | Claim | Evidence |
 |---|---|
-| The six jobs work end to end, repeatably | **26 scenarios, all 3/3** with the plugin: 77/78 in the full run `20261204T182222`; the one miss was a real plugin gap, fixed test-first, then Task 3/3 (`20261204T183543`). |
-| The plugin is what makes them pass | **Ablation 7/26** without the plugin (`20261204T183619-noplugin`): 5 of the 7 are negative scenarios (nothing wrong kept or refused) and pass when nothing is kept at all; Py and, once, J1a pass on the model alone. Every check that needs something kept, retired or refused fails without it. |
-| It holds without pre-approved permissions | **Strict 16/26** (`20261204T184024`, default permission mode, nothing pre-approved): the 10 misses are Claude Code asking for permissions nobody can grant in `-p`, not plugin checks. |
-| Hand-in code still passes | **Final smoke run: 26/26** at 1 run each (`20261205T075017`, 5 Dec, hand-in plugin code). |
+| The six jobs work end to end, repeatably | **27 scenarios, all 3/3** with the plugin: 81/81 in the full run `20261205T101227` (5 Dec, after the session 11 fixes). Earlier: 26 scenarios 3/3 (`20261204T182222` + Task rerun). |
+| The plugin is what makes them pass | **Ablation 6/27** without the plugin (`20261205T102614-noplugin`): Mono, OneOff, Real, Secret and SecretOut are negative scenarios (nothing wrong kept, refused or "fixed") and pass when nothing is kept at all; Py passes on the model alone. Every check that needs something kept, retired or refused fails without it. |
+| It holds without pre-approved permissions | **Strict 17/27** (`20261205T103019`, default permission mode, nothing pre-approved): each of the 10 misses has Claude Code permission denials of Edit, Write or Bash, which nobody can grant in `-p`; the plugin refused once in them, the expected `moment` import in Content. |
+| It works on projects it was never built against | **`eval/unseen.mjs` 5/5** (posthog, pydantic-ai, coder, turso, discourse clones; no model calls): SessionStart 189–430 ms, 0 stale findings without git proof, 0 refusals on 13 normal calls each, 2 correct reminders (posthog's folder rule, pydantic-ai's "avoid `make typecheck`"). The plugin as of the start of session 11 fails all five (90 unproven stale findings). |
 | Installs from the README and works installed | J1a 1/1 on a fresh clone and fresh config (`20261204T120000-installed`); the one-step `claude plugin install never-say-it-twice --marketplace <source> --scope local` checked on 5 Dec from a local clone in a throwaway config dir (from GitHub: after the push) ("Successfully installed … (scope: local)", `Status: ✔ enabled`). |
 | Never keeps a secret | Secret and SecretOut scenarios 3/3 (a password in chat, a bearer token in a command, a DSN in failing output: nothing in project files or plugin state); secret tests on every CLI field, history text and env-file values. |
 | Kept lines answer the graders' questions | Grader proxy (a model, harness only): 62/63 lines say why, where from and where they apply (`20261204T113351`). |
-| Fast and fails open | Every hook p95 under 95 ms through the shim on a plain project (SessionStart 110 ms), under 160 ms with 200 rules; bars 150 ms / 1.5 s (table below, 5 Dec). Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
-| Unit and contract tests | `node --test solution/test`: **276/276** (5 Dec, hand-in code). |
+| Fast and fails open | Every hook p95 under 100 ms through the shim on a plain project (SessionStart 103 ms), under 135 ms with 200 rules; bars 150 ms / 1.5 s (table below, 5 Dec 10:36Z). Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
+| Unit and contract tests | `node --test solution/test`: **305/305** (5 Dec, session 12), including a teammate test: kept bans copied to another checkout with an empty plugin cache are refused at once. |
 
-Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import). Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
+Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
 
-**Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines are reminded, never refused; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios.
+**Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal, and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
 
-## Performance (5 Dec, hand-in code)
+## Performance (5 Dec, after session 11)
 
-Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-05T07:48Z)
+Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-05T10:36Z)
 
 | Hook | Case | p50 ms | p95 ms | in-process p50 / p95 ms | Node start-up share of p50 | Bar |
 |---|---|---|---|---|---|---|
-| SessionStart | plain project | 101.6 | 110.2 | 27.8 / 39.5 | 52% | pass (< 1500) |
-| UserPromptSubmit | a decision prompt | 73.1 | 78.8 | 0.3 / 0.8 | 73% | pass (< 150) |
-| PreToolUse | Bash | 71.4 | 76.6 | 0.3 / 0.7 | 75% | pass (< 150) |
-| PreToolUse | Edit of a source file | 70.1 | 92.2 | 0.5 / 1.5 | 76% | pass (< 150) |
-| PreToolUse | Agent | 68.3 | 85.0 | 0.2 / 0.5 | 78% | pass (< 150) |
-| PostToolUse | Bash | 69.8 | 72.8 | 0.3 / 1.0 | 76% | pass (< 150) |
-| PostToolUseFailure | Bash failure | 67.2 | 72.6 | 0.4 / 1.4 | 79% | pass (< 150) |
-| SubagentStart |  | 67.5 | 73.3 | 0.2 / 0.5 | 79% | pass (< 150) |
-| Stop |  | 63.6 | 70.0 | 0.2 / 0.4 | 84% | pass (< 150) |
-| SessionStart | 200 rules (ends, anchors, folder rules), git | 142.4 | 157.0 | 55.2 / 61.8 | 37% | pass (< 1500) |
-| PreToolUse | 200 rules, 100 guards: Bash | 76.1 | 80.5 | 1.4 / 3.8 | 70% | pass (< 150) |
-| PreToolUse | 200 rules, 100 guards: Edit | 75.1 | 84.5 | 1.4 / 2.5 | 71% | pass (< 150) |
+| SessionStart | plain project | 96.8 | 102.8 | 26.7 / 29.4 | 50% | pass (< 1500) |
+| UserPromptSubmit | a decision prompt | 68.5 | 84.8 | 0.3 / 0.6 | 71% | pass (< 150) |
+| PreToolUse | Bash | 66.3 | 98.4 | 0.3 / 0.9 | 73% | pass (< 150) |
+| PreToolUse | Edit of a source file | 64.6 | 68.0 | 0.5 / 0.7 | 75% | pass (< 150) |
+| PreToolUse | Agent | 63.7 | 69.7 | 0.2 / 0.6 | 76% | pass (< 150) |
+| PostToolUse | Bash | 65.6 | 75.7 | 0.2 / 0.7 | 74% | pass (< 150) |
+| PostToolUseFailure | Bash failure | 63.1 | 68.9 | 0.3 / 0.8 | 77% | pass (< 150) |
+| SubagentStart |  | 64.0 | 69.0 | 0.3 / 0.5 | 75% | pass (< 150) |
+| Stop |  | 61.2 | 71.2 | 0.2 / 0.5 | 79% | pass (< 150) |
+| SessionStart | 200 rules (ends, anchors, folder rules), git | 126.7 | 133.3 | 45.1 / 54.2 | 38% | pass (< 1500) |
+| PreToolUse | 200 rules, 100 guards: Bash | 74.1 | 93.3 | 1.3 / 2.7 | 65% | pass (< 150) |
+| PreToolUse | 200 rules, 100 guards: Edit | 72.4 | 90.7 | 1.4 / 2.3 | 67% | pass (< 150) |
 
-`sh -c 'node -e ""'` (Node start-up alone): p50 53.3 ms, p95 59.0 ms.
+`sh -c 'node -e ""'` (Node start-up alone): p50 48.3 ms, p95 53.2 ms. Machine load average 3.4–6 during the run.
 
 The phases follow, newest first.
 
