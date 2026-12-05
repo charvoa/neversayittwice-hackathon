@@ -27,7 +27,7 @@ Project memory for Claude Code. When you settle something once ("we use pnpm, no
 Requirements:
 
 - Claude Code.
-- **Node.js 18 or later** (the plugin checks only that `node` exists, not its version). The hooks and the `nsit` command are plain Node scripts using only built-in modules: there is no `npm install`. If Node is missing, the plugin does nothing and says so once at session start; nothing breaks.
+- **Node.js 18 or later** (the plugin checks only that `node` exists, not its version). The hooks and the `nsit` command are plain Node scripts using only built-in modules: there is no `npm install`. If Node is missing (Claude Code itself does not need it), the plugin says so once and falls back to an instruction-only mode: at session start Claude is told to keep decisions in `CLAUDE.md` by hand, with the reason, who, when and where, editing an existing line instead of adding one, and never writing a secret. Guards, ends, stale checks and lessons are off until Node is installed. Checked in a real session with Node removed from PATH.
 - macOS or Linux (the hooks start through `sh`). Windows was not tested.
 - Git is optional. With git, kept lines record their commit and git-based ends and renames work; without git, everything else works (tested on an empty folder with no git).
 
@@ -113,7 +113,7 @@ None. The plugin makes no network calls and no model calls of its own. Everythin
 | SubagentStart | all | short summary and the folder rules for the files the subagent's task names |
 | Stop | all | asks once to keep a decision or lesson that was stated but not kept |
 
-The shim **fails open**: any error, garbage input, a corrupted or uncreatable cache, an unreadable or binary instruction file, or no Node at all means exit 0 and no output (except a one-time notice at session start when Node is missing; the only "no" it gives is a deliberate refusal). Instruction files over 512 KB are left out of its checks. Claude Code refuses Write/Edit into `.claude/` even when a hook allows it, so Claude keeps rules through the `nsit` command (on the Bash PATH while the plugin is on); PreToolUse pre-approves a single `nsit` call and nothing chained to it, so this works in every permission mode. The `remember` skill (`/never-say-it-twice:remember`) gives Claude the wording rules.
+The shim **fails open**: any error, garbage input, a corrupted or uncreatable cache, an unreadable or binary instruction file, or no Node at all means exit 0 and no output (except, when Node is missing, the one-time notice and instruction at session start; the only "no" it gives is a deliberate refusal). Instruction files over 512 KB are left out of its checks. Claude Code refuses Write/Edit into `.claude/` even when a hook allows it, so Claude keeps rules through the `nsit` command (on the Bash PATH while the plugin is on); PreToolUse pre-approves a single `nsit` call and nothing chained to it, so this works in every permission mode. The `remember` skill (`/never-say-it-twice:remember`) gives Claude the wording rules.
 
 **Cost.** Measured through the shim, 50 runs each (`node eval/perf.mjs --n 50`, 5 Dec, at the hand-in code): on a plain project every hook's p95 is under 95 ms (SessionStart 110 ms), of which about 55 ms is Node starting (the plugin's own code takes under 2 ms; SessionStart about 30 ms). With 200 kept rules, 100 of them guards, PreToolUse stays under 85 ms and SessionStart under 160 ms. The bars were 150 ms per hook and 1.5 s for SessionStart. Full table in [docs/STATUS.md](docs/STATUS.md).
 

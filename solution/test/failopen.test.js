@@ -162,7 +162,15 @@ test('without Node on PATH every event exits 0; only SessionStart says so', (t) 
     const r = spawnSync('/bin/sh', [SHIM, ev], { input: input(name, e), encoding: 'utf8', env: { PATH: noNode, CLAUDE_PROJECT_DIR: e.dir } });
     assert.equal(r.status, 0, ev);
     assert.equal(r.stderr, '', ev);
-    if (ev === 'SessionStart') assert.match(JSON.parse(r.stdout).systemMessage, /Node\.js/);
+    if (ev === 'SessionStart') {
+      const o = JSON.parse(r.stdout);
+      assert.match(o.systemMessage, /Node\.js/);
+      const c = o.hookSpecificOutput.additionalContext;
+      assert.match(c, /CLAUDE\.md/);
+      assert.match(c, /because/);
+      assert.match(c, /edit that line/);
+      assert.match(c, /secret/);
+    }
     else assert.equal(r.stdout, '', ev);
   }
 });

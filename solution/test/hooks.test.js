@@ -199,6 +199,7 @@ test('without Node on PATH the shim exits 0, warns once at SessionStart, and is 
   const s = spawnSync('/bin/sh', [SHIM, 'SessionStart'], { input: '{}', encoding: 'utf8', env: { PATH: noNode } });
   assert.equal(s.status, 0);
   assert.match(JSON.parse(s.stdout).systemMessage, /Node\.js/);
+  assert.match(JSON.parse(s.stdout).hookSpecificOutput.additionalContext, /Project memory/, 'without Node Claude still gets the core instruction');
   const u = spawnSync('/bin/sh', [SHIM, 'UserPromptSubmit'], { input: '{}', encoding: 'utf8', env: { PATH: noNode } });
   assert.equal(u.status, 0);
   assert.equal(u.stdout, '');

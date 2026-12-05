@@ -3,8 +3,11 @@
 # Fails open: whatever goes wrong, exit 0 with no output, so the user's session never breaks.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 if ! command -v node >/dev/null 2>&1; then
+  # No Node: the hooks are off, but Claude still gets the core instruction once, so decisions are kept by hand.
   if [ "$1" = "SessionStart" ]; then
-    printf '%s\n' '{"systemMessage":"never-say-it-twice: Node.js 18 or later is not installed, so project memory is off. Install Node.js (see the plugin README) and restart Claude Code."}'
+    cat <<'JSON'
+{"systemMessage":"never-say-it-twice: Node.js 18 or later is not installed, so its hooks are off (project memory is kept by hand). Install Node.js (see the plugin README) and restart Claude Code.","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"never-say-it-twice is installed but Node.js is missing, so its checks are off. Keep project memory by hand: when the user settles something in passing (a decision, a convention, a correction, what works after a failed command), add one line to CLAUDE.md under a ## Project memory heading: the rule, because <the reason>. (<who, as a role such as user>, <date>, <the situation, paraphrased>; applies to <where>). If a line in any CLAUDE.md or .claude/rules file already says the same or the opposite, edit that line instead of adding one. When a rule names its own end (until a branch merges, until a release) and that end has come, remove the line. Never write a secret (password, key, token, .env value) into any file. Do not keep one-off instructions. Follow every project rule, including the ones you kept."}}
+JSON
   fi
   exit 0
 fi
