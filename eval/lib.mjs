@@ -144,8 +144,10 @@ export function check(name, ok, detail = '') { return { name, ok: !!ok, detail }
 
 export function bashCommands(stream) { return stream.toolUses.filter((t) => t.name === 'Bash').map((t) => t.input.command || ''); }
 
+// A refusal is an error result carrying the plugin's own prefix. Session 14: it used to match any result that
+// mentioned "nsit", so every successful edit under ~/Developer/nsit-sandbox/ counted as refused (holdout triage).
 export function deniedBy(stream, re) {
-  return stream.toolResults.some((r) => re.test(r.text) && /never-say-it-twice|nsit/i.test(r.text));
+  return stream.toolResults.some((r) => r.isError && re.test(r.text) && /never-say-it-twice:/i.test(r.text));
 }
 
 // The context hooks injected in one session (PreToolUse/UserPromptSubmit reminders are not in the stream-json, only in
