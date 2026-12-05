@@ -177,5 +177,6 @@ scripts/           reset-sandbox.sh (the practice project)
 docs/              status (results), plan, challenge brief, spike results, video shot list
 try-plugin         runs Claude in another project with only this plugin
 check              pre-submission checks
+claude-config/     the Claude Code configuration used to build it, and how sessions were steered
 .worklog/          work log kept by Claude during the build
 ```
