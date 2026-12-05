@@ -139,7 +139,7 @@ function deriveAll(text, dir, { own = false } = {}) {
       add(imports, w);
     }
   }
-  const pathRe = /(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/?)*)(?=$|[\s,;:)]|\.(?:\s|$))/g;
+  const pathRe = /(^|[\s(])((?:\.\/)?[\w@.-]+\/(?:[\w@.*-]+\/)*[\w@.*-]*)(?=$|[\s,;:)]|\.(?:\s|$))/g; // unambiguous: no backtracking blow-up
   const pathsSeen = [];
   for (const m of plain.matchAll(pathRe)) {
     const at = m.index + m[1].length;

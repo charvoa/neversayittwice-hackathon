@@ -95,3 +95,13 @@ test('the person can lift their own refused line once', () => {
   assert.equal(decision(edit(dir, 'generated/client.ts')), undefined, 'allowed once');
   assert.equal(decision(edit(dir, 'generated/client.ts')), 'deny', 'then refused again');
 });
+
+// Unseen-repo check (5 Dec): a markdown link ending in "#anchor" made the path pattern backtrack for minutes, so every
+// PreToolUse ran into its timeout. Deriving matchers from such a line must take milliseconds.
+test('a long path ending in a #anchor link derives quickly (no catastrophic backtracking)', () => {
+  const line = 'Never edit the guide by hand (see a/' + 'b'.repeat(30) + '#core-changes), because it is generated.';
+  const t = Date.now();
+  G.derive(line, '/nonexistent', { own: true });
+  G.deriveContent(line, '/nonexistent', { own: true });
+  assert.ok(Date.now() - t < 200, `took ${Date.now() - t} ms`);
+});
