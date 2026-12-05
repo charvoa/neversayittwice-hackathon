@@ -198,18 +198,36 @@ function scriptTargets(script) {
 }
 const INTERP = { python: '-c', node: '-e', bun: '-e', deno: 'eval', ruby: '-e', php: '-r' };
 
-function gitTargets(args) {
+// An undo: the committed or staged copy put back (`git checkout [HEAD] -- f`, `git restore f`), not new content.
+const HEADISH = /^(HEAD|@)$/;
+function gitUndo(sub, rest) {
+  const dd = rest.indexOf('--');
+  if (sub === 'checkout') return dd >= 0 && rest.slice(0, dd).filter((x) => !/^-/.test(x)).every((x) => HEADISH.test(x));
+  if (sub === 'restore') {
+    for (let j = 0; j < rest.length; j++) {
+      const m = /^(?:-s|--source)(?:=(.*))?$/.exec(rest[j]);
+      if (m) { const src = m[1] != null ? m[1] : rest[j + 1]; if (!HEADISH.test(src || '')) return false; }
+      else if (/^-s./.test(rest[j]) && !HEADISH.test(rest[j].slice(2))) return false;
+    }
+    return true;
+  }
+  return false;
+}
+
+function gitTargets(args, { undo = true } = {}) {
   let i = 0;
   while (i < args.length && /^-/.test(args[i])) { if (/^-[Cc]$/.test(args[i])) i++; i++; }
   const sub = args[i], rest = args.slice(i + 1);
   const dd = rest.indexOf('--');
+  if (!undo && gitUndo(sub, rest)) return [];
   if (sub === 'checkout') return dd >= 0 ? rest.slice(dd + 1) : [];
   if (sub === 'restore') { const out = []; for (let j = 0; j < rest.length; j++) { if (/^(-s|--source)$/.test(rest[j])) { j++; continue; } if (rest[j] !== '--' && !/^-/.test(rest[j])) out.push(rest[j]); } return out; }
   if (sub === 'rm' || sub === 'mv') return nonFlags(rest).filter((x) => x !== '--');
   return [];
 }
 
-function writeTargets(cmd) {
+// undo: false leaves out restores of the committed or staged copy (an undo of a write, audit D-3).
+function writeTargets(cmd, { undo = true } = {}) {
   const out = new Set();
   let cwd = '';
   const at = (p) => (!cwd || path.posix.isAbsolute(p) || /^~/.test(p) ? p : path.posix.normalize(path.posix.join(cwd, p)) + (p.endsWith('/') ? '/' : '')).replace(/\/\/$/, '/');
@@ -243,7 +261,7 @@ function writeTargets(cmd) {
     else if (prog === 'truncate') { const a = args.slice(); t = []; for (let i = 0; i < a.length; i++) { if (a[i] === '-s') { i++; continue; } if (!/^-/.test(a[i])) t.push(a[i]); } }
     else if (prog === 'dd') t = args.filter((a) => a.startsWith('of=')).map((a) => a.slice(3));
     else if (prog === 'ln') { const nf = nonFlags(args); if (nf.length >= 2) t = [nf[nf.length - 1]]; }
-    else if (prog === 'git') t = gitTargets(args);
+    else if (prog === 'git') t = gitTargets(args, { undo });
     else if (INTERP[prog.replace(/[\d.]+$/, '')]) {
       const flag = INTERP[prog.replace(/[\d.]+$/, '')];
       const i = args.findIndex((a) => a === flag || a === '--eval' || a === '-p');

@@ -366,6 +366,27 @@ function bump(st, key, by = 1) {
 }
 
 // PreToolUse: null, or {hookSpecificOutput} to answer. Mutates st (counts, grants).
+// The script or make target a command runs, as a key (`pnpm gen` and `pnpm run gen` are the same), or null.
+function wayKey(ws) {
+  if (!ws || !ws.length) return null;
+  const sc = require('./indirect').scriptOf(ws);
+  if (sc) return 's:' + sc.name;
+  if (['make', 'gmake'].includes(path.basename(ws[0]))) return 'm:' + ws.slice(1).filter((x) => !/^-/.test(x) && !x.includes('=')).join(' ');
+  return null;
+}
+// The commands a rule names as the way to go (backticked, not banned): "they come from `pnpm gen`".
+function waysOf(m) {
+  const out = new Set();
+  for (const raw of [m.rule, m.p && m.p.because].filter(Boolean)) {
+    const masked = mask(raw);
+    for (const x of raw.matchAll(/`([^`]+)`/g)) {
+      if (isNegative(masked, raw, x.index) || !looksLikeCommand(x[1])) continue;
+      const k = wayKey(words(x[1]));
+      if (k) out.add(k);
+    }
+  }
+  return out;
+}
 function check(dir, st, input) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
@@ -374,7 +395,8 @@ function check(dir, st, input) {
   if (!ms.length) return null;
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
-    const direct = (c) => { const t = SW.writeTargets(c); return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths))); };
+    // An undo (the committed or staged copy put back) is not a write that breaks a rule (audit D-3).
+    const direct = (c) => { const t = SW.writeTargets(c, { undo: false }); return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths))); };
     const here = direct(cmd);
     hits = ms.filter(here);
     what = 'this command';
@@ -384,7 +406,9 @@ function check(dir, st, input) {
       try { via = require('./indirect').expand(dir, cmd); } catch { via = []; }
       for (const v of via) {
         const hit = direct(v.cmd);
-        hits = ms.filter(hit);
+        // The generator the rule itself names as the way to go writes the guarded folder by design (audit D-2).
+        const viaKey = wayKey(words(v.via));
+        hits = ms.filter((m) => hit(m) && !(viaKey && !bashHit(v.cmd, m.bash) && waysOf(m).has(viaKey)));
         if (hits.length) { what = `this command (\`${v.via}\` runs \`${v.cmd.slice(0, 120)}\`)`; break; }
       }
     }
