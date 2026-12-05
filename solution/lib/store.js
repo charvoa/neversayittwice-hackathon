@@ -79,6 +79,8 @@ function frontmatter(text) {
 // timeout whatever is in the project. A larger file is left out of analysis (never out of writes: writes read it whole).
 const MAX_ANALYSE = 512 * 1024;
 
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
 // Rule-like lines: bullets and prose, not headings, frontmatter, code or bare comments.
 function fileEntries(dir, file) {
   try { if (fs.statSync(path.join(dir, file)).size > MAX_ANALYSE) return []; } catch { return []; }
@@ -87,12 +89,23 @@ function fileEntries(dir, file) {
   const fm = frontmatter(text);
   const out = [];
   let inCode = false;
+  let last = null; // the entry the previous row belongs to, if that row was rule text
   text.split('\n').forEach((t, i) => {
     if (i < fm.end) return;
-    if (/^\s*(```|~~~)/.test(t)) { inCode = !inCode; return; }
-    if (inCode || !t.trim() || /^\s*#/.test(t) || /^\s*<!--.*-->\s*$/.test(t) || /^\s*[|>]/.test(t)) return;
-    out.push({ file, line: i + 1, text: t, id: lines.idOf(t), paths: fm.paths });
+    if (/^\s*(```|~~~)/.test(t)) { inCode = !inCode; last = null; return; }
+    if (inCode || !t.trim() || /^\s*#/.test(t) || /^\s*<!--.*-->\s*$/.test(t) || /^\s*[|>]/.test(t)) { last = null; return; }
+    // Semantic line breaks: a row that is not a new item continues the rule above it (an indented row under a bullet
+    // always; any other row while the sentence above is unfinished). Kept lines are one row each and never take a continuation.
+    const id = lines.idOf(t);
+    if (last && !last.id && !id && !LIST_ITEM.test(t) && ((last.bullet && /^\s/.test(t)) || !/[.!?:]\s*$/.test(last.text))) {
+      last.text = last.text.replace(/\s+$/, '') + ' ' + t.trim();
+      last.end = i + 1;
+      return;
+    }
+    last = { file, line: i + 1, end: i + 1, text: t, id, paths: fm.paths, bullet: LIST_ITEM.test(t) };
+    out.push(last);
   });
+  for (const e of out) delete e.bullet;
   return out;
 }
 
@@ -192,8 +205,9 @@ function quote(dir, t) {
 
 function setLine(dir, e, newText) {
   const rows = readText(dir, e.file).split('\n');
-  if (newText == null) rows.splice(e.line - 1, 1);
-  else rows[e.line - 1] = newText;
+  const n = (e.end || e.line) - e.line + 1; // a wrapped line spans several rows
+  if (newText == null) rows.splice(e.line - 1, n);
+  else rows.splice(e.line - 1, n, newText);
   write(dir, e.file, rows.join('\n'));
 }
 
