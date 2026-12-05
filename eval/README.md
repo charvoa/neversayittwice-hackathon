@@ -28,6 +28,7 @@ Scenarios added after the review of 4 Dec (what goes wrong on a real project, no
 
 Other harness scripts (never part of the plugin):
 
+- `node eval/unseen.mjs [--root <folder>]`: model-free regression on real projects the plugin was never built against (clones in `~/Developer/nsit-sandbox/unseen/`: posthog, pydantic-ai, coder, turso, discourse): SessionStart < 1.5 s, every stale finding proven by git, normal work (read, search, edit, write, git, the project's tests) never refused, posthog's own `gh pr merge` ban reminded then refused, working tree untouched. The plugin as of the start of session 11 fails it on all five (90 unproven stale findings).
 - `node eval/perf.mjs [--n 50]`: every hook N times through the real shim, p50/p95, in-process times and Node start-up.
 - `node eval/grader-proxy.mjs <run stamp> [--jobs 3] [--model sonnet]`: asks a model the three grader questions (why / where it came from / where it applies) of every kept line of a run; report in `eval/results/<stamp>-proxy/`.
 - `node eval/video-run.mjs [--installed]`: the scripted run behind docs/VIDEO.md.
