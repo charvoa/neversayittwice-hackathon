@@ -432,9 +432,10 @@ function grant(dir, st, prompt) {
 }
 
 // --- Corrections ----------------------------------------------------------------------------------------------
-const CORRECTION_RE = /^\s*(no|nope|actually|wrong)\b[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bwe (don'?t|do not|never) use\b|\bwe use\b[^.?!]{1,60}\bnot\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
+// A leading "no"/"actually" is a correction, except "no rush/worries/problem/need…" and "actually, can you / let's / also…".
+const CORRECTION_RE = /^\s*(?:(?:no|nope)\b(?![\s,.!:;-]+(?:rush|hurry|worries|worry|problem|problems|need|pressure|big deal|thanks|thank you|stress|questions?|more|matter)\b)|actually\b(?![\s,]+(?:can|could|would|will|please|let'?s|also|one more|maybe|i'?d|i would|i want|go ahead|while|and)\b)|wrong\b)[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bwe (don'?t|do not|never) use\b|\bwe use\b[^.?!]{1,60}\bnot\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
 
-const STRONG_RE = /^\s*(no|nope|actually|wrong)\b[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
+const STRONG_RE = /^\s*(?:(?:no|nope)\b(?![\s,.!:;-]+(?:rush|hurry|worries|worry|problem|problems|need|pressure|big deal|thanks|thank you|stress|questions?|more|matter)\b)|actually\b(?![\s,]+(?:can|could|would|will|please|let'?s|also|one more|maybe|i'?d|i would|i want|go ahead|while|and)\b)|wrong\b)[\s,.!:;-]|\bthat'?s (wrong|not right|not how|incorrect)\b|\bthis is (wrong|not right)\b|\bnot like that\b|\bi (said|told you)\b|\bnon,|\bc'est faux\b/i;
 function isCorrection(prompt) { return CORRECTION_RE.test(String(prompt || '')); }
 
 function agrees(prompt, m) {
