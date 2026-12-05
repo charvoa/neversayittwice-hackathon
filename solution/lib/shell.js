@@ -44,9 +44,20 @@ function mentionsNsit(cmd) {
 }
 
 const INSTR = /(CLAUDE(\.local)?\.md|\.claude\/(rules|memory)\/)/;
+const INSTR_TARGET = /(^|\/)CLAUDE(\.local)?\.md$|(^|\/)\.claude\/(rules|memory)(\/|$)/;
 function writesInstructionFile(cmd) {
   const s = String(cmd || '');
-  return INSTR.test(s) && /(>|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\bdd\b|\bperl\s+-[a-z]*i)/.test(s);
+  if (!INSTR.test(s)) return false;
+  if (/(>|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\bdd\b|\bperl\s+-[a-z]*i)/.test(s)) return true;
+  // interpreter one-liners, ln, rsync, install... (node -e "appendFileSync('CLAUDE.md', …)"); audit C-4
+  try { return require('./shellwrites').writeTargets(s).some((t) => INSTR_TARGET.test(t)); } catch { return true; }
 }
 
-module.exports = { words, isNsitOnly, mentionsNsit, writesInstructionFile };
+// The command reads or names an env file (cat .env, cp config/prod.env …), examples aside.
+const ENV_NAMED = /(?:^|[\s'"=<(/])(\.env(?:[._-][\w.-]+)?|\.envrc|\.dev\.vars|[\w.-]+\.env)(?=$|[\s'"|;&)>])/g;
+function namesEnvFile(cmd) {
+  for (const m of String(cmd || '').matchAll(ENV_NAMED)) if (!/[._-](example|sample|template|dist|defaults?)$/.test(m[1])) return true;
+  return false;
+}
+
+module.exports = { words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };

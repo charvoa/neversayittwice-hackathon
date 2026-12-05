@@ -8,6 +8,8 @@ const T = require('../text');
 const expiry = require('../expiry');
 const failures = require('../failures');
 const backing = require('../backing');
+const shell = require('../shell');
+const { findSecrets } = require('../secrets');
 
 function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
@@ -24,6 +26,20 @@ function recheck(dir) {
   return ctx(T.P + 'these instruction lines now repeat or contradict each other; merge them so only one stays ' +
     '(`nsit edit <ref> …` to reword one, `nsit forget <ref> --why …` to drop the other):\n' +
     c.map((x) => `- ${x.kind}: ${x.a.file}:${x.a.line} and ${x.b.file}:${x.b.line} (${x.why})`).join('\n'));
+}
+
+// C-4: a Bash write into an instruction file is only checked by its command text before it runs (`cat x >> CLAUDE.md`,
+// `cp notes .claude/rules/`). After it, scan the instruction files; name the file and line, never the value.
+function plantedSecrets(dir) {
+  const bad = [];
+  for (const f of store.instructionFiles(dir)) {
+    const text = store.readText(dir, f);
+    if (text == null) continue;
+    text.split('\n').forEach((row, i) => { if (bad.length < 5 && findSecrets(row, { projectDir: dir }).length) bad.push(`${f}:${i + 1}`); });
+  }
+  if (!bad.length) return null;
+  return T.P + `that command left what looks like a credential in project memory (${bad.join(', ')}). Remove it now: edit the file ` +
+    'to delete the value (do not quote it anywhere), then tell the person so they can rotate it. Nothing secret is ever kept.';
 }
 
 module.exports = function postToolUse(input, { dir }) {
@@ -50,6 +66,8 @@ module.exports = function postToolUse(input, { dir }) {
     }
     const st = state.load(dir);
     const parts = [];
+    const planted = shell.writesInstructionFile(cmd) ? plantedSecrets(dir) : null;
+    if (planted) parts.push(planted);
     if (expiry.GIT_RE.test(cmd)) {
       const ended = expiry.sweep(dir, st);
       if (ended) parts.push(ended);

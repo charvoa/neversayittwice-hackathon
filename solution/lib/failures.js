@@ -52,7 +52,8 @@ function mainSegment(cmd) {
   return segs.find((s) => segPurpose(s)) || segs.find((s) => RUNNERS.has(base(s.words[0]))) || segs.find((s) => !LOOK.has(base(s.words[0]))) || segs[0];
 }
 
-function family(cmd) {
+// dir: the project, so a value from its env files never becomes a family (audit C-3).
+function family(cmd, dir) {
   const seg = mainSegment(cmd);
   if (!seg) return null;
   const w = seg.words;
@@ -60,15 +61,15 @@ function family(cmd) {
   if (!WORD.test(prog)) return null;
   const args = w.slice(1).filter((a) => !/^-/.test(a));
   let fam = prog;
-  if (WRAP[prog] && args[0] === WRAP[prog] && args[1] && WORD.test(base(args[1]))) return checked(`${prog} ${args[0]} ${base(args[1])}`);
-  if ((prog === 'python' || prog === 'python3') && w[1] === '-m' && w[2] && WORD.test(w[2])) return checked(`${prog} -m ${w[2]}`);
+  if (WRAP[prog] && args[0] === WRAP[prog] && args[1] && WORD.test(base(args[1]))) return checked(dir, `${prog} ${args[0]} ${base(args[1])}`);
+  if ((prog === 'python' || prog === 'python3') && w[1] === '-m' && w[2] && WORD.test(w[2])) return checked(dir, `${prog} -m ${w[2]}`);
   if (X.has(prog)) { if (args[0] && WORD.test(base(args[0]))) fam = `${prog} ${base(args[0])}`; } else if (SUBCMD.has(prog) && args[0] && WORD.test(args[0])) {
     fam = `${prog} ${args[0]}`;
     if (PM.has(prog) && (args[0] === 'run' || args[0] === 'run-script') && args[1] && WORD.test(args[1])) fam += ` ${args[1]}`;
   }
-  return checked(fam);
+  return checked(dir, fam);
 }
-function checked(fam) { return findSecrets(fam).length ? null : fam; }
+function checked(dir, fam) { return findSecrets(fam, { projectDir: dir }).length ? null : fam; }
 
 function canon(fam) {
   return String(fam || '').replace(/^(npm|pnpm|yarn|bun) (run|run-script) /, '$1 ');
@@ -167,7 +168,7 @@ function sq(s) { return String(s).replace(/'/g, ''); }
 
 // A failure: journal it, remember it for pairing, and propose a CLAUDE.md line when the same family failed in 2 sessions.
 function noteFailure(dir, st, { command, error, cls: known, session }) {
-  const fam = family(command);
+  const fam = family(command, dir);
   if (!fam) return null;
   const pur = purpose(command);
   const cls = known || errorClass(error);
@@ -197,7 +198,7 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
 // A success: if the same job failed with another form a moment ago, ask for the lesson (once per failure).
 function noteSuccess(dir, st, { command }) {
   const pur = purpose(command);
-  const fam = family(command);
+  const fam = family(command, dir);
   if (!pur || !fam || !Array.isArray(st.fails)) return null;
   const now = Date.now();
   const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);

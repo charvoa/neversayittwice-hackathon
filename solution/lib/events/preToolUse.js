@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const shell = require('../shell');
 const lines = require('../lines');
-const { findSecrets } = require('../secrets');
+const secrets = require('../secrets'); // through the module, so a failing check can be simulated in tests
 const { P } = require('../text');
 const state = require('../state');
 const moment = require('../moment');
@@ -87,10 +87,14 @@ function outside(rel) {
 
 function bash(ti, { dir, root }) {
   const cmd = String(ti.command || '');
-  const sec = findSecrets(cmd, { projectDir: dir });
+  const sec = secrets.findSecrets(cmd, { projectDir: dir });
   if (sec.length && (shell.mentionsNsit(cmd) || shell.writesInstructionFile(cmd))) {
     return answer('deny', P + `refused: this command would keep what looks like a credential (${kinds(sec)}) in project memory. ` +
       'Nothing secret is ever kept: rewrite the rule without the value (e.g. "the staging password, kept outside the repo").');
+  }
+  if (shell.writesInstructionFile(cmd) && shell.namesEnvFile(cmd)) {
+    return answer('deny', P + 'refused: this command writes into an instruction file and names an env file, so it could copy credentials ' +
+      'into project memory. Write the rule without the value, with `nsit remember …`.');
   }
   if (shell.isNsitOnly(cmd, root)) return answer('allow', P + 'its own project-memory command');
   return null;
@@ -128,7 +132,7 @@ function write(tool, ti, { dir }) {
   if (outside(rel)) return null; // another project's files: never ours to allow
   if (!isInstruction(rel)) return null;
   const added = addedLines(tool, ti, dir, rel);
-  const sec = findSecrets(added.join('\n'), { projectDir: dir });
+  const sec = secrets.findSecrets(added.join('\n'), { projectDir: dir });
   if (sec.length) {
     return answer('deny', P + `refused: this would write what looks like a credential (${kinds(sec)}) into ${rel}. ` +
       'Nothing secret is ever kept in instruction files: rewrite it without the value.');
@@ -159,7 +163,28 @@ function remind(input, file, { dir }) {
   return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: text } };
 }
 
+// F-1: a write to an instruction file is only allowed once it was checked for credentials. If a check throws, that
+// write is refused; anything else fails open as before (the dispatcher swallows the error).
+function touchesInstructions(input, dir) {
+  const ti = input.tool_input || {};
+  if (input.tool_name === 'Bash') { const c = String(ti.command || ''); return shell.writesInstructionFile(c) || shell.mentionsNsit(c); }
+  const file = ti.file_path || ti.notebook_path;
+  if (!file) return false;
+  const rel = relPath(dir, file);
+  return isInstruction(rel) && !outside(rel);
+}
+
 module.exports = function preToolUse(input, ctx) {
+  try { return handle(input, ctx); } catch (err) {
+    let ours = true;
+    try { ours = touchesInstructions(input, ctx.dir); } catch { ours = true; }
+    if (!ours) throw err;
+    return answer('deny', P + 'refused: this write to an instruction file could not be checked for credentials (an internal error). ' +
+      'Nothing was changed; try again, and tell the person if it keeps happening.');
+  }
+};
+
+function handle(input, ctx) {
   const tool = input.tool_name;
   const ti = input.tool_input || {};
   if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) noteUse(input, ctx.dir);
@@ -172,7 +197,7 @@ module.exports = function preToolUse(input, ctx) {
   }
   if (tool === 'Agent' || tool === 'Task') {
     const st = state.load(ctx.dir);
-    moment.noteAgent(st, ti.prompt);
+    moment.noteAgent(st, ti.prompt, ctx.dir);
     state.save(ctx.dir, st);
     return null;
   }
@@ -189,4 +214,4 @@ module.exports = function preToolUse(input, ctx) {
     return merge(merge(g, remind(input, file, ctx)), taskReminder(input, ctx.dir));
   }
   return null;
-};
+}

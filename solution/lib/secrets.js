@@ -81,8 +81,11 @@ function highEntropy(text) {
   return false;
 }
 
-const ENV_FILE = /^(\.env(\..+)?|\.envrc|\.dev\.vars)$/;
+// .env, .env.local, .env_local, .env-staging, .envrc, .dev.vars, and any <name>.env (config/prod.env); audit C-1.
+const ENV_FILE = /^(\.env([._-].+)?|\.envrc|\.dev\.vars|[\w.-]+\.env)$/;
 const ENV_SKIP = new Set(['.git', 'node_modules', 'dist', 'build', 'vendor', '.next', 'coverage', '.venv', 'venv', 'target', '.runs']);
+// Hidden folders that hold config (.devcontainer/.env, .docker/.env, .config/app.env); other hidden folders are caches.
+const ENV_HIDDEN = new Set(['.devcontainer', '.docker', '.config', '.secrets', '.deploy', '.github', '.circleci', '.gitlab', '.aws']);
 
 // Env files at the root and up to 3 folders down (monorepo apps/*/.env), never their examples.
 function envFiles(projectDir) {
@@ -92,8 +95,8 @@ function envFiles(projectDir) {
     let list;
     try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
     for (const e of list) {
-      if (e.isFile() && ENV_FILE.test(e.name) && !/\.(example|sample|template|dist)$/.test(e.name)) out.push(path.join(d, e.name));
-      else if (e.isDirectory() && depth < 3 && !ENV_SKIP.has(e.name) && !e.name.startsWith('.') && budget-- > 0) walk(path.join(d, e.name), depth + 1);
+      if (e.isFile() && ENV_FILE.test(e.name) && !/[._-](example|sample|template|dist|defaults?)$/.test(e.name)) out.push(path.join(d, e.name));
+      else if (e.isDirectory() && depth < 3 && !ENV_SKIP.has(e.name) && (!e.name.startsWith('.') || ENV_HIDDEN.has(e.name)) && budget-- > 0) walk(path.join(d, e.name), depth + 1);
     }
   };
   walk(projectDir, 0);
@@ -116,7 +119,8 @@ const SECRET_KEY = /(PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|
 // A value worth hiding: a secret-named key's value (a weak password is still one), or a value that looks like a key.
 // Never plain words, a URL with no credentials in it, a path, or the project folder's own name.
 function secretValue(key, v, folder) {
-  if (v.length < 6 || isReference(v) || /^\d+$/.test(v) || /^(true|false|null|localhost)$/i.test(v)) return false;
+  if (v.length < 6 || isReference(v) || /^(true|false|null|localhost)$/i.test(v)) return false;
+  if (/^\d+$/.test(v)) return SECRET_KEY.test(key); // a numeric password or PIN, never a port or a count
   if (v.toLowerCase() === folder) return false;
   if (/^[a-z][a-z0-9+.-]*:\/\/[^@\s]*$/i.test(v) || /^(\.{0,2}|~)\//.test(v)) return false;
   if (SECRET_KEY.test(key)) return true;

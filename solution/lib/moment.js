@@ -55,9 +55,9 @@ function forEdit(dir, st, input, file) {
 }
 
 // The parent's Agent call names the paths the subagent will work on; SubagentStart has no prompt (docs/spikes.md S5).
-function noteAgent(st, prompt) {
+function noteAgent(st, prompt, dir) {
   // Paths only, and never one that looks like a credential (a URL with a password, a token in a folder name).
-  const paths = scope.pathsIn(String(prompt || '')).filter((p) => !p.includes('@') && !findSecrets(p).length).slice(0, 10);
+  const paths = scope.pathsIn(String(prompt || '')).filter((p) => !p.includes('@') && !findSecrets(p, { projectDir: dir }).length).slice(0, 10);
   const now = Date.now();
   st.agents = (Array.isArray(st.agents) ? st.agents : []).filter((a) => now - a.at < 10 * 60 * 1000).slice(-4);
   st.agents.push({ paths, at: now });
