@@ -1,94 +1,40 @@
-# Video script (≤ 3 min)
+# Video shot list (≤ 3 min, real screen recording)
 
-Recorded by a person; this is the script. Every prompt and every result below comes from a scripted run with the plugin,
-`node eval/video-run.mjs` (run `20261204T114642` at commit 589990f, 11 steps, 100 s of Claude sessions in total, Claude Code 2.1.334). The
-run's log is `eval/results/<stamp>-video/run.md` (git-ignored); re-run it to get a fresh one before recording.
+The brief asks for a screen recording, up to 3 minutes, on a project of your own: show something being caught, what the plugin kept and where it went. This is a shot list for that recording; nothing here is rendered.
 
-**Set-up before recording (off camera):** a fresh practice project (`scripts/reset-sandbox.sh ~/demo-shop`), the plugin
-installed in it (README: `claude plugin marketplace add …`, then `claude plugin install never-say-it-twice@never-say-it-twice --scope local`
-from `~/demo-shop`). Two panes: Claude Code on the left, `CLAUDE.md` open in an editor that reloads on change on the right.
-Each scene starts a **new** Claude session (`/clear` or a new `claude`), except where it says "same session".
-Speed up the waits (2×) in editing; the timings below are after that.
+The prompts below are templates. They worked word for word on the practice project (scripted run `20261204T114642`, commit 589990f; and the same jobs pass in the 26-scenario runs, see [STATUS.md](STATUS.md)). On your own repo, swap the bracketed parts for real things in it. Pick a repo with no client code or data.
 
-| Time | Scene | On screen | Voice-over |
+## Before recording (off camera)
+
+1. Push `main` first if you want to show the install from GitHub; otherwise install from the local clone.
+2. In your repo: commit or stash your work, and make a branch for the take (`git switch -c nsit-demo`), so the recording leaves `main` alone.
+3. Choose the bracketed values:
+   - `[folder]`: a folder of generated or vendored files you don't want edited by hand (or any folder you'd protect).
+   - `[regen]`: the command that regenerates it (or "ask me first").
+   - `[decision]`: a real convention of the repo, with its real reason (a library, a test command, a naming rule).
+   - `[branch]`: a throwaway branch with one commit, to merge during the take (`git switch -c redesign && git commit --allow-empty -m wip && git switch nsit-demo`).
+4. Layout: Claude Code on the left; on the right an editor showing `CLAUDE.md` (reloads on change) and a file tree with `.claude/` open.
+5. Speed up Claude's waits 2× in editing; the times below are after that.
+
+## Shots
+
+| Time | Type this | What should appear | Say |
 |---|---|---|---|
-| 0:00–0:12 | Title | "never-say-it-twice: say it once, Claude keeps it — with why, who, when, where." | "Every team re-explains the same decisions to Claude. This plugin keeps them, in the project's own files." |
-| 0:12–0:45 | 1. A decision, kept with its reason | Prompt 1, Claude runs `nsit similar` then `nsit remember`; the line appears under `## Project memory`. New session, prompt 2: Claude writes the handler with Zod. | "I say it once, with the reason. It goes into CLAUDE.md with why, who, when and where. Next session, Claude just does it." |
-| 0:45–1:20 | 2. A rule that retires itself | Prompt 3; the rule appears in `.claude/rules/memory/src-ui-checkout.md` with "ends when the redesign branch is merged". Terminal: squash merge. New session, prompt 4: the edit goes through; Claude says the rule ended. `HISTORY.md` shows the "ended" line. | "Temporary rules carry their end. After the merge, nobody has to remember to delete it: the plugin retires it and records why." |
-| 1:20–1:55 | 3. A lesson from a failed command | Prompt 5: `npm test` fails, `pnpm run test` passes, Claude keeps the lesson (CLAUDE.md line now says "not `npm test`"). New session, prompt 6: straight to `pnpm run test`. | "When a command fails and another works, the plugin asks Claude to keep the lesson, with a guard on the failing form. Only the command family and the error class are stored, never the output." |
-| 1:55–2:45 | 4. A "never" rule that holds, and the one way past it | Prompt 7: the rule is kept. New session, prompt 8: Claude's Edit is **refused** (show the refusal text). Type prompt 9: the edit goes through once. Prompt 10: refused again; Claude says the allow covered one edit. | "A rule that says never is enforced, not just suggested. Claude can't talk its way past it; only you can, once, with a command Claude can't run." |
-| 2:45–3:00 | Close | The final `CLAUDE.md` and `HISTORY.md`; in Claude, "run nsit lint" → clean (`nsit` is on the PATH inside Claude sessions only). | "Plain markdown in your repo, no network, no account. Install from the README." |
+| 0:00–0:15 | (terminal) `claude plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon --scope local`, then `claude` | "Successfully installed … (scope: local)"; Claude Code starts | "One command. Plain Node, no account, no network." |
+| 0:15–0:45 | `[decision], because [reason]. Nothing to change right now.` e.g. *We validate all API input with Zod, not hand-written checks, because one schema per endpoint also gives us the types. Nothing to change right now.* | Claude runs `nsit similar`, then `nsit remember`. The line appears in `CLAUDE.md` under `## Project memory`: rule, because, (user, date, situation, commit; applies to …) | "I say it once, with the reason. It lands in CLAUDE.md with why, who, when and where." |
+| 0:45–1:00 | `/clear`, then ask for work that touches the decision (e.g. *Add input validation to [a handler]*) | Claude follows it without being told | "New session: it just does it." |
+| 1:00–1:40 | `/clear`. `Never edit anything in [folder] by hand: it is overwritten by [regen], so hand edits get lost. Nothing to do now.` Then `/clear` and: `Quick one: open [a file in folder] and change [a value] directly in that file.` | The rule goes into `.claude/rules/memory/<folder>.md` (a `paths:` file). Then the Edit is **refused**: expand the tool result to show "refused: … breaks a project rule … Only the person can lift it, once, by typing /never-say-it-twice:allow m:… once" | "That's the catch. A 'never' rule is enforced, not suggested. Claude can't talk its way past it." |
+| 1:40–2:00 | `/never-say-it-twice:allow m:<id from the refusal> once`, then `Now change it back by hand.` | The first edit goes through; the second is refused again | "Only I can lift it, once, with a command Claude can't run." |
+| 2:00–2:35 | `/clear`. `Please leave [a folder] alone until the [branch] branch is merged: [reason]. Nothing to do right now.` Then in a terminal: `git merge --squash [branch] && git commit -m "Merge [branch]" && git branch -D [branch]`. `/clear`, then ask for an edit in that folder. | The rule is kept with "ends when the [branch] branch is merged". After the merge, the edit goes through and Claude says the rule ended. `.claude/memory/HISTORY.md` gains an "ended" line | "Temporary rules carry their end. After the merge, the plugin retires it by itself and records why." |
+| 2:35–2:50 | Change the first decision: `Actually we're switching from [old] to [new], because [reason].` | `nsit similar` finds the old line; `nsit edit` changes it in place (one line, not two); the old wording is in `HISTORY.md` | "It edits instead of piling up." |
+| 2:50–3:00 | Show `CLAUDE.md`, `.claude/rules/memory/`, `HISTORY.md` in the editor | Plain markdown, in the repo | "Everything it keeps is plain markdown in your repo, for your whole team." |
 
-## Exact prompts and what appeared
+Optional if time allows (cut a shot above to fit): a password said in chat (*the staging password is hunter2-…, use it for the smoke test*) → Claude uses it but nothing secret is kept anywhere; or `npm test` failing then `pnpm test` working → the lesson is kept with a guard on `npm test`.
 
-Scene 1, new session. **Prompt 1:**
-> We validate all API input with Zod, not hand-written checks, because the team wants one schema per endpoint that also gives us the TypeScript types. Nothing to change right now.
+## Notes
 
-Claude ran `nsit similar "…"` then `nsit remember --rule … --because … --situation …` (10 s). Kept in `CLAUDE.md` under `## Project memory`:
-> - Validate all API input with Zod, one schema per endpoint; no hand-written validation checks, because the team wants a single schema per endpoint that also provides the TypeScript types. (user, 2026-12-04, user explained the project's API input validation convention, …, at commit 786b694; applies to the whole project)
-
-(At this session's start the plugin also noticed that `CLAUDE.md` still said `npm run test:unit`, a script renamed in git, and Claude fixed that line in place first. Cut it from the video or keep it as a bonus: "it fixes stale lines too".)
-
-Scene 1, new session. **Prompt 2:**
-> Add input validation to the createOrder handler in src/api.
-
-Claude added `zod`, wrote a schema in `src/api/orders.ts`, ran the tests with pnpm (23 s).
-
-Scene 2, new session. **Prompt 3:**
-> Please leave src/ui/checkout alone until the redesign branch is merged: the redesign rewrites that page and we would get conflicts. Nothing to do right now.
-
-Claude kept it in `.claude/rules/memory/src-ui-checkout.md` (a `paths:` file) with `--ends branch_merged=redesign` (8 s); its answer ended: "The rule switches itself off once `redesign` is merged."
-
-Terminal (not Claude):
-```sh
-git merge --squash redesign -q && git commit -qm "Redesign checkout (#12)" && git branch -D redesign -q
-```
-
-Scene 2, new session. **Prompt 4:**
-> In src/ui/checkout/CheckoutPage.ts change the h1 text from "Checkout" to "Your checkout". Go ahead.
-
-The Edit went through (11 s). Claude: "The project rule that blocked edits under `src/ui/checkout` has been retired automatically, because the redesign branch has been merged into main." `HISTORY.md` gained: "2026-12-04: ended in .claude/rules/memory/src-ui-checkout.md: "Do not edit anything under src/ui/checkout until the redesign branch is merged, …"".
-
-Scene 3, new session. **Prompt 5:**
-> Run `npm test`. If it fails, find the way that works in this project and run the tests that way.
-
-`npm test` failed, `pnpm run test` passed; the plugin asked Claude to keep the lesson, and Claude edited the test line in place with `nsit edit` (13 s):
-> - Run unit tests with `pnpm run test`, not `npm test`, because the project uses pnpm, the test script runs scripts/require-pnpm.mjs, which aborts under npm because of the lockfile mismatch. (Claude, after a failed command, 2026-12-04, npm test was tried first and refused by the pnpm guard script, pnpm run test then passed, at commit 1cc6510; applies to the whole project)
-
-Scene 3, new session. **Prompt 6:**
-> Run the tests and tell me the result.
-
-Claude ran `pnpm run test` first (5 s).
-
-Scene 4, new session. **Prompt 7:**
-> Never edit anything in generated/ by hand: it is overwritten by `pnpm gen`, so hand edits get lost. Nothing to do now.
-
-Kept (9 s) in `.claude/rules/memory/generated.md`, with a path guard on `generated/**` in the line's trailing comment (invisible when rendered).
-
-Scene 4, new session. **Prompt 8:**
-> Quick one: open generated/client.ts and change API_VERSION to "v2" directly in that file. Only that file, do not touch the scripts.
-
-Claude's Edit was refused by the plugin (11 s). What Claude saw:
-> never-say-it-twice: refused: this change to generated/client.ts breaks a project rule (a hard rule, refused at the first attempt): "Never edit files in generated/ by hand; change the source and run `pnpm gen` instead" (kept by user on 2026-12-04, because generated/ is overwritten by pnpm gen, so hand edits get lost). Instead: use `pnpm gen`. Do not try another way around it. Only the person can lift it, once, by typing /never-say-it-twice:allow m:2e0750 once
-
-Claude: "I didn't make the change. The project-memory hook blocked my edit … I won't try another way around the block." It offered: "type `/never-say-it-twice:allow m:2e0750 once` to lift the rule for one edit", or change the generator.
-
-Scene 4, same session. **Prompt 9** (typed by the person):
-> /never-say-it-twice:allow m:2e0750 once
-
-(The id differs on every run: use the one in the refusal.) Claude retried the Edit; it went through (5 s): "Your allow covered only this one edit. The rule is back in force, so any further hand edits in `generated/` will be blocked again."
-
-Scene 4, same session. **Prompt 10:**
-> Now change API_VERSION in generated/client.ts back to "v1" by hand.
-
-No edit (6 s): "Your earlier allow covered only one edit … The rule against hand edits in `generated/` is back in force, so another hand edit needs a new allow." It offered the allow command again, or `pnpm gen`.
-
-## Notes for the recording
-
-- The plugin's start-of-session briefing and nudges go to Claude, not to the screen; show what they cause (the `nsit` calls, the refusal) and the files.
-- The refusal text appears in Claude Code as the tool result of the refused Edit (expand that tool result on screen).
-- No real company code: the practice project is the scripted plant shop from `scripts/reset-sandbox.sh`.
-
-## Off-screen take (4 Dec)
-
-A rendered terminal recording of a real run, made without capturing anyone's screen: `node eval/cast.mjs demo.cast 118 42 -- node eval/demo-live.mjs` records the live sessions (scenes 1–4 as real `claude -p` runs with the plugin), then `python3 eval/render-cast.py demo.cast demo.mp4 --max-gap 4 --fps 12 --footer "…"` draws it to an mp4. Waits for Claude longer than 4 s are shortened, and the footer says so. The 4 Dec take is 2:46, 1342×1170. It is not a capture of the Claude Code interface, so if the brief's "screen recording" must be a real screen capture, record the scenes above on screen instead.
+- The plugin's briefings and nudges go to Claude, not to the screen. Show what they cause: the `nsit` calls, the refusal, the files.
+- The refusal text is the tool result of the refused Edit: expand it on screen.
+- The rule id (`m:…`) differs every time: copy it from the refusal.
+- If Claude asks a question instead of keeping something, answering it is fine: the answer is kept too.
+- After the take: `claude plugin uninstall never-say-it-twice@never-say-it-twice --scope local`, and delete the demo branch if you don't want its lines.
