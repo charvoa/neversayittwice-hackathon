@@ -2,9 +2,9 @@
 // Git as the ground truth, with a quiet fallback (null) when there is no git or no repo.
 const { execFileSync } = require('node:child_process');
 
-function run(dir, args) {
+function run(dir, args, { timeout = 2000, maxBuffer = 1024 * 1024 } = {}) {
   try {
-    return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000 }).trim();
+    return execFileSync('git', args, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout, maxBuffer }).trim();
   } catch {
     return null;
   }

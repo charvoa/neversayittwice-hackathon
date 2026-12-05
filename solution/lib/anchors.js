@@ -63,18 +63,49 @@ function exists(dir, file, p) {
 }
 
 // A bare path is only an anchor when its first folder is real (so "and/or" is never one).
-function checkable(dir, file, a, memo) {
-  if (a.kind !== 'path') return true;
-  // `Next.js`, `README.md`, `.env`: a word with a dot is a file only if git ever had it.
-  if (a.noslash) {
-    const own = path.dirname(file) === '.' ? a.name : path.dirname(file) + '/' + a.name;
-    const k = 'known:' + own;
-    if (!(k in memo)) memo[k] = !!git.run(dir, ['log', '-1', '--format=%H', '--', a.name, own]);
-    return memo[k];
-  }
-  if (a.ticked) return true;
+function checkable(dir, file, a) {
+  if (a.kind !== 'path' || a.ticked) return true;
   const first = a.name.split('/')[0];
   return fs.existsSync(path.join(dir, first)) || fs.existsSync(path.join(dir, path.dirname(file), first));
+}
+
+// The places a path in an instruction file may mean: from the project root, or from the file's own folder.
+// Paths that leave the repo (../x) are dropped: git refuses the whole call for one of them.
+function places(file, name) {
+  const p = name.replace(/\/$/, '');
+  const own = path.dirname(file);
+  const all = own === '.' || file.startsWith('.claude/') ? [p] : [p, own + '/' + p];
+  return [...new Set(all.map((x) => path.posix.normalize(x)).filter((x) => x !== '.' && x !== '..' && !x.startsWith('../') && !path.posix.isAbsolute(x)))];
+}
+
+// How far back git is asked (commits): enough for any line still worth fixing, and ~0.3 s on a 6,700-commit repo.
+const HISTORY = 5000;
+function range(dir, memo) {
+  if (!('range' in memo)) { const base = git.run(dir, ['rev-list', '--skip=' + HISTORY, '-n', '1', 'HEAD']); memo.range = base ? base + '..HEAD' : 'HEAD'; }
+  return memo.range;
+}
+
+// Which candidate paths git proves were tracked and then deleted or moved away, minus those git ignores now (a
+// tracked file that became a build output is not a stale line). One walk lists every path deleted in recent history;
+// a pathspec per candidate is ten times slower on a deep repo.
+// Without git nothing is proven, so no path is ever reported: a missing path alone is a plan, an example or a
+// file the line asks to create far more often than a stale line (0 of 90 on five real repos).
+function provenGone(dir, cands, memo) {
+  const out = new Map();
+  if (!cands.length) return out;
+  const log = git.run(dir, ['log', '--diff-filter=D', '--no-renames', '--name-only', '--format=', range(dir, memo)], { maxBuffer: 64 * 1024 * 1024 });
+  if (!log) return out;
+  const gone = new Set();
+  for (const g of log.split('\n')) {
+    if (!g) continue;
+    const parts = g.split('/');
+    for (let i = 1; i <= parts.length; i++) gone.add(parts.slice(0, i).join('/'));
+  }
+  const hits = cands.map((c) => ({ c, at: c.places.find((p) => gone.has(p)) })).filter((h) => h.at);
+  if (!hits.length) return out;
+  const ignored = new Set((git.run(dir, ['check-ignore', '--no-index', '--', ...hits.map((h) => h.at)]) || '').split('\n').filter(Boolean));
+  for (const h of hits) if (!ignored.has(h.at)) out.set(h.c, h.at);
+  return out;
 }
 
 // ---- the rename finder ---------------------------------------------------------------------------------
@@ -120,9 +151,9 @@ function scriptFix(dir, a, scripts, pkgFile) {
   return { proven: false, name: null, why: `the ${a.name} script no longer exists in ${pkgFile}` };
 }
 
-function pathFix(dir, a, memo = {}) {
-  const p = a.name.replace(/\/$/, '');
-  if (!('renames' in memo)) memo.renames = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300']);
+function pathFix(dir, a, memo = {}, at = null) {
+  const p = at || a.name.replace(/\/$/, '');
+  if (!('renames' in memo)) memo.renames = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300', range(dir, memo)], { maxBuffer: 16 * 1024 * 1024 });
   const log = memo.renames;
   if (log) {
     let sha = null;
@@ -137,7 +168,7 @@ function pathFix(dir, a, memo = {}) {
       }
     }
   }
-  const del = git.run(dir, ['log', '-1', '--diff-filter=D', '--format=%H', '--', p]);
+  const del = git.run(dir, ['log', '-1', '--diff-filter=D', '--format=%H', range(dir, memo), '--', ':(literal)' + p]);
   if (del) return { name: null, why: `${p} was deleted at commit ${short(del)}` };
   return { name: null, why: `${p} does not exist` };
 }
@@ -163,22 +194,38 @@ function stale(dir, max = Infinity) {
   const memo = {};
   const make = makeTargets(dir);
   const out = [];
+  // Pass 1: every line's missing anchors; missing paths wait for one batched git proof.
+  const rows = [];
+  const cands = [];
   for (const e of store.entries(dir)) {
     const text = e.id ? lines.visible(e.text) : e.text;
     const { file: pkgFile, pkg } = nearestPkg(dir, e.file, memo);
     const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
-    for (const a of extract(text.replace(/\(([^()]*)\)\s*$/, ''))) {
-      let missing = false;
-      if (a.kind === 'script') missing = !!scripts && scripts[a.name] == null;
-      else if (a.kind === 'make') missing = !!make && !make.has(a.name);
-      else if (a.kind === 'path') missing = checkable(dir, e.file, a, memo) && !exists(dir, e.file, a.name);
-      if (!missing) continue;
+    const missing = [];
+    const body = text.replace(/\(([^()]*)\)\s*$/, '');
+    for (const a of extract(body)) {
+      if (a.kind === 'path' && require('./guard').bansCreating(body, Math.max(0, body.indexOf(a.raw)))) continue;
+      if (a.kind === 'script' && scripts && scripts[a.name] == null) missing.push({ a });
+      else if (a.kind === 'make' && make && !make.has(a.name)) missing.push({ a });
+      else if (a.kind === 'path' && checkable(dir, e.file, a) && !exists(dir, e.file, a.name)) {
+        const c = { a, places: places(e.file, a.name) };
+        if (c.places.length) { cands.push(c); missing.push(c); }
+      }
+    }
+    if (missing.length) rows.push({ e, pkgFile, pkg, scripts, missing });
+  }
+  const proven = provenGone(dir, cands, memo);
+  // Pass 2: findings in file order, one per line.
+  for (const { e, pkgFile, pkg, scripts, missing } of rows) {
+    for (const c of missing) {
+      const a = c.a;
+      if (a.kind === 'path' && !proven.has(c)) continue;
       let f;
       if (a.kind === 'script') {
         f = scriptFix(dir, a, scripts, pkgFile);
         if (a.implicit && !f.proven) continue; // `pnpm tsc`: a binary, not a missing script
       } else if (a.kind === 'make') f = { name: null, why: `make target ${a.name} no longer exists in the Makefile` };
-      else f = pathFix(dir, a, memo);
+      else f = pathFix(dir, a, memo, proven.get(c));
       let to = f.name == null ? null : (a.kind === 'path' ? f.name : a.raw.replace(a.name, f.name));
       const pm = pkg && typeof pkg.packageManager === 'string' ? /^(npm|pnpm|yarn|bun)@/.exec(pkg.packageManager) : null;
       if (to && a.kind === 'script' && pm && pm[1] !== a.runner) {

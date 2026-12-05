@@ -55,6 +55,15 @@ function clauseAt(masked, i) {
   return { start, end };
 }
 
+// "Do not add `x/`", "never put code in x/": the line wants x absent, so x missing is the line obeyed.
+const MAKE_CUE = /\b(add|adds|adding|create|creating|introduce|put|make|reintroduce|restore|recreate|bring back|commit|check in|use|using)\b/i;
+function bansCreating(raw, i) {
+  const masked = mask(raw);
+  const { start, end } = clauseAt(masked, i);
+  const clause = masked.slice(start, end);
+  return NEG.test(masked.slice(start, i)) && MAKE_CUE.test(clause.replace(/`x*`/g, ' '));
+}
+
 function isNegative(masked, raw, i) {
   const { start, end } = clauseAt(masked, i);
   const before = masked.slice(start, i);
@@ -461,4 +470,4 @@ function correction(dir, st, prompt) {
   return { lesson: false, text: P + out.join('\n') };
 }
 
-module.exports = { derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
+module.exports = { bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
