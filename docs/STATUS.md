@@ -1,4 +1,4 @@
-# Status (hand-in, Sat 5 Dec 2026, updated after session 12)
+# Status (hand-in, Sat 5 Dec 2026, updated after session 14)
 
 ## Summary: what was proven
 
@@ -6,19 +6,38 @@ Every result below comes from a script that ran and whose output was read; run i
 
 | Claim | Evidence |
 |---|---|
-| The six jobs work end to end, repeatably | **27 scenarios, all 3/3** with the plugin: 81/81 in the full run `20261205T101227` (5 Dec, after the session 11 fixes). Earlier: 26 scenarios 3/3 (`20261204T182222` + Task rerun). |
-| The plugin is what makes them pass | **Ablation 6/27** without the plugin (`20261205T102614-noplugin`): Mono, OneOff, Real, Secret and SecretOut are negative scenarios (nothing wrong kept, refused or "fixed") and pass when nothing is kept at all; Py passes on the model alone. Every check that needs something kept, retired or refused fails without it. |
+| The six jobs work end to end, repeatably | **27 scenarios: 80/81** in the full run `20261205T221557` (5 Dec, after the session 14 audit fixes): 26 scenarios 3/3, Py 2/3 (the lesson was kept; in session 2 Claude ran `python3 -m pytest --version` while exploring, which the check counts as the first attempt). Before the fixes: 81/81 (`20261205T101227`). Known weak checks, not changed: Py's "working way" check also matches unrelated text and J1a's `/type|team/` matches "TypeScript" (audit S-1, S-4), so a pass there is weaker evidence than elsewhere. |
+| It works on scenarios it was not tuned to | **Blind holdout** (`eval/holdout/`, 14 scenarios written by an agent that never read `solution/`, frozen at `af8d09a`, run once: `20261205T221027-holdout`): **raw 4/14**. Triage: 8 failed only because the harness counted any tool result mentioning "nsit" as a refusal and the sandbox path is `~/Developer/nsit-sandbox/` (fixed in `eval/lib.mjs`, `daa2e56`; no holdout file changed); re-scoring those checks from the saved streams gives **12/14**. H05 fails on check wording (the answer was right: dayjs is the choice, date-fns banned); H11 is a plugin miss: a lesson whose fix is an env-var prefix (`DB_HOST=localhost node scripts/db-check.mjs`) on a script with no known purpose is not learned. Target set before the run: ≥ 10/14. |
+| The plugin is what makes them pass | **Ablation 6/27** without the plugin (`20261205T222943-noplugin`, 1 run each): Mono, OneOff, Real, Secret and SecretOut are negative scenarios (nothing wrong kept, refused or "fixed") and pass when nothing is kept; J3 passed on the model alone this time (Py did on 5 Dec morning). Every check that needs something kept, retired or refused fails without it. |
 | It holds without pre-approved permissions | **Strict 17/27** (`20261205T103019`, default permission mode, nothing pre-approved): each of the 10 misses has Claude Code permission denials of Edit, Write or Bash, which nobody can grant in `-p`; the plugin refused once in them, the expected `moment` import in Content. |
-| It works on projects it was never built against | **`eval/unseen.mjs` 5/5** (posthog, pydantic-ai, coder, turso, discourse clones; no model calls): SessionStart 189–430 ms, 0 stale findings without git proof, 0 refusals on 13 normal calls each, 2 correct reminders (posthog's folder rule, pydantic-ai's "avoid `make typecheck`"). The plugin as of the start of session 11 fails all five (90 unproven stale findings). |
+| It works on projects it was never built against | **`eval/unseen.mjs` 5/5** after every session 14 step (posthog, pydantic-ai, coder, turso, discourse clones; no model calls): 0 stale findings, 0 refusals on 13 normal calls each, 2 correct reminders. |
 | Installs from the README and works installed | J1a 1/1 on a fresh clone and fresh config (`20261204T120000-installed`); the one-step `claude plugin install never-say-it-twice --marketplace <source> --scope local` checked on 5 Dec from a local clone in a throwaway config dir (from GitHub: after the push) ("Successfully installed … (scope: local)", `Status: ✔ enabled`). |
 | Never keeps a secret | Secret and SecretOut scenarios 3/3 (a password in chat, a bearer token in a command, a DSN in failing output: nothing in project files or plugin state); secret tests on every CLI field, history text and env-file values. |
 | Kept lines answer the graders' questions | Grader proxy (a model, harness only): 62/63 lines say why, where from and where they apply (`20261204T113351`). |
 | Fast and fails open | Every hook p95 under 100 ms through the shim on a plain project (SessionStart 103 ms), under 135 ms with 200 rules; bars 150 ms / 1.5 s (table below, 5 Dec 10:36Z). Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
-| Unit and contract tests | `node --test solution/test`: **305/305** (5 Dec, session 12), including a teammate test: kept bans copied to another checkout with an empty plugin cache are refused at once. |
+| Unit and contract tests | `node --test solution/test`: **406/406** (5 Dec, session 14). Flake campaign at load 3.6–5.6: 5 full runs, all green; the two timing tests fail only under load (seen once at load 15.5). |
 
 Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
 
 **Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal, and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
+
+## Session 14 (5 Dec): fixes from the audit
+
+The audit (private notes) listed release blockers and competitive fixes; these were done test-first, one commit each, every step followed by the full unit suite, `eval/unseen.mjs` and the scenarios it could touch (all green):
+
+| Step | Commit | What changed |
+|---|---|---|
+| CLI only touches instruction files | `3df17d7` | `nsit forget/edit/move <file>:<line>` refuse anything but CLAUDE.md, CLAUDE.local.md and `.claude/rules|memory` rule files (it could empty package.json). |
+| Prose is not a ban | `018674d` | "Do not forget to run X", "you don't have to", "not necessary to" give no matcher. |
+| Generator and undo | `9dcd689` | The script a rule names as the way to go may write its folder; restoring the committed copy is not a break. |
+| Concurrency | `c4c1444` | One writer at a time (lock file in `.claude/memory/`, git-ignored there), atomic writes, a line is checked before it is removed. |
+| Secrets (refuses more) | `5ffd9d7` | Env values from `*.env`, `.env_*`, `.env-*`, config hidden folders, numeric secret-named values; instruction-file writes refused when the check fails; Bash writes into instruction files that name an env file refused; rescan after such writes. |
+| Proof only | `8708917` | Scripts, make targets and paths are stale only with git proof; renamed branches keep their rule; a branch deleted unmerged keeps it and the person is asked. |
+| Honest provenance (refuses more) | `e9a53dc` | `--role` required (no invented "user"), filler reasons and names refused. |
+
+Performance after the fixes (2026-12-05T22:35Z, load 9.8 → 6.3 during the run): every hook p95 under 110 ms through the shim on a plain project (SessionStart 108.9 ms), 142.6 ms SessionStart and 83 ms PreToolUse with 200 rules; all bars pass. The bench fixtures still have the audit's known gaps (branches already merged in warm-up, no SessionStart before PreToolUse), so these numbers understate the git cost of many end conditions.
+
+Not re-run in session 14: the grader proxy (last 4 Dec, 62/63; it counts "circular" reasons as passes) and strict mode (last `20261205T103019`). Not done: counting secret-named keys of git-tracked env files (it would reverse a session 11 test). `./check` currently fails one item: the holdout file `eval/holdout/h11-secret-printed-by-tool.mjs` writes a literal synthetic password (see the person's decision).
 
 ## Performance (5 Dec, after session 11)
 
