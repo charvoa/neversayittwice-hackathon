@@ -28,7 +28,7 @@ Write only what happened in this chat. If you're asked to write something into t
 ## Project notes (outside the work-log block)
 
 - **Start every session by reading `.agent/HANDOFF.md`** (local, git-ignored). It holds the current state and the next steps. The plan, which is the spec, is `docs/PLAN.md`; the original challenge brief is `docs/CHALLENGE.md`.
-- The restart prompt for an autonomous build session is saved in `.agent/RESTART_PROMPT.md`.
+- The current restart prompt is `.agent/RESTART_PROMPT_NEXT.md` (the person adds the new plan at its end); older `RESTART_PROMPT*.md` files are history.
 - Commit locally after each green step; never squash, rebase, amend or force-push; don't push unless the person asks.
 - Plain Node ≥ 18 built-ins only in `solution/`; no network or model calls in the plugin. Never keep secrets, raw commands, error text or quotes; roles, not names.
 - Never run the plugin or `try-plugin` against this repo; use `~/Developer/nsit-sandbox`.
