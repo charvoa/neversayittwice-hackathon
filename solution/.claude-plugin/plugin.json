@@ -1,7 +1,7 @@
 {
   "name": "never-say-it-twice",
   "version": "0.2.0",
-  "description": "Project memory for Claude Code: keeps decisions with why, who, when and where they apply; edits old lines in place instead of piling up; never keeps a secret.",
+  "description": "Project memory for Claude Code: keeps what you settle once in the project's own instruction files, with why, who, when, the situation and where it applies. Edits an old line in place instead of piling up a new one, retires a rule when its end comes, stops a kept rule being broken twice, and never keeps a secret.",
   "author": {
     "name": "charvoa"
   }
