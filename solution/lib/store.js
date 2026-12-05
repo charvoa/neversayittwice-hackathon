@@ -17,24 +17,44 @@ function rel(dir, abs) {
   return path.relative(dir, abs).split(path.sep).join('/');
 }
 
+const NAMES = new Set(['CLAUDE.md', 'CLAUDE.local.md']);
+
+// CLAUDE.md files git tracks (16 ms on posthog; asking git for untracked files too costs 350 ms there, on every hook).
+// null when there is no git or no repo.
+function gitTracked(dir) {
+  let t;
+  try {
+    t = require('node:child_process').execFileSync('git', ['ls-files', '-z', '--', '*CLAUDE.md', '*CLAUDE.local.md'],
+      { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 3000, maxBuffer: 16 * 1024 * 1024 });
+  } catch { return null; }
+  return t.split('\0').filter((f) => f && NAMES.has(path.posix.basename(f)) && !f.startsWith('.claude/') &&
+    !f.split('/').slice(0, -1).some((d) => SKIP_DIRS.has(d)));
+}
+
+// Every CLAUDE.md / CLAUDE.local.md: the ones git tracks, then a breadth-first walk (shallow folders first) for new or
+// ignored ones, and each found file's CLAUDE.local.md sibling (usually git-ignored, still loaded by Claude Code).
+// The walk is capped (folders visited) so a huge repo can't stall a hook; with git it only has to catch new files.
 function instructionFiles(dir) {
-  const out = [];
-  let budget = 3000; // directories visited, so a huge repo can't stall a hook
-  const walk = (d, depth) => {
-    if (depth > 8 || budget-- <= 0) return;
+  const tracked = gitTracked(dir);
+  const found = new Set(tracked || []);
+  let budget = tracked ? 300 : 3000;
+  const queue = [[dir, 0]];
+  while (queue.length && budget-- > 0) {
+    const [d, depth] = queue.shift();
     let list;
-    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { return; }
+    try { list = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
     for (const e of list) {
-      const p = path.join(d, e.name);
       if (e.isDirectory()) {
-        if (SKIP_DIRS.has(e.name)) continue;
-        if (e.name === '.claude' && d === dir) continue; // handled below
-        if (e.name.startsWith('.') && e.name !== '.claude') continue;
-        walk(p, depth + 1);
-      } else if (e.name === 'CLAUDE.md' || e.name === 'CLAUDE.local.md') out.push(rel(dir, p));
+        if (SKIP_DIRS.has(e.name) || e.name.startsWith('.') || depth >= 8) continue; // .claude is read below
+        queue.push([path.join(d, e.name), depth + 1]);
+      } else if (NAMES.has(e.name)) found.add(rel(dir, path.join(d, e.name)));
     }
-  };
-  walk(dir, 0);
+  }
+  for (const f of [...found]) {
+    const local = path.posix.join(path.posix.dirname(f), 'CLAUDE.local.md');
+    if (!found.has(local) && fs.existsSync(path.join(dir, local))) found.add(local);
+  }
+  const out = [...found];
   const mdUnder = (sub, recursive) => {
     const base = path.join(dir, sub);
     const go = (d) => {
