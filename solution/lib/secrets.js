@@ -100,19 +100,42 @@ function envFiles(projectDir) {
   return out;
 }
 
+// Env files git tracks hold shared dev defaults (posthog: POSTGRES_USER=posthog), not secrets.
+function untracked(projectDir, files) {
+  if (!files.length) return files;
+  let tracked = '';
+  try {
+    tracked = require('node:child_process').execFileSync('git', ['ls-files', '-z', '--', ...files.map((f) => path.relative(projectDir, f))],
+      { cwd: projectDir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 2000 });
+  } catch { return files; } // no git, or not a repo: nothing is tracked
+  const set = new Set(tracked.split('\0').filter(Boolean).map((r) => path.join(projectDir, r)));
+  return files.filter((f) => !set.has(f));
+}
+
+const SECRET_KEY = /(PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIALS?|AUTH)(_?\d+)?$/;
+// A value worth hiding: a secret-named key's value (a weak password is still one), or a value that looks like a key.
+// Never plain words, a URL with no credentials in it, a path, or the project folder's own name.
+function secretValue(key, v, folder) {
+  if (v.length < 6 || isReference(v) || /^\d+$/.test(v) || /^(true|false|null|localhost)$/i.test(v)) return false;
+  if (v.toLowerCase() === folder) return false;
+  if (/^[a-z][a-z0-9+.-]*:\/\/[^@\s]*$/i.test(v) || /^(\.{0,2}|~)\//.test(v)) return false;
+  if (SECRET_KEY.test(key)) return true;
+  if (v.length < 8) return false;
+  return !/^[A-Za-z]+(?:[._-][A-Za-z0-9]+)*$/.test(v); // words joined by - _ . (plantshop-web, eu-west-1)
+}
+
 const envCache = new Map();
 function envValues(projectDir) {
   if (!projectDir) return [];
   if (envCache.has(projectDir)) return envCache.get(projectDir);
   const vals = [];
-  for (const f of envFiles(projectDir)) {
+  const folder = path.basename(projectDir).toLowerCase();
+  for (const f of untracked(projectDir, envFiles(projectDir))) {
     let text = '';
     try { if (fs.statSync(f).size > 256 * 1024) continue; text = fs.readFileSync(f, 'utf8'); } catch { continue; }
     for (const line of text.split('\n')) {
-      const m = /^\s*(?:export\s+)?[A-Za-z_][A-Za-z0-9_]*\s*=\s*["']?(.*?)["']?\s*$/.exec(line);
-      if (!m) continue;
-      const v = m[1];
-      if (v.length >= 6 && !/^\d+$/.test(v) && !/^(true|false|null|localhost)$/i.test(v) && !isReference(v)) vals.push(v);
+      const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*["']?(.*?)["']?\s*$/.exec(line);
+      if (m && secretValue(m[1].toUpperCase(), m[2], folder)) vals.push(m[2]);
     }
   }
   envCache.set(projectDir, vals);
