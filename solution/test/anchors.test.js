@@ -58,13 +58,11 @@ test('a renamed package script: the line, the missing anchor and its replacement
   assert.equal(s[0].fix.text, '- Run unit tests with `npm run test`.');
 });
 
-test('no git: the missing script is reported, with no guessed replacement', () => {
+// Session 14 (audit G-5): with no git there is no proof the script was ever there, so nothing is reported.
+test('no git: a missing script is not reported (no proof it ever existed)', () => {
   const dir = project({ withGit: false });
   put(dir, 'package.json', pkg({ test: 'node --test' }));
-  const s = anchors.stale(dir);
-  assert.equal(s.length, 1);
-  assert.equal(s[0].fix.to, null, 'a close name is a guess, not a proof');
-  assert.match(s[0].fix.why, /no longer exists/);
+  assert.deepEqual(anchors.stale(dir), []);
 });
 
 test('a renamed and a deleted path are found through git', () => {

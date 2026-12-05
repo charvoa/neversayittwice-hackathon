@@ -17,13 +17,23 @@ function endedText(ended) {
     ended.map((e) => `- "${e.rule}" (was in ${e.file}): ${e.why}`).join('\n');
 }
 
+// Rules the plugin cannot end on its own (decision 5b): Claude asks the person, once per rule.
+function askText(asks, st) {
+  st.asked = st.asked && typeof st.asked === 'object' ? st.asked : {};
+  const fresh = asks.filter((a) => !st.asked[a.id]);
+  if (!fresh.length) return null;
+  for (const a of fresh) st.asked[a.id] = Date.now();
+  return 'never-say-it-twice: the plugin kept these rules because their end cannot be proven; ask the person in one line whether each ' +
+    'still applies. If not, run `nsit forget m:<id> --why "<what they said>"`; if it does, leave it:\n' +
+    fresh.map((a) => `- "${a.rule}" (m:${a.id}, ${a.file}): ${a.why}`).join('\n');
+}
+
 function sweep(dir, st) {
   st.sweptAt = Date.now();
-  const ended = conditions.sweep(dir).map((e) => {
-    const p = lines.parse(e.text || '');
-    return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') };
-  });
-  return endedText(ended);
+  const named = (e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; };
+  const asks = [];
+  const ended = conditions.sweep(dir, { asks }).map(named);
+  return [endedText(ended), askText(asks.map(named), st)].filter(Boolean).join('\n\n') || null;
 }
 
 function sweepIfDue(dir, st) {

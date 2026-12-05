@@ -151,7 +151,28 @@ function scriptFix(dir, a, scripts, pkgFile) {
   return { proven: false, name: null, why: `the ${a.name} script no longer exists in ${pkgFile}` };
 }
 
-function pathFix(dir, a, memo = {}, at = null) {
+// A make target git shows was in the Makefile and was then taken out (audit G-5); anything else is no proof.
+function makeFix(dir, a) {
+  const c = git.run(dir, ['log', '-1', '--format=%H', `-S${a.name}:`, '--', 'Makefile']);
+  if (c) {
+    const had = (rev) => { const t = git.run(dir, ['show', `${rev}:Makefile`]); return t != null && new RegExp('^' + a.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*:(?!=)', 'm').test(t); };
+    if (had(`${c}^`) && !had(c)) return { proven: true, name: null, why: `make target ${a.name} was removed from the Makefile at commit ${short(c)}` };
+  }
+  return { proven: false, name: null, why: `make target ${a.name} is not in the Makefile` };
+}
+
+// A rename's destination, followed while it is itself gone (a -> b -> c): the current name, or null (audit G-4).
+function pathFix(dir, a, memo = {}, at = null, depth = 0) {
+  const f = pathFixOnce(dir, a, memo, at);
+  if (f.name == null) return f;
+  const dest = f.name.replace(/\/$/, '');
+  if (fs.existsSync(path.join(dir, dest))) return f;
+  if (depth >= 5) return { name: null, why: f.why };
+  const next = pathFix(dir, a, memo, dest, depth + 1);
+  return { ...next, why: `${f.why}; ${next.why}` };
+}
+
+function pathFixOnce(dir, a, memo = {}, at = null) {
   const p = at || a.name.replace(/\/$/, '');
   if (!('renames' in memo)) memo.renames = git.run(dir, ['log', '-M', '--diff-filter=R', '--name-status', '--format=%H', '-n', '300', range(dir, memo)], { maxBuffer: 16 * 1024 * 1024 });
   const log = memo.renames;
@@ -223,8 +244,13 @@ function stale(dir, max = Infinity) {
       let f;
       if (a.kind === 'script') {
         f = scriptFix(dir, a, scripts, pkgFile);
-        if (a.implicit && !f.proven) continue; // `pnpm tsc`: a binary, not a missing script
-      } else if (a.kind === 'make') f = { name: null, why: `make target ${a.name} no longer exists in the Makefile` };
+        // Only what git shows was there (audit G-5): `pnpm tsc` is a binary; `npm run x` with no history may be another
+        // package's script, a typo, or never added; none of them is "no longer exists".
+        if (!f.proven) continue;
+      } else if (a.kind === 'make') {
+        f = makeFix(dir, a);
+        if (!f.proven) continue;
+      }
       else f = pathFix(dir, a, memo, proven.get(c));
       let to = f.name == null ? null : (a.kind === 'path' ? f.name : a.raw.replace(a.name, f.name));
       const pm = pkg && typeof pkg.packageManager === 'string' ? /^(npm|pnpm|yarn|bun)@/.exec(pkg.packageManager) : null;

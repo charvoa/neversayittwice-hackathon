@@ -204,9 +204,16 @@ function branchMerged(dir, ends, since, m) {
   }
   const c = grepMain(dir, ends.value, since, main);
   if (c) return { met: true, why: `the ${ends.value} branch is gone and commit ${c} on ${main} names it (squash merge)` };
-  // Deleted only when its last commit is still here and no ref points at it; an unreachable tip (single-branch or
-  // shallow clone, another machine) says nothing.
-  if (ends.tip && old && !shallow(dir, m)) return { met: true, why: `the ${ends.value} branch was deleted, so it will not be merged any more` };
+  // Its last commit is still here. On another branch or tag (renamed, copied, pushed elsewhere): the work goes on, so
+  // the rule stays (audit G-1). On no ref at all: deleted without being merged. That is not proof the condition is
+  // met, so the rule stays and the person is asked (decision 5b). An unreachable tip (single-branch or shallow clone,
+  // another machine) says nothing.
+  if (ends.tip && old && !shallow(dir, m)) {
+    const refs = (git.run(dir, ['for-each-ref', '--contains', old, '--format=%(refname:short)', 'refs/heads', 'refs/remotes', 'refs/tags']) || '')
+      .split('\n').map((r) => r.trim()).filter((r) => r && r !== main && !/\/HEAD$/.test(r) && r !== 'origin/' + main);
+    if (refs.length) return { met: false, why: `the ${ends.value} work is still on ${refs[0]}` };
+    return { met: false, ask: true, why: `the ${ends.value} branch was deleted without being merged into ${main}` };
+  }
   if (ends.tip && !old) return { met: null, why: `the ${ends.value} branch cannot be seen from this clone` };
   return { met: false, why: '' };
 }
@@ -269,7 +276,8 @@ function endsOf(text) {
 }
 
 // Retire every met rule: remove the line, write HISTORY.md, drop a scoped file left with no rule. Returns what ended.
-function sweep(dir) {
+// asks: when given, rules whose end cannot be decided without the person (a branch deleted unmerged) are added to it.
+function sweep(dir, { asks } = {}) {
   const ended = [];
   const m = {};
   for (const e of store.entries(dir)) {
@@ -280,6 +288,7 @@ function sweep(dir) {
     const since = p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null;
     const key = `r:${ends.kind}=${ends.value}@${ends.tip || ''}@${since || ''}`;
     const r = memo(m, key, () => evaluate(dir, ends, { since, memo: m }));
+    if (r.ask && asks) asks.push({ id: e.id, file: e.file, text: e.text, visible: lines.visible(e.text), why: r.why });
     if (r.met !== true) continue;
     try {
       store.forget(dir, `m:${e.id}`, { why: `its end condition was met: ${r.why}` });

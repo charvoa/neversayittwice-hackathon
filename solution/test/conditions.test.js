@@ -82,12 +82,14 @@ test('branch_merged: met after a squash merge and the branch deleted', () => {
   assert.equal(cond.evaluate(dir, { kind: 'branch_merged', value: 'redesign' }, { since: today() }).met, true);
 });
 
-test('branch_merged: a deleted, never-merged branch ends the rule (it will not merge any more)', () => {
+// Session 14, decision 5b: deleted unmerged is not proof the condition is met; the rule stays and the person is asked.
+test('branch_merged: a deleted, never-merged branch keeps the rule and asks the person', () => {
   const dir = repo();
   const v = cond.validate(dir, { kind: 'branch_merged', value: 'redesign' });
   git(dir, 'branch', '-qD', 'redesign');
   const r = cond.evaluate(dir, v.ends, { since: today() });
-  assert.equal(r.met, true);
+  assert.notEqual(r.met, true);
+  assert.equal(r.ask, true);
   assert.match(r.why, /deleted/);
 });
 

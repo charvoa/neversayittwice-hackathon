@@ -44,11 +44,10 @@ test('a `pnpm X` that git shows was a script and was renamed is still found', ()
   assert.equal(s[0].fix.to, 'pnpm test:all');
 });
 
-test('a missing make target is reported with no guessed replacement', () => {
+// Session 14 (audit G-5): a target git never showed is not reported; one git shows was removed is (proof-p14.test.js).
+test('a make target that git never showed is not reported as missing', () => {
   const dir = project('# app\n\n- Deploy with `make deploy-prod`.\n', { Makefile: 'deploy:\n\techo deploy\n' });
-  const s = anchors.stale(dir);
-  assert.equal(s.length, 1);
-  assert.equal(s[0].fix.to, null);
+  assert.deepEqual(anchors.stale(dir), []);
 });
 
 test('a nested CLAUDE.md uses the nearest package.json', () => {
