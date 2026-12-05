@@ -13,8 +13,8 @@ const SW = require('./shellwrites');
 
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
-  nsit remember --rule R --because B --situation S [--role user] [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
-  nsit edit <m:id | file:line> --rule R --because B --situation S [--role user] [--ends kind=value|none] [--why W]
+  nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
+  nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
               file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
       --blocks "<command>" / --blocks-path "<glob>": a command or files the rule rules out; the plugin reminds, then refuses,
@@ -116,12 +116,22 @@ function taskFor(opt, keepTask) {
   return t;
 }
 
+// Provenance that says nothing (audit B-5): who asked instead of why, or no content at all.
+const FILLER_BECAUSE = /^(?:(?:the\s+)?(?:user|person|team|client|boss|they|he|she|we|you)\s+(?:said\s+so|said|asked(?:\s+for\s+it)?|wants?(?:\s+it)?|requested(?:\s+it)?|decided(?:\s+so)?|prefers?(?:\s+it)?|told\s+(?:me|us)(?:\s+so)?)|as\s+(?:requested|asked|instructed|told|agreed|decided)|(?:it'?s|it\s+is|this\s+is)\s+(?:better|best|good|nicer|cleaner|preferred|required|the\s+rule|the\s+convention)|n\/?a|none|no\s+reason|tbd|todo|unknown|-+|\.+)\.?$/i;
+const FILLER_SITUATION = /^(?:n\/?a|none|unknown|tbd|todo|-+|\.+|no\s+situation)\.?$/i;
+// A capitalised name after citing / per / from / by / via (not a role word or a tool): "user, citing Marie".
+const ROLE_WORDS = new Set(['Claude', 'Git', 'GitHub', 'GitLab', 'Slack', 'Jira', 'Linear', 'Notion', 'Confluence', 'README', 'The', 'A', 'An', 'Product', 'Tech', 'Engineering', 'Security', 'Design', 'Legal', 'Data', 'Ops', 'Platform', 'Support']);
+function namedInRole(role) {
+  for (const m of String(role).matchAll(/\b(?:citing|per|from|by|via|according to|for|on behalf of|with)\s+([A-Z][a-z]+)\b/g)) if (!ROLE_WORDS.has(m[1])) return true;
+  return false;
+}
+
 function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
     rule: str(opt.rule),
     because: str(opt.because),
-    role: str(opt.role) || keepRole || 'user',
+    role: str(opt.role) || keepRole || '', // never invented (audit B-5): asked for below when unknown
     date: store.today(),
     situation: str(opt.situation),
     scope: str(opt.scope) || (paths ? paths.join(', ') : 'the whole project'),
@@ -134,12 +144,15 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   if (guard) l.guard = guard;
   const task = taskFor(opt, keepTask);
   if (task) l.task = task;
-  const miss = lines.missing(l);
-  if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
-  if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
   const all = [l.rule, l.because, l.situation, l.scope, l.role, str(opt.why), str(opt.blocks), str(opt['blocks-path']), str(opt['blocks-import']), str(opt['blocks-code']), str(opt.when), str(opt['when-path']), str(opt.ends), str(opt.paths)].join('\n');
   const sec = findSecrets(all, { projectDir: dir });
   if (sec.length) fail(2, `refused: the text contains what looks like a credential (${[...new Set(sec.map((s) => s.kind))].join(', ')}). Nothing secret is ever kept. Rewrite it without the value, e.g. "the staging password (kept outside the repo)".`);
+  const miss = lines.missing(l).filter((k) => k !== 'role'); // the role has its own message below
+  if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
+  if (!l.role) fail(2, 'refused: missing --role: who this line comes from, as a role: "user" when the person said or decided it ("user, citing the tech lead" when they pass on someone\'s call), "Claude, after a failed command" for your own lesson, "Claude, from the git history" for a fix after a rename.');
+  if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role) || namedInRole(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
+  if (FILLER_BECAUSE.test(l.because.replace(/^because\s+/i, '').trim()) || /^because\.?$/i.test(l.because.trim())) fail(2, 'refused: --because must give the reason itself (what makes the rule right here, e.g. "the lockfile is pnpm\'s"), not who asked or a filler. If there is no reason, ask the person.');
+  if (FILLER_SITUATION.test(l.situation.trim())) fail(2, 'refused: --situation must say what was happening when this came up (e.g. "while adding the checkout API").');
   return { l, paths, text: lines.format(l) };
 }
 
@@ -218,7 +231,7 @@ function cmdEdit(pos, opt, out) {
     fail(2, `refused: the new line still names ${gone.anchor.name}, which is out of date (${gone.fix.why}). Say what holds now in --rule and --because; ` +
       'the old name goes to HISTORY.md by itself (you may mention it in --why).');
   }
-  const r = store.replace(dir, ref, text, { why: str(opt.why) || 'changed by the user' });
+  const r = store.replace(dir, ref, text, { why: str(opt.why) || 'reworded (no reason given)' });
   out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}` + guardNote(l));
   return 0;
 }

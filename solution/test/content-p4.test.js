@@ -163,7 +163,7 @@ test('nsit remember writes import: / code: matchers, and --blocks-import / --blo
   process.env.NSIT_TODAY = '2026-12-04';
   try {
     const out = [];
-    assert.equal(main(['remember', '--rule', 'Format dates with date-fns', '--because', 'moment is heavy', '--situation', 'while formatting dates', '--blocks-import', 'moment', '--blocks-code', 'Date.now'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Format dates with date-fns', '--because', 'moment is heavy', '--situation', 'while formatting dates', '--blocks-import', 'moment', '--blocks-code', 'Date.now'], (s) => out.push(s)), 0, out.join('\n'));
     const t = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
     assert.match(t, /import:moment/);
     assert.match(t, /code:Date\.now/);

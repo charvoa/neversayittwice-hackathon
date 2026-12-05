@@ -122,9 +122,9 @@ test('nsit remember --task and --when / --when-path write the trigger; it fires 
   process.env.NSIT_TODAY = '2026-12-04';
   try {
     const out = [];
-    assert.equal(main(['remember', '--rule', 'Post in the team channel first', '--because', 'support must know about downtime', '--situation', 'after a surprise deploy', '--when', 'make deploy'], (s) => out.push(s)), 0, out.join('\n'));
-    assert.equal(main(['remember', '--rule', 'Bump the API version in openapi.yaml', '--because', 'clients cache by version', '--situation', 'after a client broke', '--task', 'release', '--new'], (s) => out.push(s)), 0, out.join('\n'));
-    assert.equal(main(['remember', '--rule', 'Keep the seed data small', '--because', 'CI loads it on every run', '--situation', 'CI got slow', '--when-path', 'db/seeds/**', '--new'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Post in the team channel first', '--because', 'support must know about downtime', '--situation', 'after a surprise deploy', '--when', 'make deploy'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Bump the API version in openapi.yaml', '--because', 'clients cache by version', '--situation', 'after a client broke', '--task', 'release', '--new'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Keep the seed data small', '--because', 'CI loads it on every run', '--situation', 'CI got slow', '--when-path', 'db/seeds/**', '--new'], (s) => out.push(s)), 0, out.join('\n'));
     const t = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
     assert.match(t, /onbash:make\+deploy/);
     assert.match(t, /task:release/);
@@ -135,7 +135,7 @@ test('nsit remember --task and --when / --when-path write the trigger; it fires 
     assert.match(context(write(dir, 'db/seeds/users.sql', 'x')), /seed data small/);
     assert.equal(bash(dir, 'make test'), null);
     const bad = [];
-    assert.equal(main(['remember', '--rule', 'x', '--because', 'y', '--situation', 'z', '--task', 'lunch', '--new'], (s) => bad.push(s)), 2, 'an unknown task kind is refused');
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'x', '--because', 'y', '--situation', 'z', '--task', 'lunch', '--new'], (s) => bad.push(s)), 2, 'an unknown task kind is refused');
     assert.match(bad.join('\n'), /migration, release, commit/);
   } finally { delete process.env.CLAUDE_PROJECT_DIR; delete process.env.NSIT_TODAY; }
 });

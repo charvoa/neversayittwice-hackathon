@@ -17,7 +17,7 @@ function nsit(cwd, ...args) {
 }
 const ROOT_MD = '# shop\n\n- Run unit tests with `npm run test:unit`.\n';
 const PKG_MD = '# emails\n\n- Check the templates with `pnpm run check:templates`.\n';
-const EDIT = ['edit', 'CLAUDE.md:3', '--rule', 'Run unit tests with `pnpm test`', '--because', 'the project uses pnpm', '--situation', 'fixed after a rename', '--why', 'stale'];
+const EDIT = ['edit', 'CLAUDE.md:3', '--rule', 'Run unit tests with `pnpm test`', '--because', 'the project uses pnpm', '--role', 'user', '--situation', 'fixed after a rename', '--why', 'stale'];
 
 function mono(git) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-root-')));

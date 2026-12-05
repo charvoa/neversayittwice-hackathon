@@ -184,8 +184,8 @@ test('nsit remember writes the matcher it derives, and --blocks adds one', () =>
   process.env.CLAUDE_PROJECT_DIR = dir;
   const out = [];
   try {
-    assert.equal(main(['remember', '--rule', 'Never run `prisma migrate reset`', '--because', 'it wipes the shared dev database', '--situation', 'cleaning the db'], (s) => out.push(s)), 0, out.join('\n'));
-    assert.equal(main(['remember', '--rule', 'Run the tests with pnpm', '--because', 'npm is refused', '--situation', 'tests failed with npm', '--blocks', 'npm test'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Never run `prisma migrate reset`', '--because', 'it wipes the shared dev database', '--situation', 'cleaning the db'], (s) => out.push(s)), 0, out.join('\n'));
+    assert.equal(main(['remember', '--role', 'user', '--rule', 'Run the tests with pnpm', '--because', 'npm is refused', '--situation', 'tests failed with npm', '--blocks', 'npm test'], (s) => out.push(s)), 0, out.join('\n'));
   } finally { delete process.env.CLAUDE_PROJECT_DIR; }
   const md = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
   assert.match(md, /bash:prisma\+migrate\+reset/);
@@ -208,7 +208,7 @@ test('cold start: no git, no CLAUDE.md: every hook runs, nothing throws, the fir
     process.env.CLAUDE_PROJECT_DIR = dir;
     const out = [];
     try {
-      assert.equal(main(['remember', '--rule', 'Indent with tabs', '--because', 'the shared editor config expects them', '--situation', 'setting up the project'], (s) => out.push(s)), 0, out.join('\n'));
+      assert.equal(main(['remember', '--role', 'user', '--rule', 'Indent with tabs', '--because', 'the shared editor config expects them', '--situation', 'setting up the project'], (s) => out.push(s)), 0, out.join('\n'));
       assert.equal(main(['lint'], (s) => out.push(s)), 0, out.join('\n'));
     } finally { delete process.env.CLAUDE_PROJECT_DIR; }
     assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /Indent with tabs, because/);

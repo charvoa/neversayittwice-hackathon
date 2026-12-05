@@ -31,7 +31,7 @@ const FILES = {
 };
 
 for (const [file, line] of [['package.json', 1], ['package.json', 2], ['docs/notes.md', 3], ['.claude/memory/HISTORY.md', 3], ['.claude/settings.json', 1], ['./package.json', 1]]) {
-  for (const cmd of [['forget', `${file}:${line}`, '--why', 'x'], ['edit', `${file}:${line}`, '--rule', 'Use npm', '--because', 'the team chose it', '--situation', 'agreed in chat'], ['move', `${file}:${line}`, '--paths', 'src/**']]) {
+  for (const cmd of [['forget', `${file}:${line}`, '--why', 'x'], ['edit', `${file}:${line}`, '--rule', 'Use npm', '--because', 'the team chose it', '--role', 'user', '--situation', 'agreed in chat'], ['move', `${file}:${line}`, '--paths', 'src/**']]) {
     test(`nsit ${cmd[0]} ${file}:${line} is refused and changes no file`, () => {
       const dir = project(FILES);
       const r = nsit(dir, ...cmd);

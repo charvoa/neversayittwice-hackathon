@@ -58,7 +58,7 @@ test('an instruction file outside the project is never auto-allowed', () => {
 test('nsit refuses a file:line reference outside the project and changes nothing there', () => {
   const e = env();
   for (const args of [['forget', '../other/CLAUDE.md:3', '--why', 'x'], ['forget', path.join(e.outside, 'CLAUDE.md') + ':3', '--why', 'x'],
-    ['edit', '../other/CLAUDE.md:3', '--rule', 'Use pnpm', '--because', 'it is set', '--situation', 'chat'], ['move', '../other/CLAUDE.md:4', '--paths', 'src/**']]) {
+    ['edit', '../other/CLAUDE.md:3', '--rule', 'Use pnpm', '--because', 'it is set', '--role', 'user', '--situation', 'chat'], ['move', '../other/CLAUDE.md:4', '--paths', 'src/**']]) {
     const r = spawnSync(process.execPath, [BIN, ...args], { cwd: e.dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: e.dir, NSIT_TODAY: '2026-12-04' } });
     assert.notEqual(r.status, 0, args.join(' '));
     assert.match(r.stdout + r.stderr, /outside the project/, args.join(' '));

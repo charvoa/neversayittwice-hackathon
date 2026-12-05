@@ -144,7 +144,7 @@ test('nsit move keeps a kept line\'s id and end, and rewrites where it applies',
 
 test('remember refuses a folder rule with no --paths, and names both ways forward', () => {
   const dir = project();
-  const base = ['remember', '--rule', 'Every handler in src/api must log the request id', '--because', 'support traces requests by it', '--situation', 'agreed while adding orders'];
+  const base = ['remember', '--role', 'user', '--rule', 'Every handler in src/api must log the request id', '--because', 'support traces requests by it', '--situation', 'agreed while adding orders'];
   const r = nsit(dir, ...base);
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /--paths "src\/api\/\*\*"/);

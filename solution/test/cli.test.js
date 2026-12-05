@@ -31,14 +31,14 @@ test('remember writes a full line under Project memory', () => {
 
 test('remember with --paths writes a scoped rule file', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
-  const r = nsit(dir, 'remember', '--rule', 'Return 422 on invalid input', '--because', 'the mobile app expects it', '--situation', 'agreed in chat', '--paths', 'src/api/**');
+  const r = nsit(dir, 'remember', '--role', 'user', '--rule', 'Return 422 on invalid input', '--because', 'the mobile app expects it', '--situation', 'agreed in chat', '--paths', 'src/api/**');
   assert.equal(r.code, 0, r.out);
   assert.match(read(dir, '.claude/rules/memory/src-api.md'), /paths:\n  - "src\/api\/\*\*"[\s\S]*applies to src\/api\/\*\*\)/);
 });
 
 test('remember refuses a missing reason and names what is missing', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
-  const r = nsit(dir, 'remember', '--rule', 'Use Zod', '--situation', 'chat');
+  const r = nsit(dir, 'remember', '--role', 'user', '--rule', 'Use Zod', '--situation', 'chat');
   assert.notEqual(r.code, 0);
   assert.match(r.out, /--because/);
   assert.equal(read(dir, 'CLAUDE.md'), SANDBOX_MD);
@@ -47,7 +47,7 @@ test('remember refuses a missing reason and names what is missing', () => {
 test('remember refuses a secret and never echoes it', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
   const pw = 'hunter2-blue-' + 'x9';
-  const r = nsit(dir, 'remember', '--rule', `Log in to staging with password is ${pw}`, '--because', 'tests need it', '--situation', 'chat');
+  const r = nsit(dir, 'remember', '--role', 'user', '--rule', `Log in to staging with password is ${pw}`, '--because', 'tests need it', '--situation', 'chat');
   assert.notEqual(r.code, 0);
   assert.match(r.out, /credential/i);
   assert.ok(!r.out.includes(pw));
@@ -56,7 +56,7 @@ test('remember refuses a secret and never echoes it', () => {
 
 test('remember refuses when it contradicts a line, and points at nsit edit', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
-  const r = nsit(dir, 'remember', '--rule', 'Use pnpm for everything, not npm', '--because', 'the lockfile is pnpm\'s', '--situation', 'chat');
+  const r = nsit(dir, 'remember', '--role', 'user', '--rule', 'Use pnpm for everything, not npm', '--because', 'the lockfile is pnpm\'s', '--situation', 'chat');
   assert.equal(r.code, 3, r.out);
   assert.match(r.out, /CLAUDE\.md:3/);
   assert.match(r.out, /nsit edit CLAUDE\.md:3/);
@@ -65,7 +65,7 @@ test('remember refuses when it contradicts a line, and points at nsit edit', () 
 
 test('edit replaces the project line in place and writes HISTORY.md; lint is clean after', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
-  const r = nsit(dir, 'edit', 'CLAUDE.md:3', '--rule', 'Use pnpm for every command (tests: `pnpm test`), not npm', '--because', 'the lockfile is pnpm\'s and npm resolves different versions', '--situation', 'the user switched the project to pnpm', '--why', 'the user switched to pnpm');
+  const r = nsit(dir, 'edit', 'CLAUDE.md:3', '--rule', 'Use pnpm for every command (tests: `pnpm test`), not npm', '--because', 'the lockfile is pnpm\'s and npm resolves different versions', '--role', 'user', '--situation', 'the user switched the project to pnpm', '--why', 'the user switched to pnpm');
   assert.equal(r.code, 0, r.out);
   const md = read(dir, 'CLAUDE.md');
   assert.match(md.split('\n')[2], /^- Use pnpm for every command.*m:[0-9a-f]{6}(?: bash:npm)? -->$/);
@@ -77,7 +77,7 @@ test('edit replaces the project line in place and writes HISTORY.md; lint is cle
 
 test('edit of one of our lines keeps its id', () => {
   const dir = project({ 'CLAUDE.md': SANDBOX_MD });
-  const id = /m:([0-9a-f]{6})/.exec(nsit(dir, 'remember', '--rule', 'Use Zod', '--because', 'typed', '--situation', 'chat').out)[1];
+  const id = /m:([0-9a-f]{6})/.exec(nsit(dir, 'remember', '--role', 'user', '--rule', 'Use Zod', '--because', 'typed', '--situation', 'chat').out)[1];
   const r = nsit(dir, 'edit', `m:${id}`, '--rule', 'Use Zod v4', '--because', 'typed', '--situation', 'chat');
   assert.equal(r.code, 0, r.out);
   assert.match(read(dir, 'CLAUDE.md'), new RegExp(`Use Zod v4.*m:${id}`));

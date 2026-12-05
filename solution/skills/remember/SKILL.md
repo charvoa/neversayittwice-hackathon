@@ -33,12 +33,12 @@ It searches every instruction file (CLAUDE.md files, `.claude/rules/`, kept memo
 
 - **contradiction** or **duplicate** listed: change that line in place. Do not add a second one.
   ```
-  nsit edit CLAUDE.md:3 --rule "…" --because "…" --situation "…" --why "the user switched to pnpm"
+  nsit edit CLAUDE.md:3 --rule "…" --because "…" --situation "…" --role user --why "the user switched to pnpm"
   ```
   The reference is the `file:line` (or `m:<id>`) that `nsit similar` printed. The old wording goes to `.claude/memory/HISTORY.md`.
 - **related** only, or nothing listed: add it.
   ```
-  nsit remember --rule "…" --because "…" --situation "…" [--paths "src/api/**"]
+  nsit remember --rule "…" --because "…" --situation "…" --role user [--paths "src/api/**"]
   ```
 
 `nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Add `--new` only if the rule really is different.

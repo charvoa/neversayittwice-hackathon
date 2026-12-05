@@ -47,7 +47,7 @@ function fixture(name, dir, patch = {}) {
 }
 const ctx = (r) => (r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.additionalContext) || '';
 const data = () => fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-data-'));
-const LEAVE = ['remember', '--rule', 'Leave src/ui/checkout alone', '--because', 'the redesign rewrites that page and we would get conflicts', '--situation', 'asked while the redesign is in progress', '--paths', 'src/ui/checkout/**', '--ends', 'branch_merged=redesign'];
+const LEAVE = ['remember', '--role', 'user', '--rule', 'Leave src/ui/checkout alone', '--because', 'the redesign rewrites that page and we would get conflicts', '--situation', 'asked while the redesign is in progress', '--paths', 'src/ui/checkout/**', '--ends', 'branch_merged=redesign'];
 function squashAndDelete(dir) {
   git(dir, 'merge', '--squash', '-q', 'redesign'); git(dir, 'commit', '-qm', 'Redesign checkout (#12)'); git(dir, 'branch', '-qD', 'redesign');
 }

@@ -2,8 +2,8 @@
 // Everything the hooks say to the model, in one place. Short, factual, with the exact command to run.
 
 const HOW = 'run `nsit similar "<rule>"`; if it lists a contradiction or duplicate, change that line in place with ' +
-  '`nsit edit <ref> --rule "…" --because "…" --situation "…" --why "…"`, otherwise run ' +
-  '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>"`';
+  '`nsit edit <ref> --rule "…" --because "…" --situation "…" --role user --why "…"`, otherwise run ' +
+  '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>" --role user`';
 
 const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=YYYY-MM-DD`, `file_exists=<path>`, ' +
   '`file_absent=<path>`, `commit_matches=<words>`)';
@@ -44,7 +44,7 @@ const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered y
   'or, if it is not a lasting rule for this project, say so in one sentence.';
 
 const STOP_LESSON = 'never-say-it-twice: a command failed and another form then worked for the same job, and no lesson was kept. ' +
-  'Keep it now (`nsit remember --rule \'Use <working form>, not <failing form>\' --because \'…\' --situation \'…\' --blocks \'<failing form>\'`), ' +
+  'Keep it now (`nsit remember --rule \'Use <working form>, not <failing form>\' --because \'…\' --situation \'…\' --role \'Claude, after a failed command\' --blocks \'<failing form>\'`), ' +
   'or, if the failure was a one-off, say so in one sentence.';
 
 const P = 'never-say-it-twice: ';

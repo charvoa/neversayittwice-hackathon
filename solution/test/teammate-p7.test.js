@@ -32,9 +32,9 @@ test('a teammate with an empty cache gets the kept bans: the Edit and the comman
   fs.mkdirSync(path.join(mine, 'generated'));
   fs.writeFileSync(path.join(mine, 'generated', 'client.ts'), 'export const API_VERSION = "v1";\n');
   fs.writeFileSync(path.join(mine, 'CLAUDE.md'), '# app\n');
-  let r = nsit(mine, myData, 'remember', '--rule', 'Never edit generated/ by hand', '--because', 'pnpm gen overwrites it', '--situation', 'agreed after a lost edit', '--paths', 'generated/**', '--blocks-path', 'generated/**');
+  let r = nsit(mine, myData, 'remember', '--role', 'user', '--rule', 'Never edit generated/ by hand', '--because', 'pnpm gen overwrites it', '--situation', 'agreed after a lost edit', '--paths', 'generated/**', '--blocks-path', 'generated/**');
   assert.equal(r.code, 0, r.out);
-  r = nsit(mine, myData, 'remember', '--rule', 'Never run `prisma migrate reset`', '--because', 'it wipes the shared dev database', '--situation', 'agreed after data loss', '--blocks', 'prisma migrate reset');
+  r = nsit(mine, myData, 'remember', '--role', 'user', '--rule', 'Never run `prisma migrate reset`', '--because', 'it wipes the shared dev database', '--situation', 'agreed after data loss', '--blocks', 'prisma migrate reset');
   assert.equal(r.code, 0, r.out);
 
   // The teammate: same files (as git would bring them), a different folder, a cache that has never seen them.

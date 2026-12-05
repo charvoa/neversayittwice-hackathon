@@ -100,7 +100,7 @@ const base = ['--rule', 'Use the staging API for demos', '--because', 'productio
 for (const [flag, value] of [['--ends', 'commit_matches=' + ghp], ['--paths', 'src/' + ghp + '/**'], ['--scope', 'files using ' + ghp], ['--blocks', 'curl -u admin:' + 'Sup3rS3cret'], ['--role', 'user ' + ghp]]) {
   test(`remember refuses a credential in ${flag}`, () => {
     const dir = project({ 'CLAUDE.md': '# x\n' });
-    const r = nsit(dir, 'remember', ...base, flag, value, '--new');
+    const r = nsit(dir, 'remember', '--role', 'user', ...base, flag, value, '--new');
     assert.equal(r.code, 2, r.out);
     assert.match(r.out, /credential/);
     assert.ok(!read(dir, 'CLAUDE.md').includes(ghp.slice(4, 20)));
