@@ -17,6 +17,11 @@ const { P } = require('./text');
 const C = require('./content');
 
 const NEG = /\b(never|not|don'?t|do not|doesn'?t|must not|mustn'?t|avoid|instead of|rather than|stop)\b/i;
+// Prose that negates a duty, not an action (audit D-1): "do not forget to run X", "you don't have to run X", "it is not
+// necessary to edit p/". Blanked (same length) before looking for a negation, so only a real ban is left.
+const NOT_BAN = /\b(?:do not|don'?t|never|not)\s+(?:forget|fail|hesitate|neglect|omit)\b|\b(?:do not|don'?t|does not|doesn'?t|not)\s+(?:have|need|got)\s+to\b|\bneed not\b|\bnot\s+(?:necessary|needed|required|mandatory|essential)\b/gi;
+const unduty = (s) => s.replace(NOT_BAN, (m) => ' '.repeat(m.length));
+const negates = (s) => NEG.test(unduty(s));
 const LEAVE = /\bleave\b[\s\S]*\b(alone|untouched|as it is|as is)\b|\bread-only\b|\buntouched\b|\boff-limits\b|\bhands off\b/i;
 const EDIT_CUE = /\b(edit|edits|editing|edited|hand-edit|touch|touched|untouched|modify|modifies|change|changes|write|writes|overwrite|delete|remove|alone|rename|move|read-only|off-limits)\b/i;
 const STOPW = new Set(['in', 'on', 'at', 'the', 'a', 'an', 'here', 'there', 'because', 'unless', 'without', 'for', 'with', 'against', 'by', 'to', 'or', 'and', 'ever', 'again', 'anymore', 'locally', 'now', 'is', 'are', 'it', 'this', 'that']);
@@ -61,13 +66,13 @@ function bansCreating(raw, i) {
   const masked = mask(raw);
   const { start, end } = clauseAt(masked, i);
   const clause = masked.slice(start, end);
-  return NEG.test(masked.slice(start, i)) && MAKE_CUE.test(clause.replace(/`x*`/g, ' '));
+  return negates(masked.slice(start, i)) && MAKE_CUE.test(clause.replace(/`x*`/g, ' '));
 }
 
 function isNegative(masked, raw, i) {
   const { start, end } = clauseAt(masked, i);
   const before = masked.slice(start, i);
-  return NEG.test(before) || LEAVE.test(raw.slice(start, end));
+  return negates(before) || LEAVE.test(raw.slice(start, end));
 }
 
 function looksLikeCommand(span) {
@@ -142,7 +147,7 @@ function deriveAll(text, dir, { own = false } = {}) {
   }
   // kept lines only: "use date-fns instead of moment", "…, never moment" (only ever matched against import specifiers)
   if (!own) {
-    for (const m of plain.matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
+    for (const m of unduty(plain).matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
       const w = m[1].replace(/[.,;:]+$/, '');
       if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w)) continue;
       add(imports, w);
@@ -158,7 +163,7 @@ function deriveAll(text, dir, { own = false } = {}) {
   }
   // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
   if (own) return { bash, paths, imports, code };
-  if (!paths.length && pathsSeen.length === 1 && NEG.test(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
+  if (!paths.length && pathsSeen.length === 1 && negates(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
   // a backticked path with "untouched" / "read-only" around it
   for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length) add(paths, toGlob(dir, m[1]));
   return { bash, paths, imports, code };
