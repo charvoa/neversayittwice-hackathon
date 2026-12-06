@@ -6,6 +6,7 @@ const fs = require('node:fs');
 const scope = require('./scope');
 const { findSecrets } = require('./secrets');
 const store = require('./store');
+const { clip } = require('./text');
 
 const MAX = 2;
 const KEEP_KEYS = 20;
@@ -43,7 +44,7 @@ function forget(st, { session, all }) {
 }
 
 function list(rules) {
-  return rules.map((r) => `- ${r.brief}`).join('\n');
+  return rules.map((r) => `- ${clip(r.brief, 240)}`).join('\n');
 }
 
 function forEdit(dir, st, input, file) {

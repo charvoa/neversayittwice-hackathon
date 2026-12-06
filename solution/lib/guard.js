@@ -13,7 +13,7 @@ const store = require('./store');
 const SW = require('./shellwrites');
 const { matches } = require('./scope');
 const sim = require('./similarity');
-const { P } = require('./text');
+const { P, clip } = require('./text');
 const C = require('./content');
 
 const NEG = /\b(never|not|don'?t|do not|doesn'?t|must not|mustn'?t|avoid|instead of|rather than|stop)\b/i;
@@ -306,7 +306,10 @@ function pathHit(dir, file, globs) {
 
 // --- What to say ----------------------------------------------------------------------------------------------
 function provenance(m) {
-  if (m.p) return ` (kept by ${m.p.role} on ${m.p.date}, because ${m.p.because})`;
+  if (m.p) {
+    const b = clip(m.p.because, 200);
+    return ` (kept by ${m.p.role} on ${m.p.date}, because ${b}${b.endsWith('…') ? `; the whole line is at ${m.entry.file}:${m.entry.line}` : ''})`;
+  }
   return ` (from ${m.entry.file}:${m.entry.line}, the project's own instructions)`;
 }
 
@@ -353,7 +356,8 @@ function alternative(m, dir) {
 }
 
 function quoteRule(m) {
-  return '"' + String(m.rule).replace(/"/g, "'") + '"';
+  const q = clip(String(m.rule).replace(/"/g, "'"));
+  return '"' + q + '"' + (q.endsWith('…') ? ` (the whole line is at ${m.entry.file}:${m.entry.line})` : '');
 }
 
 function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }

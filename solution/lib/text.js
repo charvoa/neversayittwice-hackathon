@@ -49,4 +49,13 @@ const STOP_LESSON = 'never-say-it-twice: a command failed and another form then 
 
 const P = 'never-say-it-twice: ';
 
-module.exports = { STOP_LESSON, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
+// A long line is quoted only in part (audit D-11): cut at a word, at most n chars, with an ellipsis.
+function clip(s, n = 280) {
+  const t = String(s).replace(/\s+/g, ' ').trim();
+  if (t.length <= n) return t;
+  const cut = t.slice(0, n - 1);
+  const at = cut.lastIndexOf(' ');
+  return (at > n / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.(—-]+$/, '') + '…';
+}
+
+module.exports = { clip, STOP_LESSON, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
