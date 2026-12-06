@@ -304,7 +304,8 @@ function appendHistory(dir, row) {
 const WITHHELD = '[old wording withheld: it looked like a credential]';
 
 // The old wording for HISTORY.md, unless it holds what looks like a credential: then it is never copied anywhere.
-function quote(dir, t) {
+function quote(dir, t, withhold) {
+  if (withhold) return '[old wording withheld on request]';
   if (findSecrets(t, { projectDir: dir }).length) return WITHHELD;
   return '"' + lines.visible(t).replace(/"/g, "'") + '"';
 }
@@ -326,20 +327,20 @@ function today() {
   return process.env.NSIT_TODAY || new Date().toISOString().slice(0, 10);
 }
 
-function replace(dir, ref, newLine, { why, date } = {}) { return withLock(dir, () => replaceNow(dir, ref, newLine, { why, date })); }
-function replaceNow(dir, ref, newLine, { why, date } = {}) {
+function replace(dir, ref, newLine, { why, date, withhold } = {}) { return withLock(dir, () => replaceNow(dir, ref, newLine, { why, date, withhold })); }
+function replaceNow(dir, ref, newLine, { why, date, withhold } = {}) {
   const e = find(dir, ref);
   const id = lines.idOf(newLine);
   // The record first: if it cannot be written, the line stays as it was.
-  appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(dir, e.text)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
+  appendHistory(dir, `- ${date || today()}: replaced in ${e.file}: ${quote(dir, e.text, withhold)} → m:${id}. Why: ${String(why || 'updated').replace(/\s+/g, ' ').trim()}`);
   setLine(dir, e, newLine);
   return { file: e.file, line: e.line, old: e.text };
 }
 
-function forget(dir, ref, { why, date } = {}) { return withLock(dir, () => forgetNow(dir, ref, { why, date })); }
-function forgetNow(dir, ref, { why, date } = {}) {
+function forget(dir, ref, { why, date, withhold } = {}) { return withLock(dir, () => forgetNow(dir, ref, { why, date, withhold })); }
+function forgetNow(dir, ref, { why, date, withhold } = {}) {
   const e = find(dir, ref);
-  appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(dir, e.text)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
+  appendHistory(dir, `- ${date || today()}: ended in ${e.file}: ${quote(dir, e.text, withhold)}. Why: ${String(why || 'no longer applies').replace(/\s+/g, ' ').trim()}`);
   setLine(dir, e, null);
   return { file: e.file, line: e.line, old: e.text };
 }

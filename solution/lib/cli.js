@@ -14,7 +14,7 @@ const SW = require('./shellwrites');
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
   nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
-  nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W]
+  nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W] [--withhold]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
               file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
       --blocks "<command>" / --blocks-path "<glob>": a command or files the rule rules out; the plugin reminds, then refuses,
@@ -23,10 +23,13 @@ const USAGE = `usage:
               ("never import \`moment\`", "never call \`console.log\`"); checked in the code an edit adds
       --task migration|release|commit / --when "<command>" / --when-path "<glob>": the rule is for a task, shown as a
               reminder when that task happens ("when writing a migration, …" in the rule is picked up by itself)
-  nsit forget <m:id | file:line> --why W
+  nsit forget <m:id | file:line> --why W [--withhold]
+      --withhold: HISTORY.md records that a line changed, not its old wording (use it when the old line held a value
+              that must not be copied anywhere, e.g. a credential the check did not catch)
   nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
+const BOOL_FLAGS = new Set(['new', 'withhold']);
 function parseArgs(argv) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
@@ -34,7 +37,7 @@ function parseArgs(argv) {
     if (a.startsWith('--')) {
       const eq = a.indexOf('=');
       if (eq > 0) opt[a.slice(2, eq)] = a.slice(eq + 1);
-      else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) opt[a.slice(2)] = argv[++i];
+      else if (!BOOL_FLAGS.has(a.slice(2)) && i + 1 < argv.length && !argv[i + 1].startsWith('--')) opt[a.slice(2)] = argv[++i];
       else opt[a.slice(2)] = true;
     } else pos.push(a);
   }
@@ -236,7 +239,7 @@ function cmdEdit(pos, opt, out) {
     fail(2, `refused: the new line still names ${gone.anchor.name}, which is out of date (${gone.fix.why}). Say what holds now in --rule and --because; ` +
       'the old name goes to HISTORY.md by itself (you may mention it in --why).');
   }
-  const r = store.replace(dir, ref, text, { why: str(opt.why) || 'reworded (no reason given)' });
+  const r = store.replace(dir, ref, text, { why: str(opt.why) || 'reworded (no reason given)', withhold: opt.withhold === true });
   out(`edited ${r.file}:${r.line} in place (m:${l.id}); the old line is in ${store.HISTORY}` + guardNote(l));
   return 0;
 }
@@ -248,7 +251,7 @@ function cmdForget(pos, opt, out) {
   const why = str(opt.why);
   if (!why) fail(2, 'refused: say why the rule no longer applies (--why).');
   if (findSecrets(why, { projectDir: dir }).length) fail(2, 'refused: --why contains what looks like a credential.');
-  const r = store.forget(dir, ref, { why });
+  const r = store.forget(dir, ref, { why, withhold: opt.withhold === true });
   out(`removed ${r.file}:${r.line}; recorded in ${store.HISTORY}`);
   return 0;
 }

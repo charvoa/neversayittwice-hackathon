@@ -27,12 +27,14 @@ const PATTERNS = [
 ];
 
 // NAME_PASSWORD=value, DB_SECRET=value ... (an env var whose name says what it holds).
-const ENV_ASSIGN_RE = /\b[A-Z0-9_]*(?:PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIALS?)(?:_?\d+)?\s*=\s*["']?([^\s"'`,;)]+)/g;
+const ENV_ASSIGN_RE = /\b[A-Z0-9_]*(?:PASSWORD|PASSWD|PASS|PWD|SECRET|TOKEN|API_?KEY|ACCESS_?KEY|PRIVATE_?KEY|CREDENTIALS?)(?:_?\d+)?\s*[=:]\s*["']?([^\s"'`,;)]+)/g;
 
 // "password is X", "token=X", "mot de passe : X" ...
-const KEYWORD_RE = /(?<![A-Za-z])(password|passwd|pwd|passphrase|secret|token|api[ _-]?key|access[ _-]?key|private[ _-]?key|mdp|mot de passe|credentials?)["']?\s*(is|was|=|:|est|=>)\s*["'`]?([^\s"'`,;)]+)/gi;
+const KEYWORD_RE = /(?<![A-Za-z])(password|passwd|pwd|pw|passphrase|secret|token|api[ _-]?key|access[ _-]?key|private[ _-]?key|mdp|mot de passe|cl[ée] (?:d')?api|jeton|credentials?)["']?\s*(is|was|=|:|est|=>)\s*["'`]?([^\s"'`,;)]+)/gi;
 // After "password:" or "password=" even an all-lowercase word is a value ("correcthorsebatterystaple").
-const PASSWORD_WORD = /^(password|passwd|pwd|passphrase|mdp|mot de passe)$/i;
+const PASSWORD_WORD = /^(password|passwd|pwd|pw|passphrase|mdp|mot de passe)$/i;
+// "the staging password Xk9pLm2q works" (no "is"): only a value that mixes letters and digits counts here (audit C-2).
+const BARE_RE = /(?<![A-Za-z])(password|passwd|passphrase|mdp|mot de passe|token|secret|api[ _-]?key|jeton)\s+["'`]?([A-Za-z0-9!@#$%^&*+/=._-]{8,})/gi;
 
 const NOT_VALUE = /^(required|needed|set|stored|kept|managed|rotated|provided|available|missing|empty|secret|private|in|the|a|an|from|not|never|only|optional|mandatory|string|number|boolean|none|null|undefined|true|false|unset|redacted|placeholder|see|use|ask|env|environment|variable|vault|hidden|masked|generated|given|shared|same|different)$/i;
 
@@ -155,12 +157,20 @@ function findSecrets(text, opts = {}) {
   while ((m = KEYWORD_RE.exec(text))) {
     if (looksLikeValue(m[3], PASSWORD_WORD.test(m[1]) && m[2] !== 'is' && m[2] !== 'was' && m[2] !== 'est')) { found.push({ kind: 'keyword-value' }); break; }
   }
+  BARE_RE.lastIndex = 0;
+  while ((m = BARE_RE.exec(text))) {
+    const b = m[2].replace(/[.!?]+$/, '');
+    if (/\d/.test(b) && /[A-Za-z]/.test(b) && !isReference(b) && !/^[A-Z][A-Z0-9_]+$/.test(b) && !/^v?\d+(\.\d+)*$/.test(b)) { found.push({ kind: 'keyword-value' }); break; }
+  }
   ENV_ASSIGN_RE.lastIndex = 0;
   while ((m = ENV_ASSIGN_RE.exec(text))) {
     if (!/^\d{1,6}$/.test(m[1]) && looksLikeValue(m[1], true)) { found.push({ kind: 'env-assignment' }); break; }
   }
   if (!found.length && highEntropy(text)) found.push({ kind: 'high-entropy' });
-  for (const v of envValues(opts.projectDir)) if (text.includes(v)) { found.push({ kind: 'env-value' }); break; }
+  for (const v of envValues(opts.projectDir)) {
+    // also as written in a URL or a header (audit C-2)
+    if (text.includes(v) || (v.length >= 8 && (text.includes(encodeURIComponent(v)) || text.includes(Buffer.from(v).toString('base64').replace(/=+$/, ''))))) { found.push({ kind: 'env-value' }); break; }
+  }
   return found;
 }
 
