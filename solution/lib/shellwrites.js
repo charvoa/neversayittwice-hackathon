@@ -89,7 +89,7 @@ const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
 
 function base(w) { return path.basename(String(w || '')); }
 
-// Strip `VAR=x`, `env [-i] [-u N] VAR=x`, `sudo [-E] [-u user]`, `nice`, `command`, `exec`, `time`, `nohup`.
+// Strip `VAR=x`, `env [-i] [-u N] VAR=x`, `sudo [-E] [-u user]`, `timeout [opts] N`, `nice`, `command`, `exec`, `time`, `nohup`.
 function unwrap(words) {
   let w = words.slice();
   for (let guard = 0; guard < 10 && w.length; guard++) {
@@ -97,6 +97,13 @@ function unwrap(words) {
     const b = base(w[0]);
     if (b === 'env') { w.shift(); while (w.length && (/^-/.test(w[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]))) { const f = w.shift(); if (f === '-u' || f === '-C' || f === '-S') w.shift(); } continue; }
     if (b === 'sudo' || b === 'doas') { w.shift(); while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (/^-[ugpCDhrt]$/.test(f)) w.shift(); } continue; }
+    // `timeout [-s SIG] [-k DUR] [--opts] DURATION cmd …` (fresh-eyes F13b)
+    if (b === 'timeout' || b === 'gtimeout') {
+      w.shift();
+      while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (f === '-s' || f === '-k' || f === '--signal' || f === '--kill-after') w.shift(); }
+      if (w.length && /^\d+(?:\.\d+)?[smhd]?$/.test(w[0])) w.shift();
+      continue;
+    }
     if (b === 'nice') { w.shift(); while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (f === '-n') w.shift(); } continue; }
     // `command -v x`, `command -V x` only look x up (audit D-7)
     if (b === 'command' && w.slice(1).some((f) => /^-[a-zA-Z]*[vV]/.test(f)) && /^-/.test(w[1] || '')) return [];
