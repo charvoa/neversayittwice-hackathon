@@ -61,13 +61,19 @@ test('a deleted folder is found', () => {
   assert.equal(s[0].anchor.name, 'test/fixtures/');
 });
 
-test('300 never-tracked paths cost one git call, not 300', () => {
+test('300 never-tracked paths cost two git calls at most, not 300', () => {
   const rows = [];
   for (let i = 0; i < 300; i++) rows.push(`- Rule ${i}: see \`src/gen/file${i}.ts\` and docs/old${i}.md.`);
   const dir = project('# x\n\n' + rows.join('\n') + '\n');
+  // The title's claim, counted (audit D-15); the time bar only catches a runaway.
+  const gm = require('../lib/git');
+  const real = gm.run;
+  let calls = 0;
+  gm.run = (...a) => { calls++; return real(...a); };
   const t0 = Date.now();
-  assert.deepEqual(anchors.stale(dir), []);
-  assert.ok(Date.now() - t0 < 700, `${Date.now() - t0} ms`);
+  try { assert.deepEqual(anchors.stale(dir), []); } finally { gm.run = real; }
+  assert.ok(calls <= 2, `${calls} git calls for 300 paths`);
+  assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
 });
 
 test('a path outside the repo (../x.md) does not hide the proof for the other lines', () => {

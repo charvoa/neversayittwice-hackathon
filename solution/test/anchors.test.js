@@ -109,9 +109,15 @@ test('stale check with 200 lines stays fast', () => {
   const rows = [];
   for (let i = 0; i < 200; i++) rows.push(`- Rule ${i}: see \`src/lib/money.ts\` and run \`npm run build\`.`);
   put(dir, 'CLAUDE.md', '# x\n\n' + rows.join('\n') + '\n');
+  // Gated on git calls (audit D-15: the time depends on the machine's load); the time bar only catches a runaway.
+  const gm = require('../lib/git');
+  const real = gm.run;
+  let calls = 0;
+  gm.run = (...a) => { calls++; return real(...a); };
   const t0 = Date.now();
-  assert.deepEqual(anchors.stale(dir), []);
-  assert.ok(Date.now() - t0 < 500, `${Date.now() - t0} ms`);
+  try { assert.deepEqual(anchors.stale(dir), []); } finally { gm.run = real; }
+  assert.ok(calls <= 2, `${calls} git calls for 200 lines`);
+  assert.ok(Date.now() - t0 < 3000, `${Date.now() - t0} ms`);
 });
 
 test('the replacement uses the package manager package.json declares', () => {

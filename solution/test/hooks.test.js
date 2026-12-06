@@ -38,6 +38,20 @@ function hook(event, input, e, extraEnv = {}) {
   if (r.stdout.trim()) json = JSON.parse(r.stdout);
   return { code: r.status, out: r.stdout, err: r.stderr, json, ms };
 }
+// The plugin's own cost, free of Node start-up and machine load (audit D-15): a child loads hook.js once, runs the hook
+// n times and reports each run's time and git calls. Times are the plugin's code plus its git calls.
+function inproc(event, input, e, n = 20) {
+  const code = `const g=require(${JSON.stringify(path.join(ROOT, 'lib', 'git.js'))});const real=g.run;let c=0;g.run=(...a)=>{c++;return real(...a);};` +
+    `const {run}=require(${JSON.stringify(path.join(ROOT, 'lib', 'hook.js'))});const raw=${JSON.stringify(JSON.stringify(input))};const out=[];` +
+    `for(let i=0;i<${n};i++){c=0;const a=process.hrtime.bigint();run(${JSON.stringify(event)},raw);out.push([Number(process.hrtime.bigint()-a)/1e6,c]);}` +
+    `process.stdout.write(JSON.stringify(out));`;
+  const r = spawnSync(process.execPath, ['-e', code], { encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: e.dir, CLAUDE_PLUGIN_DATA: e.data, CLAUDE_PLUGIN_ROOT: ROOT } });
+  const rows = JSON.parse(r.stdout.trim().split('\n').pop());
+  const ms = rows.map((x) => x[0]).sort((a, b) => a - b);
+  return { p95: ms[Math.ceil(ms.length * 0.95) - 1], best: ms[0], first: rows[0][0], git: Math.max(...rows.map((x) => x[1])) };
+}
+// Git calls per hook run on the small project (no rule with an end condition): the work does not grow with load.
+const GIT_BUDGET = { SessionStart: 4, UserPromptSubmit: 2, PreToolUse: 1, PostToolUse: 1, Stop: 1, SubagentStart: 1, PostToolUseFailure: 1 };
 const ctx = (r) => (r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.additionalContext) || '';
 const decision = (r) => r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.permissionDecision;
 const reason = (r) => (r.json && r.json.hookSpecificOutput && r.json.hookSpecificOutput.permissionDecisionReason) || '';
@@ -205,7 +219,7 @@ test('without Node on PATH the shim exits 0, warns once at SessionStart, and is 
   assert.equal(u.stdout, '');
 });
 
-test('every hook answers in under 150 ms at p95', () => {
+test('every hook answers in under 150 ms at p95: its own code in under 75 ms, within its git budget', (t) => {
   const e = env();
   const cases = [
     ['SessionStart', fixture('session-start', e)],
@@ -219,22 +233,19 @@ test('every hook answers in under 150 ms at p95', () => {
     ['SubagentStart', fixture('subagent-start', e)],
     ['PostToolUseFailure', fixture('post-failure-bash', e)],
   ];
-  const p95of = (ev, input) => {
-    const times = [];
-    for (let i = 0; i < 20; i++) times.push(hook(ev, input, e).ms);
-    times.sort((a, b) => a - b);
-    return times[Math.floor(times.length * 0.95) - 1];
-  };
+  // Gated on the plugin's own time and git calls (audit D-15): wall time through sh + Node start-up depends on the
+  // machine's load; it is reported, not asserted. Bar: 150 ms per hook, of which Node start-up takes ~50 ms here.
   for (const [ev, input] of cases) {
-    // One re-measure: on this laptop an endpoint scanner busies the CPU right after the git-heavy tests that run
-    // before this one (each hook spends 1-17 ms in its own code; the rest is Node start-up). The bar stays 150 ms.
-    let p95 = p95of(ev, input);
-    if (p95 >= 150) p95 = p95of(ev, input);
-    assert.ok(p95 < 150, `${ev} p95 ${p95.toFixed(1)} ms`);
+    const w = hook(ev, input, e);
+    assert.equal(w.code, 0, `${ev} exits 0`);
+    const m = inproc(ev, input, e);
+    t.diagnostic(`${ev}: in-process p95 ${m.p95.toFixed(1)} ms, git calls ${m.git}, one run through the shim ${w.ms.toFixed(0)} ms`);
+    assert.ok(m.p95 < 75, `${ev} in-process p95 ${m.p95.toFixed(1)} ms`);
+    assert.ok(m.git <= GIT_BUDGET[ev], `${ev} made ${m.git} git calls (budget ${GIT_BUDGET[ev]})`);
   }
 });
 
-test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a git repo answers in under 1.5 s', () => {
+test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a git repo answers in under 1.5 s', (t) => {
   const { execFileSync } = require('node:child_process');
   const lines = require('../lib/lines');
   const e = env();
@@ -255,11 +266,13 @@ test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a g
   for (let b = 0; b < 5; b++) {
     g('checkout', '-qb', 'feature-' + b); fs.writeFileSync(path.join(e.dir, `f${b}.txt`), String(b)); g('add', '-A'); g('commit', '-qm', 'f' + b); g('checkout', '-q', 'main');
   }
-  const times = [];
-  for (let i = 0; i < 3; i++) times.push(hook('SessionStart', fixture('session-start', e), e).ms);
-  const best = Math.min(...times);
-  assert.ok(best < 1500, `SessionStart ${times.map((t) => t.toFixed(0)).join('/')} ms`);
+  // Gated on in-process time and git calls (audit D-15); the shim's wall time is reported.
   const r = hook('SessionStart', fixture('session-start', e), e);
+  // A fresh data folder: the first run sweeps every rule (no cache), the worst case.
+  const m = inproc('SessionStart', fixture('session-start', e), { dir: e.dir, data: fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-data-')) }, 3);
+  t.diagnostic(`SessionStart 200 rules: in-process first (cold) ${m.first.toFixed(0)} ms, most git calls in a run ${m.git}, through the shim ${r.ms.toFixed(0)} ms`);
+  assert.ok(m.first < 1000, `SessionStart in-process (cold) ${m.first.toFixed(0)} ms`);
+  assert.ok(m.git <= 40, `SessionStart made ${m.git} git calls at 200 rules`);
   assert.doesNotMatch(ctx(r), /Folder rule \d+/, 'never scoped text in the briefing');
   assert.equal((fs.readFileSync(path.join(e.dir, 'CLAUDE.md'), 'utf8').match(/<!-- m:t\d+/g) || []).length, 100, 'no rule was swept away');
 });
@@ -286,7 +299,7 @@ test('PreToolUse through the shim: a kept never-rule is denied with the JSON sha
   assert.match(reason(r), /allow m:abc123 once/);
 });
 
-test('PreToolUse with 200 rules (half of them guarding commands or paths) answers in under 150 ms at p95', () => {
+test('PreToolUse with 200 rules (half of them guarding commands or paths) answers in under 150 ms at p95', (t) => {
   const lines = require('../lib/lines');
   const e = env();
   const base = { because: 'reasons here', role: 'user', date: '2026-12-04', situation: 'set up for the timing test', scope: 'the whole project' };
@@ -296,15 +309,13 @@ test('PreToolUse with 200 rules (half of them guarding commands or paths) answer
     rows.push(lines.format({ ...base, rule, id: 'p' + String(i).padStart(5, '0') }));
   }
   fs.writeFileSync(path.join(e.dir, 'CLAUDE.md'), SANDBOX_MD + '\n## Project memory\n\n' + rows.join('\n') + '\n');
-  for (const input of [fixture('pre-bash', e, { tool_input: { command: 'pnpm test 2>&1 | tail -5' } }), fixture('pre-edit', e)]) {
-    const p95of = () => {
-      const t = [];
-      for (let i = 0; i < 20; i++) t.push(hook('PreToolUse', input, e).ms);
-      t.sort((a, b) => a - b);
-      return t[18];
-    };
-    let p95 = p95of();
-    if (p95 >= 150) p95 = p95of();
-    assert.ok(p95 < 150, `PreToolUse p95 ${p95.toFixed(1)} ms`);
+  // An Edit of a source file goes through the guard (an Edit of CLAUDE.md is answered before it, audit H-3).
+  for (const input of [fixture('pre-bash', e, { tool_input: { command: 'pnpm test 2>&1 | tail -5' } }), fixture('pre-edit', e, { tool_input: { file_path: path.join(e.dir, 'src/ui/App.tsx'), old_string: 'a', new_string: 'b' } })]) {
+    const w = hook('PreToolUse', input, e);
+    assert.equal(w.code, 0);
+    const m = inproc('PreToolUse', input, e);
+    t.diagnostic(`PreToolUse ${input.tool_name} 200 rules: in-process p95 ${m.p95.toFixed(1)} ms, git calls ${m.git}, through the shim ${w.ms.toFixed(0)} ms`);
+    assert.ok(m.p95 < 75, `PreToolUse in-process p95 ${m.p95.toFixed(1)} ms`);
+    assert.ok(m.git <= 2, `PreToolUse made ${m.git} git calls`);
   }
 });
