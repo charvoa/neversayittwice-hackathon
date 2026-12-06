@@ -37,7 +37,7 @@ The audit (private notes) listed release blockers and competitive fixes; these w
 
 Performance after the fixes (2026-12-05T22:35Z, load 9.8 → 6.3 during the run): every hook p95 under 110 ms through the shim on a plain project (SessionStart 108.9 ms), 142.6 ms SessionStart and 83 ms PreToolUse with 200 rules; all bars pass. The bench fixtures still have the audit's known gaps (branches already merged in warm-up, no SessionStart before PreToolUse), so these numbers understate the git cost of many end conditions.
 
-Not re-run in session 14: the grader proxy (last 4 Dec, 62/63; it counts "circular" reasons as passes) and strict mode (last `20261205T103019`). Not done: counting secret-named keys of git-tracked env files (it would reverse a session 11 test). `./check` currently fails one item: the holdout file `eval/holdout/h11-secret-printed-by-tool.mjs` writes a literal synthetic password (see the person's decision).
+Not re-run in session 14: the grader proxy (last 4 Dec, 62/63; it counts "circular" reasons as passes) and strict mode (last `20261205T103019`). Not done: counting secret-named keys of git-tracked env files (it would reverse a session 11 test that stops words like "posthog" counting as passwords). `./check`: All good, after one edit to the frozen holdout, made with the person's OK (`66c7025`): `eval/holdout/h11-secret-printed-by-tool.mjs` now builds its synthetic database URL from parts, so the repo's secret scan no longer matches it. The script prints the same URL; no check or step changed; the holdout's one run came before the edit. The tracked-env part is left out on purpose (the person's decision, 6 Dec).
 
 ## Performance (5 Dec, after session 11)
 
