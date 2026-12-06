@@ -329,11 +329,53 @@ function endsOf(text) {
   return out;
 }
 
+// ---- sweep cache (audit H-4/H-5) ----------------------------------------------------------------------
+// One git call lists every ref with its commit. A rule's last "not yet" answer is kept with the refs it depends on;
+// while none of them moved, the answer stands without asking git again. Kinds that need no git (dates, files) are
+// always checked; so is anything that reads the working tree (no default branch).
+const MAIN_CANDIDATES = ['main', 'master', 'trunk', 'develop'].flatMap((b) => [`refs/heads/${b}`, `refs/remotes/origin/${b}`]);
+function refState(dir) {
+  const out = git.run(dir, ['for-each-ref', '--format=%(objectname) %(refname) %(symref)']);
+  if (!out) return null;
+  const refs = new Map();
+  let sym = '';
+  for (const row of out.split('\n')) {
+    const [o, r, s] = row.split(' ');
+    if (!o || !r) continue;
+    refs.set(r, o);
+    if (r === 'refs/remotes/origin/HEAD' && s) sym = s;
+  }
+  const mainRefs = [sym, ...MAIN_CANDIDATES].filter((r) => r && refs.has(r));
+  const digest = (rows) => require('node:crypto').createHash('sha1').update(rows.join('\n')).digest('hex').slice(0, 16);
+  return {
+    refs,
+    main: mainRefs.length ? `sym=${sym};` + mainRefs.map((r) => `${r}=${refs.get(r)}`).join(',') : null,
+    tags: digest([...refs].filter(([r]) => r.startsWith('refs/tags/')).map(([r, o]) => r + '=' + o)),
+    all: digest(out.split('\n').sort()),
+  };
+}
+// What a rule's answer depends on, or null when it must be checked every time.
+function depKey(ends, rs) {
+  if (!rs || !rs.main) return null;
+  if (ends.kind === 'commit_matches') return rs.main;
+  if (ends.kind === 'released') return `${rs.main}|tags=${rs.tags}`;
+  if (ends.kind !== 'branch_merged') return null;
+  const names = [...new Set([ends.value, plain(ends.value).replace(/ /g, '_')])];
+  const own = [...rs.refs].filter(([r]) => names.some((n) => r === `refs/heads/${n}` || (r.startsWith('refs/remotes/') && r.endsWith('/' + n) && !r.slice(13, -(n.length + 1)).includes('/'))));
+  // Gone: the answer reads every ref (is the old tip still on one?) and main's log.
+  return own.length ? `${rs.main}|${own.map(([r, o]) => r + '=' + o).join(',')}` : `${rs.main}|all=${rs.all}`;
+}
+
 // Retire every met rule: remove the line, write HISTORY.md, drop a scoped file left with no rule. Returns what ended.
 // asks: when given, rules whose end cannot be decided without the person (a branch deleted unmerged) are added to it.
-function sweep(dir, { asks } = {}) {
+// cache: when given (an object kept between hooks), "not yet" answers are reused while their refs stand still.
+function sweep(dir, { asks, cache } = {}) {
   const ended = [];
   const m = {};
+  const old = cache && cache.rules && typeof cache.rules === 'object' ? cache.rules : {};
+  const kept = {};
+  let rs;
+  const refsNow = () => (rs === undefined ? (rs = refState(dir)) : rs);
   for (const e of store.entries(dir)) {
     if (!e.id) continue;
     const ends = endsOf(e.text);
@@ -341,7 +383,14 @@ function sweep(dir, { asks } = {}) {
     const p = lines.parse(e.text);
     const since = p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null;
     const key = `r:${ends.kind}=${ends.value}@${ends.tip || ''}@${since || ''}`;
-    const r = memo(m, key, () => evaluate(dir, ends, { since, memo: m }));
+    const r = memo(m, key, () => {
+      if (!cache || !['branch_merged', 'released', 'commit_matches'].includes(ends.kind)) return evaluate(dir, ends, { since, memo: m });
+      const dep = depKey(ends, refsNow());
+      const hit = dep && old[key] && old[key].dep === dep && old[key].r && old[key].r.met !== true ? old[key].r : null;
+      const res = hit || evaluate(dir, ends, { since, memo: m });
+      if (dep && res.met !== true) kept[key] = { dep, r: { met: res.met, why: res.why, ...(res.ask ? { ask: true } : {}) } };
+      return res;
+    });
     if (r.ask && asks) asks.push({ id: e.id, file: e.file, text: e.text, visible: lines.visible(e.text), why: r.why });
     if (r.met !== true) continue;
     try {
@@ -352,6 +401,7 @@ function sweep(dir, { asks } = {}) {
       try { fs.rmSync(path.join(dir, e.file)); } catch { /* keep */ }
     }
   }
+  if (cache) cache.rules = kept;
   return ended;
 }
 

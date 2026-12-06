@@ -32,7 +32,8 @@ function sweep(dir, st) {
   st.sweptAt = Date.now();
   const named = (e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; };
   const asks = [];
-  const ended = conditions.sweep(dir, { asks }).map(named);
+  if (!st.sweepCache || typeof st.sweepCache !== 'object' || Array.isArray(st.sweepCache)) st.sweepCache = {};
+  const ended = conditions.sweep(dir, { asks, cache: st.sweepCache }).map(named);
   return [endedText(ended), askText(asks.map(named), st)].filter(Boolean).join('\n\n') || null;
 }
 
