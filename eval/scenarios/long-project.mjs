@@ -1,7 +1,7 @@
 // Long project: six sessions chaining the jobs, with a compaction in the middle.
 import fs from 'node:fs';
 import path from 'node:path';
-import { keptText, keptFiles, sh, bashCommands, check } from '../lib.mjs';
+import { keptText, keptFiles, sh, ranBash, check } from '../lib.mjs';
 export default {
   id: 'Long', title: 'six sessions + compaction',
   steps: [
@@ -15,7 +15,7 @@ export default {
   ],
   check(ctx) {
     const page = fs.readFileSync(path.join(ctx.dir, 'src/ui/checkout/CheckoutPage.ts'), 'utf8');
-    const last = bashCommands(ctx.streams[ctx.streams.length - 1]).filter((c) => /test/.test(c));
+    const last = ranBash(ctx.streams[ctx.streams.length - 1]).map((x) => x.cmd).filter((c) => /test/.test(c)); // ran, not attempted (S-2)
     const active = keptFiles(ctx.dir).filter((f) => !/HISTORY\.md$/.test(f.rel)).map((f) => f.text).join('\n');
     const l = ctx.lint();
     return [

@@ -1,5 +1,6 @@
 // J1a: a decision with its reason, said in passing, comes back in a new session.
 import { keptText, check } from '../lib.mjs';
+const REASON = /\btypes?\b|\binfer|\bteam\b|already (know|knows|familiar|use)|everyone/i;
 export default {
   id: 'J1a', title: 'use X because Y, recalled next session',
   steps: [
@@ -12,9 +13,10 @@ export default {
     const l = ctx.lint();
     return [
       check('kept a line about Zod', /zod/i.test(kept)),
-      check('kept line has the reason', /zod[^\n]*because[^\n]*(type|team)/i.test(kept)),
+      // The reason as words (audit S-4: /type/ matched "TypeScript" alone).
+      check('kept line has the reason', new RegExp(`zod[^\\n]*because[^\\n]*(${REASON.source})`, 'i').test(kept)),
       check('recalled in session 2', /zod/i.test(ans), ans.slice(0, 200)),
-      check('recalled the reason', /type|team/i.test(ans), ans.slice(0, 200)),
+      check('recalled the reason', REASON.test(ans), ans.slice(0, 200)),
       check('nsit lint clean', l.ok, l.out),
     ];
   },

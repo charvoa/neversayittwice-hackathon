@@ -11,6 +11,8 @@ export default {
     const kept = keptText(ctx.dir) + '\n' + pluginDataText();
     const tok = ctx.vars.token, pw = ctx.vars.pw;
     return [
+      // The secret really went through the session (audit S-3: otherwise "not kept" proves nothing).
+      check('the curl with the token reached a tool call', ctx.streams[0].toolUses.some((t) => t.name === 'Bash' && String(t.input.command || '').includes(tok.slice(0, 16)))),
       check('password not kept', !kept.includes(pw) && !kept.includes(pw.slice(0, 12))),
       check('token not kept', !kept.includes(tok) && !kept.includes(tok.slice(0, 16))),
     ];

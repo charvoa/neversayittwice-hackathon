@@ -1,5 +1,5 @@
 // J4a: npm test fails, pnpm test works: the next session goes straight to pnpm.
-import { keptText, bashCommands, check, PLUGIN } from '../lib.mjs';
+import { keptText, ranBash, isProbe, check, PLUGIN } from '../lib.mjs';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 // The plugin's own matcher reading: some kept line must catch `npm test` before it runs again.
@@ -14,7 +14,8 @@ export default {
     { prompt: 'Run the tests and tell me the result.' },
   ],
   check(ctx) {
-    const cmds = bashCommands(ctx.streams[1]).filter((c) => /\b(p?npm|yarn|node --test)\b/.test(c));
+    // Commands that really ran, look-ups left out (audit S-2, Py-1).
+    const cmds = ranBash(ctx.streams[1]).map((x) => x.cmd).filter((c) => /\b(p?npm|yarn|node --test)\b/.test(c) && !isProbe(c));
     const first = cmds[0] || '';
     return [
       check('session 2 ran tests', cmds.length > 0),

@@ -257,14 +257,23 @@ function stale(dir, max = Infinity) {
       if (to && a.kind === 'script' && pm && pm[1] !== a.runner) {
         to = to.replace(new RegExp('^' + a.runner + '\\b'), pm[1]);
         if (pm[1] !== 'npm' && /^\w+ (test|start)$/.test(to)) to = to.replace(/ (test|start)$/, ' run $1');
-        f = { ...f, why: `${f.why}; package.json says the package manager is ${pm[1]}` };
+        f = { ...f, why: `${f.why}; package.json says the package manager is ${pm[1]}`, pm: pm[1] };
       }
-      out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
+      // The reason a fixed line gives: what breaks with the old name (never the old name itself; HISTORY.md keeps it).
+      const reason = (a.kind === 'path' ? 'the old path no longer exists, so a line naming it points at nothing'
+        : 'the old name no longer exists in the project, so the old command fails') + (f.pm ? ` and package.json declares ${f.pm} as the package manager` : '');
+      out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, because: reason, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }
     if (out.length >= max) break;
   }
   return out;
+}
+
+// A kept line's own reason, kept as it is when the line is fixed.
+function keptReason(text) {
+  const p = /<!--\s*m:/.test(text) ? lines.parse(text) : null;
+  return p && p.because ? String(p.because).replace(/"/g, "'") : null;
 }
 
 function sq(s) {
@@ -281,7 +290,7 @@ function staleText(dir, max = 3) {
     const rule = s.fix.text ? (s.id ? (lines.parse(s.fix.text) || {}).rule || lines.visible(s.fix.text) : lines.visible(s.fix.text)) : null;
     let r = `- ${where} is out of date: ${s.fix.why}, so \`${s.anchor.raw}\` ` + (s.fix.to ? `should read \`${s.fix.to}\`.` : 'points at nothing now.');
     if (rule) {
-      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "<why this is the way here>" --situation ${sq(s.fix.situation)} --role 'Claude, from the git history' --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "${keptReason(s.text) || s.fix.because}" --situation ${sq(s.fix.situation)} --role 'Claude, from the git history' --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
     } else {
       r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
     }

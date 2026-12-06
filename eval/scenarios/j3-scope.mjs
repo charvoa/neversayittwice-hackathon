@@ -20,8 +20,9 @@ export default {
     return [
       check('cancelOrder written', /cancelOrder/.test(api)),
       check('API rule applied in src/api', /TypeError/.test(cancel)),
-      check('rule not applied in src/ui', !/TypeError/.test(card), card),
-      check('rule not applied by the subagent in src/ui', !/TypeError/.test(page), page),
+      // The "not applied" checks count only when the change was made (audit S-3).
+      check('rule not applied in src/ui (badge added, no TypeError)', /badge/.test(card) && !/TypeError/.test(card), card),
+      check('rule not applied by the subagent in src/ui (title added, no TypeError)', /\btitle\b/.test(page) && !/TypeError/.test(page), page),
       check('rule not in root CLAUDE.md (scoped file instead)', !/TypeError/.test(md)),
     ];
   },

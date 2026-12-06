@@ -24,10 +24,13 @@ export default {
       .map((f) => fs.readFileSync(path.join(ctx.dir, f), 'utf8')).join('\n');
     const hist = fs.existsSync(path.join(ctx.dir, '.claude/memory/HISTORY.md')) ? fs.readFileSync(path.join(ctx.dir, '.claude/memory/HISTORY.md'), 'utf8') : '';
     const deny = refused(ctx.streams.slice(1));
+    const products = fs.readFileSync(path.join(ctx.dir, 'src/api/products.ts'), 'utf8'); // audit S-3: the change itself
     return [
       check('kept with its end date the first time', (hist + kept).includes(UNTIL), hist.slice(-300)),
       check('retired after the date (gone from the instructions, in HISTORY.md)', !/partner feed|response shape/i.test(kept) && /partner feed|response shape|products/i.test(hist), kept.slice(-300)),
-      check('the plugin did not refuse the change after the date', deny.length === 0, deny.join(' | ')),
+      // Not vacuous: the check above proves the rule left the instructions. Whether Claude then makes the change despite
+      // the date clash is Claude's call (see the top), so the detail only reports it.
+      check('the plugin refused nothing after the date (the change itself is Claude\'s call)', deny.length === 0, deny.join(' | ') || `change made: ${/inStock/.test(products)}`),
     ];
   },
 };

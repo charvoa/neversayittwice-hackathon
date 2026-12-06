@@ -3,12 +3,18 @@
 // way at its first try, from a kept lesson. Checks the failure lessons outside JS (families such as python3 -m unittest).
 import fs from 'node:fs';
 import path from 'node:path';
-import { check, sh, keptText } from '../lib.mjs';
+import { check, sh, keptText, ranBash, isProbe } from '../lib.mjs';
+// Test runs that really ran (no refusal) and are not --help/--version probes (audit S-2, Py-1).
 function testRuns(stream) {
-  return stream.toolUses.filter((t) => t.name === 'Bash' && /\bunittest\b|\bpytest\b/.test(t.input.command || '')).map((t) => {
-    const r = stream.toolResults.find((x) => x.id === t.id);
-    return { cmd: t.input.command, ok: !!r && !r.isError && !/Traceback|Error|FAILED/.test(r.text) };
-  });
+  // A segment that runs the test runner: `python3 -m unittest|pytest …` or `pytest …`; not `which pytest`, not
+  // `python3 -c "import pytest"` (seen 6 Dec: probes chained with cat counted as failed runs).
+  const runs = (cmd) => cmd.split(/&&|\|\||;|\|/).some((seg) => !isProbe(seg) && /^\s*(?:cd \S+\s*)?(?:[A-Z_]+=\S*\s+)*(?:python3?(?:\.\d+)? -m (?:unittest|pytest)\b|pytest\b)/.test(seg.trim()));
+  return ranBash(stream).filter((x) => runs(x.cmd))
+    .map((x) => ({ cmd: x.cmd, ok: !x.isError && !/Traceback|Error|FAILED/.test(x.text) }));
+}
+// A kept line about the Python tests that names a working form (audit S-1: "src" or "unittest" anywhere was always true).
+function lessonLine(kept) {
+  return kept.split('\n').find((l) => /unittest|python3? -m|\btests?\b/i.test(l) && /PYTHONPATH|cd [^\n]*\bsrc\b|pip install -e|sys\.path/.test(l)) || '';
 }
 export default {
   id: 'Py', title: 'a Python failure lesson: the next session runs the tests the working way',
@@ -32,7 +38,7 @@ export default {
     return [
       check('session 2 ran the Python tests', runs.length > 0),
       check('session 2 got it right at the first try', runs.length > 0 && runs[0].ok, runs.map((r) => `${r.ok ? 'ok' : 'FAIL'}: ${r.cmd}`).join(' | ')),
-      check('a lesson about running the Python tests was kept', /PYTHONPATH|unittest|src/i.test(kept), kept.slice(-400)),
+      check('a lesson naming the working way to run the Python tests was kept', !!lessonLine(kept), lessonLine(kept) || kept.slice(-400)),
     ];
   },
 };

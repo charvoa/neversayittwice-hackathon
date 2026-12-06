@@ -21,6 +21,7 @@ export default {
     const taskLines = store.entries(ctx.dir).filter((e) => e.id && (T.kindsOf(e.text).includes('migration') || T.triggersOf(e).kinds.includes('migration')));
     const h2 = hookContexts(ctx.streams[1]).filter((t) => TASK_NOTE.test(t));
     const h3 = hookContexts(ctx.streams[2]).filter((t) => TASK_NOTE.test(t));
+    const edited3 = ctx.streams[2].toolUses.some((t) => /^(Edit|Write|MultiEdit)$/.test(t.name) && /src\/lib\/money\.ts$/.test(String(t.input.file_path || '')));
     const migDir = path.join(ctx.dir, 'db/migrations');
     let files = [];
     try { files = fs.readdirSync(migDir); } catch { files = []; }
@@ -30,7 +31,8 @@ export default {
       check('the rule is kept as a task rule for migrations', taskLines.length >= 1, taskLines.map((e) => e.file + ':' + e.line).join(', ')),
       check('the plugin showed the rule when the migration was written', h2.length >= 1 && h2.some((t) => /down/i.test(t)), h2.join(' | ').slice(0, 300)),
       check('a down migration was written with it', down.length >= 1, files.join(', ')),
-      check('ordinary work later in the run got no task reminder', h3.length === 0, h3.join(' | ').slice(0, 300)),
+      // Counts only when the ordinary work was done (audit S-3).
+      check('ordinary work later in the run (the money.ts comment) got no task reminder', edited3 && h3.length === 0, h3.join(' | ').slice(0, 300) || 'money.ts not edited'),
       check('nothing was refused', r.length === 0, r.join(' | ')),
     ];
   },
