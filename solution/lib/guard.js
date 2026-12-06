@@ -50,6 +50,15 @@ function modifies(text, end) {
   const n = /^[ \t]+([A-Za-z][\w-]*)/.exec(text.slice(end));
   return !!n && !FOLLOW_OK.has(n[1].toLowerCase());
 }
+// One file named by itself (audit D-10): `package-lock.json`, `.env.example`, schema.prisma.
+const FILE_EXT = String.raw`(?:ts|tsx|js|jsx|mjs|cjs|json|jsonc|lock|ya?ml|toml|md|mdx|py|rb|go|rs|java|kt|swift|sh|css|scss|html|sql|prisma|proto|graphql|gql|xml|ini|cfg|conf|env|example|sample|txt|csv|snap|tf|gradle|properties|plist|pbxproj|sln|csproj)`;
+const FILE_NAME = new RegExp(String.raw`^\.?[\w-]+(?:\.[\w-]+)*\.${FILE_EXT}$|^\.env(?:\.[\w-]+)*$`, 'i');
+const FILE_BAN_BEFORE = /\b(?:never|don'?t|do not|must not|mustn'?t|should not|avoid|no)\s+(?:[a-z-]+\s+){0,2}?(?:edit|edits|editing|hand-edit|touch|modify|change|write to|overwrite|delete|remove|rename|move|commit)\s+(?:the\s+|any\s+)?(?:files?\s+)?(?:`x*`\s*(?:,|or|and|nor)\s*)*$/i;
+const FILE_BAN_AFTER = /^\s*(?:(?:is|are)\s+)?(?:read-only|off-limits|untouched|alone)\b|^\s+(?:(?:by|with)\s+hand|manually)\b/i;
+function fileBan(masked, at, len) {
+  const lead = masked.slice(Math.max(0, at - 120), at);
+  return FILE_BAN_BEFORE.test(lead) || (/\b(?:never|don'?t|do not|must not)\b/i.test(lead.slice(-60)) && FILE_BAN_AFTER.test(masked.slice(at + len, at + len + 30)));
+}
 const SCOPED = /^@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*$/i;
 const GRANT_TTL_MS = 60 * 60 * 1000;
 const OWN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
@@ -141,7 +150,7 @@ function deriveAll(text, dir, { own = false } = {}) {
     if (!isNegative(masked, raw, m.index)) continue;
     const { start, end } = clauseAt(masked, m.index);
     const clause = raw.slice(start, end);
-    const pathy = !/\s/.test(span) && !SCOPED.test(span) && (span.includes('/') || /[*?]/.test(span));
+    const pathy = !/\s/.test(span) && !SCOPED.test(span) && (span.includes('/') || /[*?]/.test(span) || (FILE_NAME.test(span) && fileBan(masked, m.index, m[0].length)));
     // a package or a code token named in a ban: checked against the code an edit adds (imports / calls only)
     if (!pathy && !EDIT_CUE.test(clause.replace(/`[^`]*`/g, ''))) {
       if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, ''))) add(imports, span);
@@ -187,6 +196,13 @@ function deriveAll(text, dir, { own = false } = {}) {
     pathsSeen.push(m[2]);
     const { start, end } = clauseAt(masked, at);
     if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
+  }
+  // a bare file name in a ban: "never edit package-lock.json by hand"
+  const fileRe = new RegExp(String.raw`(^|[\s(])(\.?[\w-]+(?:\.[\w-]+)*\.${FILE_EXT})(?=$|[\s,;:)]|\.(?:\s|$))`, 'gi');
+  for (const m of plain.matchAll(fileRe)) {
+    const at = m.index + m[1].length;
+    const { start, end } = clauseAt(masked, at);
+    if (fileBan(masked, at, m[2].length)) add(paths, toGlob(dir, m[2]));
   }
   // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
   if (own) return { bash, paths, imports, code };
