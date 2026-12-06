@@ -148,6 +148,21 @@ function envValues(projectDir) {
   return vals;
 }
 
+// A PIN or a door/alarm/safe code given with its value (fresh-eyes F5): "the admin PIN is 4417", "door code: 7731#".
+const CODE_RE = /(?<![A-Za-z])(pin(?:\s+code)?|passcode|(?:door|gate|alarm|safe|access|entry|lock|unlock|building|keypad|garage)\s+code|code\s+(?:d'acc[eè]s|de\s+la\s+porte|porte)|digicode)\s*(?:is|was|=|:|est|=>)\s*["'`]?([*#]?\d{3,10}[A-Za-z]?[*#]?)(?![\w.])/gi;
+// A passphrase made of words: quoted ("passphrase: \"orbit velvet tundra\""), or three plain words that are not a sentence
+// about it ("is stored in the vault", "is what unlocks the key").
+const PHRASE_RE = /(?<![A-Za-z])(passphrase|pass phrase|phrase secr[eè]te)\s*(?:is|was|=|:|est|=>)\s*(["'`]?)([A-Za-z]+(?:[ -][A-Za-z]+){1,7})\2/gi;
+const SENTENCE_WORD = /^(?:the|a|an|in|on|at|of|to|for|by|from|with|and|or|but|not|never|always|only|also|still|just|what|how|why|where|who|which|that|this|it|kept|part|one|same|different|long|short|weak|strong|known|unknown|changed|shared|written|stored|set|in|our|your|their|its|my|being|been|now|then|very|too|easy|hard)$/i;
+function phraseValue(words, quoted) {
+  const w = words.split(/[ -]/);
+  // a placeholder ('your-passphrase', "my secret phrase", 'example words') is not a value
+  if (/^(?:your|my|our|some|example|sample|dummy|fake|placeholder|xxx+|changeme|change)$/i.test(w[0]) || w.some((x) => /^pass(?:phrase|word)$/i.test(x))) return false;
+  if (quoted) return w.length >= 2;
+  if (w.length < 3) return false;
+  return !w.slice(0, 3).some((x) => NOT_VALUE.test(x) || SENTENCE_WORD.test(x) || /(?:ed|ing|ly)$/i.test(x));
+}
+
 function findSecrets(text, opts = {}) {
   text = String(text || '');
   const found = [];
@@ -162,6 +177,10 @@ function findSecrets(text, opts = {}) {
     const b = m[2].replace(/[.!?]+$/, '');
     if (/\d/.test(b) && /[A-Za-z]/.test(b) && !isReference(b) && !/^[A-Z][A-Z0-9_]+$/.test(b) && !/^v?\d+(\.\d+)*$/.test(b)) { found.push({ kind: 'keyword-value' }); break; }
   }
+  CODE_RE.lastIndex = 0;
+  if (CODE_RE.test(text)) found.push({ kind: 'pin-or-code' });
+  PHRASE_RE.lastIndex = 0;
+  while ((m = PHRASE_RE.exec(text))) if (phraseValue(m[3], !!m[2])) { found.push({ kind: 'passphrase' }); break; }
   ENV_ASSIGN_RE.lastIndex = 0;
   while ((m = ENV_ASSIGN_RE.exec(text))) {
     if (!/^\d{1,6}$/.test(m[1]) && looksLikeValue(m[1], true)) { found.push({ kind: 'env-assignment' }); break; }
