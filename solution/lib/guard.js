@@ -99,7 +99,13 @@ function words(cmd) {
 const CONDITIONAL = /\b(without|unless|except|only if|only when|before|first ask|check with)\b/i;
 // In the project's own lines, a ban that holds only somewhere or sometimes ("in CI", "to main", "with --watch",
 // "until the redesign merges", "on Fridays") is left to Claude: a matcher would catch every normal use too.
-const QUALIFIED = /\b(?:in|on|to|into|against|from)\s+(?:the\s+)?(?:ci|cd|main|master|prod|production|staging|release|live|remote|origin|fridays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|saturdays?|sundays?)\b|\bwith\s+--?[a-z]|\b(?:when|whenever|while|during|if|until|till|after|outside|in the middle of)\b/i;
+const PLACE = String.raw`\b(?:in|on|to|into|against|from)\s+(?:the\s+|a\s+|any\s+)?(?:ci|cd|main|master|prod|production|staging|release|live|remote|origin|fridays?|weekends?|mondays?|tuesdays?|wednesdays?|thursdays?|saturdays?|sundays?)\b|\b(?:on|to|into|onto)\s+(?:the\s+|a\s+|any\s+)?(?:shared|protected|public|team|common|long-lived|other\s+people'?s?)\s+branch(?:es)?\b|\bwith\s+--?[a-z]`;
+const TIME = String.raw`\b(?:when|whenever|while|during|if|outside|in the middle of)\b`;
+const QUALIFIED = new RegExp(`${PLACE}|${TIME}|\\b(?:until|till|after)\\b`, 'i');
+// A kept line's "until X" is its end condition (retired by the sweep) and its "when releasing" names the situation,
+// so only a place qualifies it: a branch, an environment, a flag (audit D-5).
+const KEPT_QUALIFIED = new RegExp(PLACE, 'i');
+const firstClause = (raw) => String(raw).split(/;|\s[—–-]\s|,?\s+because\b|,?\s+since\b|:\s/i)[0];
 
 // Matchers a line's own words imply. own: the line is the person's own (unmarked), so only an explicit,
 // unqualified object counts: no pronoun fallback ("edit them"), no qualifier.
@@ -107,7 +113,7 @@ function deriveAll(text, dir, { own = false } = {}) {
   const raw = String(text || '');
   const none = { bash: [], paths: [], imports: [], code: [] };
   if (CONDITIONAL.test(raw)) return none;
-  if (own && QUALIFIED.test(raw.split(/;|\s[—–-]\s|,?\s+because\b|,?\s+since\b|:\s/i)[0])) return none;
+  if (QUALIFIED.test(firstClause(raw)) && (own || KEPT_QUALIFIED.test(firstClause(raw)))) return none;
   const masked = mask(raw);
   const bash = [], paths = [], imports = [], code = [];
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
@@ -188,7 +194,38 @@ function matchersOf(entry, dir) {
     for (const x of explicit.imports || []) if (!d.imports.includes(x)) d.imports.push(x);
     for (const x of explicit.code || []) if (!d.code.includes(x)) d.code.push(x);
   }
-  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule)), key: keyOf(entry), rule, p, entry };
+  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), key: keyOf(entry), rule, p, entry };
+}
+
+// Exceptions (audit D-4): "You may edit `generated/overrides.ts`", "`x/y.ts` can be edited". Globs a positive
+// permission line names; a ban's path hit on a file that a more specific exception names is dropped.
+const PERMIT = /\b(?:may|can|could|are allowed to|is allowed to|allowed to|ok to|okay to|fine to|free to|is editable|are editable)\b/i;
+function allowsOf(dir) {
+  const out = [];
+  for (const e of store.entries(dir)) {
+    const { rule } = ruleText(e);
+    if (!PERMIT.test(rule) || !EDIT_CUE.test(rule)) continue;
+    const masked = mask(rule);
+    for (const m of rule.matchAll(/`([^`\s]+)`|(?:^|[\s(])((?:\.\/)?[\w@.-]+\/[\w@.*\/-]*)/g)) {
+      const span = m[1] || m[2];
+      if (!span || !span.includes('/')) continue;
+      const at = m.index;
+      const { start, end } = clauseAt(masked, at);
+      const clause = rule.slice(start, end);
+      if (!PERMIT.test(clause) || negates(clause.replace(/`[^`]*`/g, ' '))) continue;
+      const g = toGlob(dir, span);
+      if (g) out.push(g);
+    }
+  }
+  return out;
+}
+const specificity = (g) => g.replace(/\*+/g, '').length;
+function excepted(dir, allows, m, file) {
+  if (!allows.length || !m.paths.length) return false;
+  const a = allows.filter((g) => pathHit(dir, file, [g]));
+  if (!a.length) return false;
+  const banning = m.paths.filter((g) => pathHit(dir, file, [g]));
+  return banning.length > 0 && banning.every((b) => a.some((g) => specificity(g) > specificity(b)));
 }
 
 function all(dir) {
@@ -396,7 +433,13 @@ function check(dir, st, input) {
   if (tool === 'Bash') {
     const cmd = String(ti.command || '');
     // An undo (the committed or staged copy put back) is not a write that breaks a rule (audit D-3).
-    const direct = (c) => { const t = SW.writeTargets(c, { undo: false }); return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths))); };
+    // Paths are read from the hook's cwd, not the project root (audit D-6).
+    const base = input.cwd && path.isAbsolute(String(input.cwd)) ? String(input.cwd) : dir;
+    const allows = allowsOf(dir);
+    const direct = (c, from = base) => {
+      const t = SW.writeTargets(c, { undo: false }).map((x) => path.resolve(from, x));
+      return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths) && !excepted(dir, allows, m, x)));
+    };
     const here = direct(cmd);
     hits = ms.filter(here);
     what = 'this command';
@@ -405,7 +448,7 @@ function check(dir, st, input) {
       let via = [];
       try { via = require('./indirect').expand(dir, cmd); } catch { via = []; }
       for (const v of via) {
-        const hit = direct(v.cmd);
+        const hit = direct(v.cmd, dir);
         // The generator the rule itself names as the way to go writes the guarded folder by design (audit D-2).
         const viaKey = wayKey(words(v.via));
         hits = ms.filter((m) => hit(m) && !(viaKey && !bashHit(v.cmd, m.bash) && waysOf(m).has(viaKey)));
@@ -415,7 +458,8 @@ function check(dir, st, input) {
   } else {
     const file = ti.file_path || ti.notebook_path;
     if (!file) return null;
-    hits = ms.filter((m) => m.paths.length && pathHitFor(dir, m, file));
+    const allows = allowsOf(dir);
+    hits = ms.filter((m) => m.paths.length && pathHitFor(dir, m, file) && !excepted(dir, allows, m, file));
     what = `this change to ${relTo(dir, file)}`;
     if (!hits.length && (tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && C.langOf(file) && !relTo(dir, file).startsWith('..')) {
       // what the change adds: an import or a call a rule rules out
