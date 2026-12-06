@@ -20,7 +20,7 @@ function project(md) {
   git(dir, 'init', '-q', '-b', 'main'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'skeleton');
   return dir;
 }
-const because = (t) => (/--because "([^"]*)"/.exec(t) || [])[1];
+const because = (t) => { const m = /--because (?:"([^"]*)"|'([^']*)')/.exec(t || ''); return m ? (m[1] ?? m[2]) : undefined; };
 
 test('a person\'s line with no reason: the fix offers the reason the line changed, without the old name', () => {
   const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
@@ -31,16 +31,15 @@ test('a person\'s line with no reason: the fix offers the reason the line change
   assert.doesNotMatch(b, /test:unit/, 'the old name stays in HISTORY.md only');
   // Session 19 (approved): the reason says what holds now; the grader read "the old name no longer exists, so the old
   // command fails" as circular (proxy 20261206T175014: 4 of 118 lines failed, all this template).
-  assert.match(b, /renamed to `test` in package\.json/);
-  assert.doesNotMatch(b, /no longer exists|old command fails|old name/);
+  assert.match(b, /the command this line gave before stopped working when package\.json renamed that script to test/);
+  assert.doesNotMatch(b, /no longer exists|old command fails|old name|`/);
 });
 
 test('the package manager switch is part of the reason', () => {
   const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
   put(dir, 'package.json', pkg({ test: 'node --test' }, { packageManager: 'pnpm@9.0.0' })); git(dir, 'commit', '-qam', 'Rename, pnpm');
   const b = because(anchors.staleText(dir));
-  assert.match(b, /renamed to `test` in package\.json/);
-  assert.match(b, /pnpm is the package manager package\.json declares/);
+  assert.match(b, /renamed that script to test, and the package manager the project declares in package\.json is pnpm/);
   assert.doesNotMatch(b, /no longer exists|old command fails/);
 });
 
@@ -54,7 +53,7 @@ test('a moved folder gets a reason that says where it went; a removed script or 
   git(dir, 'mv', 'test/fixtures', 'test/data'); git(dir, 'commit', '-qm', 'move fixtures');
   const b = because(anchors.staleText(dir));
   assert.ok(b, 'a --because is offered');
-  assert.match(b, /moved to `test\/data` in the git history/);
+  assert.match(b, /the path this line named before was moved to test\/data in the git history, so following the old line found nothing/);
   assert.doesNotMatch(b, /no longer exists|points at nothing|fixtures/);
 });
 
@@ -77,4 +76,49 @@ test('the suggested fix is accepted when the new name contains the old one', () 
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /pnpm run db:seed/);
   assert.equal(anchors.stale(dir).length, 0);
+});
+
+// Session 19: the suggested command is run by a shell. A reason in double quotes lost its backticked words to command
+// substitution (proxy 20261206T183603: "the script was renamed to in package.json" in 8 runs). Run it and read the line.
+function runSuggested(dir) {
+  const { spawnSync } = require('node:child_process');
+  const cmd = /`(nsit edit [^\n]*)`$/m.exec(anchors.staleText(dir))[1];
+  return spawnSync('sh', ['-c', cmd.replace(/^nsit/, JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, '..', 'bin', 'nsit')))], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+}
+
+test('the suggested fix, run by a shell, keeps the offered reason word for word', () => {
+  const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
+  put(dir, 'package.json', pkg({ test: 'node --test' }, { packageManager: 'pnpm@9.0.0' })); git(dir, 'commit', '-qam', 'Rename, pnpm');
+  const offered = because(anchors.staleText(dir));
+  const r = runSuggested(dir);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  const md = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
+  assert.ok(md.includes('because ' + offered), md);
+  assert.doesNotMatch(md, /renamed that script to,|renamed to in/);
+});
+
+test('a kept reason with backticks and a dollar sign survives the shell', () => {
+  const line = lines.format({ rule: 'Run unit tests with `npm run test:unit`', because: 'CI runs `pnpm test` with $CI set, so local runs match', role: 'tech lead', date: '2026-12-01', situation: 'set up of the CI', scope: 'the whole project', id: 'k00002' });
+  const dir = project('# x\n\n## Project memory\n\n' + line + '\n');
+  put(dir, 'package.json', pkg({ test: 'node --test' })); git(dir, 'commit', '-qam', 'Rename the script');
+  const r = runSuggested(dir);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /because CI runs `pnpm test` with \$CI set, so local runs match/);
+});
+
+// Same class (session 19): the "next: nsit edit" line printed when remember refuses a duplicate is a shell command too.
+test('the edit command printed after a refused duplicate keeps backticks and $ in the rule when a shell runs it', () => {
+  const { spawnSync } = require('node:child_process');
+  const BIN = path.join(__dirname, '..', 'bin', 'nsit');
+  const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
+  const env = { ...process.env, CLAUDE_PROJECT_DIR: dir };
+  const run = (...a) => spawnSync(process.execPath, [BIN, ...a], { cwd: dir, encoding: 'utf8', env });
+  const r = run('remember', '--rule', 'Run unit tests with `pnpm run test:unit`, not `npm run test:unit`', '--because', 'the lockfile is pnpm\'s and $HOME differs', '--situation', 'set up of the tests', '--role', 'user', '--scope', 'the whole project');
+  assert.equal(r.status, 3, r.stdout + r.stderr);
+  const cmd = /^next: (nsit edit .*)$/m.exec(r.stdout)[1].replace('--why "..."', "--why 'switched'");
+  const e = spawnSync('sh', ['-c', cmd.replace(/^nsit/, JSON.stringify(process.execPath) + ' ' + JSON.stringify(BIN))], { cwd: dir, encoding: 'utf8', env });
+  assert.equal(e.status, 0, e.stdout + e.stderr);
+  const md = fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8');
+  assert.match(md, /Run unit tests with `pnpm run test:unit`, not `npm run test:unit`/);
+  assert.match(md, /\$HOME differs/);
 });

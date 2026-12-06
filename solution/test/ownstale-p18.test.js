@@ -31,9 +31,9 @@ test('the stale fix of a person\'s kept line keeps their role, reason and situat
   assert.ok(c, 'reported');
   const cmd = /`(nsit edit m:abc123 [^\n]*)`/.exec(c)[1];
   assert.doesNotMatch(cmd, /--role/, 'no --role: the edit keeps the person\'s');
-  assert.match(cmd, /--because "the tests read the demo products"/);
+  assert.match(cmd, /--because 'the tests read the demo products'/); // single quotes since session 19 (shell-safe)
   assert.match(cmd, /--situation 'while writing the API tests'/);
-  assert.match(cmd, /--why "stale: /);
+  assert.match(cmd, /--why 'stale: /);
   assert.doesNotMatch(c, /the user accepts these fixes/);
   // run it as Claude would: the line stays the person's, with its reason and situation
   const args = [];

@@ -230,7 +230,11 @@ function cmdRemember(pos, opt, out) {
     if (hits.length) {
       out('not added: this rule repeats or contradicts a line that is already kept. Change that line in place instead:');
       for (const m of hits.slice(0, 3)) out(describe(m));
-      out(`\nnext: nsit edit ${hits[0].file}:${hits[0].line} --rule "${l.rule}" --because "${l.because}" --situation "${l.situation}" --why "..."`);
+      // A shell command: single quotes, so backticks and $ in the rule are not run (session 19); --role, which an edit of
+      // a line without one needs.
+      const q = (v) => "'" + String(v).replace(/'/g, '’') + "'";
+      out(`\nnext: nsit edit ${hits[0].file}:${hits[0].line} --rule ${q(l.rule)} --because ${q(l.because)} --situation ${q(l.situation)}` +
+        (l.role ? ` --role ${q(l.role)}` : '') + ' --why "..."');
       out('(only if it really is a different rule: run the same remember command again with --new)');
       return 3;
     }

@@ -263,12 +263,16 @@ function stale(dir, max = Infinity) {
       // edit refuses a line still naming it). Session 19 (approved): "the old name no longer exists, so the old command
       // fails" read as circular to the grader proxy (20261206T175014).
       const now = f.name == null ? null : String(f.name).replace(/\/$/, '');
+      // What broke and what holds now, as plain words (no backticks: the reason is shown inside a shell command).
       const reason = (a.kind === 'path'
-        ? (now ? `the path this line named was moved to \`${now}\` in the git history` : 'the path this line named was deleted in the git history')
+        ? (now ? `the path this line named before was moved to ${now} in the git history, so following the old line found nothing`
+          : 'the path this line named before was deleted in the git history, so following the old line found nothing')
         : a.kind === 'make'
-          ? (now ? `the make target was renamed to \`${now}\` in the Makefile` : 'the make target was removed from the Makefile')
-          : (now ? `the script was renamed to \`${now}\` in ${pkgFile}` : `the script was removed from ${pkgFile}`))
-        + (f.pm ? `, and ${f.pm} is the package manager ${pkgFile} declares` : '');
+          ? (now ? `the command this line gave before stopped working when the Makefile renamed that target to ${now}`
+            : 'the command this line gave before stopped working when that target was removed from the Makefile')
+          : (now ? `the command this line gave before stopped working when ${pkgFile} renamed that script to ${now}`
+            : `the command this line gave before stopped working when that script was removed from ${pkgFile}`))
+        + (f.pm ? `, and the package manager the project declares in ${pkgFile} is ${f.pm}` : '');
       out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, because: reason, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }
@@ -303,7 +307,7 @@ function staleText(dir, max = 3) {
       ? `--situation ${sq(own.situation)}`
       : `--situation ${sq(s.fix.situation)} --role 'Claude, from the git history'`;
     if (rule) {
-      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "${keptReason(s.text) || s.fix.because}" ${who} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because ${sq(keptReason(s.text) || s.fix.because)} ${who} --why ${sq('stale: ' + s.fix.why)}\``;
     } else {
       r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
     }
