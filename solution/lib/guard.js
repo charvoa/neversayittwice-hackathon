@@ -346,10 +346,14 @@ function banned(m, dir, c) {
   return via.some((v) => bashHit(v.cmd, m.bash));
 }
 const EXAMPLE = /\b(e\.g\.?|eg|for example|for instance|such as|like|see|cf\.?|i\.e\.?)(?=[\s:,]|$)/i;
-const USE_CUE = /\b(use|using|instead|prefer|with|through|via|run|call|pass|switch to|go through)\b/i;
+// The cue must sit right before the item ("use `x`", "go through the `x` script", "use `a` or `b`") or "instead"
+// right after it ("`x` instead"); a noun "run" earlier in the clause is not a cue (concern 5).
+const CUE_BEFORE = /\b(?:use|using|prefer|default to|go with|stick to|stick with|with|through|via|run|call|pass|switch to|go through|goes through|change|edit|update)\s+(?:(?:the|a|an|its|their|our)\s+)?(?:[\w-]+\s+)?$/i;
+const CUE_AFTER = /^\s*(?:instead|rather)\b/i;
+const PATH_ITEM = /^[^\s]*\/[^\s]*$|^[^\s/]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|py|ya?ml|toml|lock|sh|css|html|prisma|sql|go|rs|rb|txt|env)$/i;
 function alternative(m, dir) {
   const raw = m.rule, masked = mask(raw);
-  const pos = [];
+  const pos = [], where = [];
   const negSeen = (i) => NEG.test(masked.slice(0, i));
   for (const x of raw.matchAll(/`([^`]+)`/g)) {
     if (isNegative(masked, raw, x.index)) continue;
@@ -361,12 +365,18 @@ function alternative(m, dir) {
     // A quoted message ("`Auto-generated, do not edit`") is not something to use.
     if (NEG.test(x[1]) || x[1].trim().split(/\s+/).length >= 5) continue;
     // Only what the line names as the way to go: "use `x`", "with `x`", "`x` instead".
-    if (!USE_CUE.test(masked.slice(start, end).replace(/`x*`/g, ' '))) continue;
+    const before = masked.slice(start, x.index).replace(/(?:`x*`\s*(?:,|or|and)\s*)+$/, '');
+    const afterIt = masked.slice(x.index + x[0].length, end);
+    if (!CUE_BEFORE.test(before) && !CUE_AFTER.test(afterIt)) continue;
     if (banned(m, dir, x[1])) continue;
     const q = '`' + x[1] + '`';
-    if (!pos.includes(q)) pos.push(q);
+    const list = PATH_ITEM.test(x[1].trim()) && !SCOPED.test(x[1].trim()) ? where : pos;
+    if (!list.includes(q)) list.push(q);
   }
-  if (pos.length) return 'use ' + pos.slice(0, 2).join(' or ');
+  // A path is where the line points, not a thing to use.
+  const points = where.length ? `the line points to ${where.slice(0, 2).join(' or ')}` : '';
+  if (pos.length) return 'use ' + pos.slice(0, 2).join(' or ') + (points ? `; ${points}` : '');
+  if (points) return points;
   const after = /\binstead,?\s+([^,;.]+)/i.exec(raw) || /,\s*use ([^,;.]+)/i.exec(raw);
   if (after && !/^[\s([]|`/.test(after[1])) return after[1].trim();
   if (m.p) {
