@@ -123,6 +123,24 @@ function taskFor(opt, keepTask) {
   return t;
 }
 
+// A reason that says nothing (fresh-eyes F10): an empty word ("ok", "yes", "I said so"), or words the rule already
+// says ("Use pnpm" because "we use pnpm"). Returns what is wrong, or null.
+const EMPTY_REASON = /^(?:ok(?:ay)?|yes|yeah|yep|sure|fine|right|true|good|obviously|whatever|reasons?|so|because|i\s+said\s+so|(?:i|we)\s+(?:want|like|prefer)\s+(?:it|that|this)|that'?s\s+(?:it|the\s+way))$/i;
+const REASON_STOP = new Set(('a an the it its this that these those is are was be been being we i you they he she our us my me ' +
+  'to of for in on at by with and or as so do does did not no dont don\'t never always must should shall will would can ' +
+  'only all any every each just also here there then than when').split(' '));
+const stem = (w) => w.replace(/'s$/, '').replace(/(?:ing|ed|es|s)$/, '');
+function weakReason(because, rule) {
+  const why = String(because || '').replace(/^because\s+/i, '').replace(/[.!\s]+$/, '').trim();
+  if (!why || EMPTY_REASON.test(why) || FILLER_BECAUSE.test(why)) return 'it gives no reason';
+  const words = (t) => (String(t).toLowerCase().match(/[a-z0-9][a-z0-9'_.-]*[a-z0-9]|[a-z0-9]/g) || []).filter((w) => !REASON_STOP.has(w)).map(stem);
+  const w = words(why);
+  if (!w.length) return 'it gives no reason';
+  const r = new Set(words(rule));
+  if (w.every((x) => r.has(x))) return 'it only repeats the rule';
+  return null;
+}
+
 // Provenance that says nothing (audit B-5): who asked instead of why, or no content at all.
 const FILLER_BECAUSE = /^(?:(?:the\s+)?(?:user|person|team|client|boss|they|he|she|we|you)\s+(?:said\s+so|said|asked(?:\s+for\s+it)?|wants?(?:\s+it)?|requested(?:\s+it)?|decided(?:\s+so)?|prefers?(?:\s+it)?|told\s+(?:me|us)(?:\s+so)?)|as\s+(?:requested|asked|instructed|told|agreed|decided)|(?:it'?s|it\s+is|this\s+is)\s+(?:better|best|good|nicer|cleaner|preferred|required|the\s+rule|the\s+convention)|n\/?a|none|no\s+reason|tbd|todo|unknown|-+|\.+)\.?$/i;
 const FILLER_SITUATION = /^(?:n\/?a|none|unknown|tbd|todo|-+|\.+|no\s+situation)\.?$/i;
@@ -159,6 +177,8 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   if (!l.role) fail(2, 'refused: missing --role: who this line comes from, as a role: "user" when the person said or decided it ("user, citing the tech lead" when they pass on someone\'s call), "Claude, after a failed command" for your own lesson, "Claude, from the git history" for a fix after a rename.');
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role) || namedInRole(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
   if (FILLER_BECAUSE.test(l.because.replace(/^because\s+/i, '').trim()) || /^because\.?$/i.test(l.because.trim())) fail(2, 'refused: --because must give the reason itself (what makes the rule right here, e.g. "the lockfile is pnpm\'s"), not who asked or a filler. If there is no reason, ask the person.');
+  const weak = weakReason(l.because, l.rule);
+  if (weak) fail(2, `refused: --because "${l.because}": ${weak}. Give what makes the rule right here, what breaks without it (e.g. "the lockfile is pnpm's"). If there is no reason, ask the person.`);
   if (FILLER_SITUATION.test(l.situation.trim())) fail(2, 'refused: --situation must say what was happening when this came up (e.g. "while adding the checkout API").');
   return { l, paths, text: lines.format(l) };
 }
@@ -337,6 +357,8 @@ function lintProblems(dir) {
     if (!p) { problems.push(`${e.file}:${e.line} m:${e.id} is not in the kept format: "- <rule>, because <reason>. (<role>, <date>, <situation>; applies to <scope>) <!-- m:id -->"`); continue; }
     const miss = lines.missing(p);
     if (miss.length) problems.push(`${e.file}:${e.line} m:${e.id} is missing: ${miss.join(', ')}`);
+    const weak = p.because && p.rule ? weakReason(p.because, p.rule) : null;
+    if (weak) problems.push(`${e.file}:${e.line} m:${e.id} has a weak reason (${weak}): ask the person why, then \`nsit edit ${e.id} --because "<reason>"\``);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has no date`);
     else if (!realDate(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has an impossible date (${p.date})`);
     else if (p.date > tomorrow()) problems.push(`${e.file}:${e.line} m:${e.id} has a date in the future (${p.date})`);
@@ -384,4 +406,4 @@ function main(argv, out = (s) => process.stdout.write(s + '\n')) {
   }
 }
 
-module.exports = { main, lintProblems, parseArgs, USAGE };
+module.exports = { main, lintProblems, parseArgs, USAGE, weakReason };
