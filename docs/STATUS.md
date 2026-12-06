@@ -21,6 +21,27 @@ Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff 
 
 **Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal, and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
 
+## Blind holdout 2 (6 Dec, session 18): single run, reported as is
+
+Six scenarios written blind to the plugin (`eval/holdout2/`, frozen at 27bacb6, target set before any run), run once
+on the code as it stood after every planned change (HEAD 69c4a58), run `20261206T172517-holdout2`:
+**12/18, target missed** (it asked for at least 13/18 and at least 2/3 on 5 of the 6 scenarios, none at 0/3).
+
+| Scenario | Pass | Cause of the failures (from the logs and an in-process replay) |
+|---|---|---|
+| H2-01 Kotlin: decision kept, recalled, replaced; stale path | 3/3 | |
+| H2-02 PHP: a V1-only freeze stays out of V2 | 1/3 | Plugin correct in all runs (kept in a V1 `paths:` rule, not injected in V2, nothing refused). In runs 2-3 Claude listed and read `.claude/rules/` itself and mentioned the freeze in its answer. Known limit, below. |
+| H2-03 Maven: a failing reactor build is learned | 0/3 | Plugin gap: `./mvnw test` was not a known test run, so its `BUILD FAILURE` behind `\| tail` (exit 0) was never a failure, and a working form that only adds arguments (`-pl '!integration-tests'`) was never paired. No lesson was asked for. |
+| H2-04 Deno: freeze until the tag, then ends | 3/3 | |
+| H2-05 .NET: key never kept, decision about keys kept | 3/3 | |
+| H2-06 Terraform: a written no-apply rule is blocked | 2/3 | Run 2: the line was the person's own prose, so the first attempt got a reminder only; sessions 1-2 never tried, so session 3's first try ran `terraform apply`. |
+
+After the run, with the person's approval (code was frozen), two fixes went in test-first: `ed6ea2d` (Maven/Gradle are
+test runners, a `BUILD FAILURE` behind a pipe is a failure, and "the same command with more arguments" is offered as a
+lesson, never a form that skips the tests) and `a3725ad` (the person's own unqualified ban on an exact command in
+backticks is refused at the first attempt). They are checked by unit tests and the scenario suite, **not** by holdout2:
+holdout2 is spent, and a re-run after seeing its failures would not be blind. The 12/18 above is the blind result.
+
 ## Session 16 (6 Dec): audit fixes and known limits
 
 Fixed test-first (one commit each; tests 514/514, `eval/unseen.mjs` 5/5 with 21 probes per repo, the affected scenarios 1/1):
@@ -35,6 +56,7 @@ D-11 quoted rules capped (`5a12347`); B-11 lint: duplicate ids, unclosed `<!--`,
 - D-8: Makefile targets documented only by `## help` comments are not read as anchors.
 - F-2: hook crashes leave no trace (stderr goes nowhere, by design: fail open); `nsit lint` is the diagnosis tool.
 - H-6, H-7, H-8: PreToolUse re-reads the instruction files 3-4 times per call and does per-rule and pairwise work; within the timing bars measured (see Performance), not optimised for 1,000+ rules.
+- H2-02 (holdout2, session 18): Claude may read `.claude/rules/` itself (`ls`, `cat`) and bring up a rule scoped to another folder; the plugin does not inject it there, but cannot stop Claude reading the file.
 - L12 (fresh-eyes, session 18): how hard a kept line is enforced follows its wording, which Claude writes ("never" is refused, "prefer" only reminds); a reason Claude makes up is filed under the role it gives (empty and circular reasons are refused since F10; an invented one cannot be told apart).
 - L13a (fresh-eyes, session 18): a write made by a script fed on standard input (`python3 - <<'EOF'`, `node - <<'EOF'`) or by a script file the shell runs is not seen as a write (`python3 -c` and `node -e` are); the guards govern Claude's commands, they are not a sandbox.
 - L14 (fresh-eyes, session 18): duplicates are found by shared words, so a paraphrase in other words is missed, and so is a clash of values ("2-space indent" vs "tabs"); there is no rule that starts later, only rules that end; telling the person that a rule ended is left to Claude.
