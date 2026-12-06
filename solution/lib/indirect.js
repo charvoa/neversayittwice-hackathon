@@ -105,6 +105,28 @@ function makeBodies(root, mk) {
   return mk.dir === '.' ? out : out.map((c) => `cd ${mk.dir} && ${c}`);
 }
 
+// `sh scripts/x.sh`, `bash -e x.sh`, `./scripts/x.sh`: the script's own lines (audit D-9). A project file only,
+// at most 64 KB; `sh -n` (syntax check only) runs nothing.
+const SHELLS = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh']);
+function shellFileOf(dir, words) {
+  const b = path.basename(words[0]);
+  let file = null, label = null;
+  if (SHELLS.has(b)) {
+    let i = 1;
+    while (i < words.length && /^-/.test(words[i])) { if (/^-[a-z]*[nc]/.test(words[i])) return null; i++; }
+    file = words[i]; label = `${b} ${file}`;
+  } else if (words[0].includes('/') && /\.(?:sh|bash)$|^\.\//.test(words[0])) { file = words[0]; label = file; }
+  if (!file) return null;
+  const abs = path.resolve(dir, file);
+  const rel = path.relative(dir, abs);
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return null;
+  let text;
+  try { if (fs.statSync(abs).size > 64 * 1024) return null; text = fs.readFileSync(abs, 'utf8'); } catch { return null; }
+  if (text.includes('\u0000')) return null;
+  const body = text.replace(/\\\r?\n/g, ' ').split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  return { body, label };
+}
+
 // [{ via, cmd }]: every command body reached from cmd through scripts or make targets, depth-limited, no loops.
 function expand(dir, cmd) {
   const out = [];
@@ -120,6 +142,8 @@ function expand(dir, cmd) {
       if (sc) { bodies = scriptBodies(dir, sc.name); label = `${path.basename(s.words[0])} ${sc.explicit ? 'run ' : ''}${sc.name}`; }
       const mk = !sc && makeOf(s.words);
       if (mk) { bodies = makeBodies(dir, mk); label = ['make', ...mk.goals].join(' '); }
+      const sh = !sc && !mk && shellFileOf(dir, s.words);
+      if (sh) { bodies = sh.body; label = sh.label; }
       for (const b of bodies) {
         const key = label + '\u0000' + b;
         if (seen.has(key)) continue;

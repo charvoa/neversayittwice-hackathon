@@ -278,7 +278,20 @@ function norm(ws) {
   if (w.length) w[0] = path.basename(w[0]);
   w = gitGlobal(w);
   for (let g = 0; g < 4 && w.length; g++) {
-    if (['npx', 'bunx', 'pnpx'].includes(w[0])) { w.shift(); while (w.length && /^-/.test(w[0])) w.shift(); if (w.length) w[0] = path.basename(w[0]); continue; }
+    // `npx prisma@5 …`, `npx --yes -p x prisma …`: the tool, without its version (audit D-9)
+    if (['npx', 'bunx', 'pnpx'].includes(w[0])) {
+      w.shift();
+      while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (/^(?:-p|--package)$/.test(f)) w.shift(); }
+      if (w.length) w[0] = path.basename(w[0]).replace(/(.)@[^/@]*$/, '$1');
+      continue;
+    }
+    // `pnpm --filter api x`, `pnpm -C dir x`, `npm --prefix dir x`, `yarn --cwd dir x`: the same command in another package
+    if (PM.has(w[0])) {
+      const valued = w[0] === 'pnpm' ? /^(?:--filter|-F|-C|--dir|--prefix)$/ : /^(?:--prefix|--cwd|-w|--workspace|-C|--dir)$/;
+      let i = 1, cut = false;
+      while (i < w.length && /^-/.test(w[i])) { if (valued.test(w[i])) { w.splice(i, 2); cut = true; } else if (/^--(?:filter|dir|prefix|cwd|workspace)=/.test(w[i])) { w.splice(i, 1); cut = true; } else i++; }
+      if (cut) continue;
+    }
     if (PM.has(w[0]) && ['exec', 'dlx', 'x'].includes(w[1])) { w.splice(0, 2); if (w.length) w[0] = path.basename(w[0]); continue; }
     break;
   }
@@ -292,7 +305,16 @@ function startsWith(a, b) {
   return true;
 }
 
+// `npm --version`, `npm -v`, `pnpm --help`, `which npm`, `type npm`: a look-up, never a use of the tool (audit D-7).
+const PROBE_FLAG = /^(?:--version|-v|-V|--help|-h|help|version)$/;
+const LOOKUP = new Set(['which', 'type', 'whereis', 'hash', 'man', 'apropos', 'whatis']);
+function probe(ws) {
+  const w = ws.map((x) => path.basename(String(x)));
+  return LOOKUP.has(w[0]) || (w.length === 2 && PROBE_FLAG.test(w[1]));
+}
+
 function segHit(ws, m) {
+  if (probe(ws)) return false;
   const a = norm(ws), b = norm(m);
   const af = a.filter((x) => !/^-/.test(x)), bf = b.filter((x) => !/^-/.test(x));
   const flagsOk = b.filter((x) => /^-/.test(x)).every((f) => a.includes(f));
@@ -302,9 +324,22 @@ function segHit(ws, m) {
   return PM.has(af[0]) && !PM.has(bf[0]) && startsWith(af.slice(1), bf);
 }
 
+// `find … -exec cmd {} +` / `-execdir` / `-ok`: cmd runs too (audit D-9).
+function execsOf(ws) {
+  if (path.basename(String(ws[0] || '')) !== 'find') return [];
+  const out = [];
+  for (let i = 1; i < ws.length; i++) {
+    if (!/^-(?:exec|execdir|ok|okdir)$/.test(ws[i])) continue;
+    const sub = [];
+    for (i++; i < ws.length && !/^(?:;|\\;|\+)$/.test(ws[i]); i++) if (ws[i] !== '{}') sub.push(ws[i]);
+    if (sub.length) out.push(SW.unwrap ? SW.unwrap(sub) : sub);
+  }
+  return out;
+}
+
 function bashHit(cmd, matchers) {
   if (!matchers || !matchers.length) return false;
-  return SW.segments(cmd).some((s) => s.words.length && matchers.some((m) => segHit(s.words, m)));
+  return SW.segments(cmd).some((s) => s.words.length && [s.words, ...execsOf(s.words)].some((ws) => matchers.some((m) => segHit(ws, m))));
 }
 
 function relTo(dir, p) {

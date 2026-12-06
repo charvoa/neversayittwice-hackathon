@@ -98,6 +98,8 @@ function unwrap(words) {
     if (b === 'env') { w.shift(); while (w.length && (/^-/.test(w[0]) || /^[A-Za-z_][A-Za-z0-9_]*=/.test(w[0]))) { const f = w.shift(); if (f === '-u' || f === '-C' || f === '-S') w.shift(); } continue; }
     if (b === 'sudo' || b === 'doas') { w.shift(); while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (/^-[ugpCDhrt]$/.test(f)) w.shift(); } continue; }
     if (b === 'nice') { w.shift(); while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (f === '-n') w.shift(); } continue; }
+    // `command -v x`, `command -V x` only look x up (audit D-7)
+    if (b === 'command' && w.slice(1).some((f) => /^-[a-zA-Z]*[vV]/.test(f)) && /^-/.test(w[1] || '')) return [];
     if (PREFIX.has(b)) { w.shift(); while (w.length && /^-/.test(w[0])) w.shift(); continue; }
     // `… | xargs [-0] [-I {}] [-n N] cmd …` and `corepack npm …` run the command that follows
     if (b === 'xargs') { w.shift(); while (w.length && /^-/.test(w[0])) { const f = w.shift(); if (/^-[InPLdaEs]$/.test(f)) w.shift(); } continue; }
