@@ -289,15 +289,21 @@ function staleText(dir, max = 3) {
     const ref = s.id ? `m:${s.id}` : where;
     const rule = s.fix.text ? (s.id ? (lines.parse(s.fix.text) || {}).rule || lines.visible(s.fix.text) : lines.visible(s.fix.text)) : null;
     let r = `- ${where} is out of date: ${s.fix.why}, so \`${s.anchor.raw}\` ` + (s.fix.to ? `should read \`${s.fix.to}\`.` : 'points at nothing now.');
+    // A kept line stays its author's: same role, reason and situation, only the name changes (fresh-eyes F11).
+    // A plain line never had them: Claude fixes it from the git history.
+    const own = s.id ? lines.parse(s.text) : null;
+    const who = own && own.role && own.situation
+      ? `--situation ${sq(own.situation)}`
+      : `--situation ${sq(s.fix.situation)} --role 'Claude, from the git history'`;
     if (rule) {
-      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "${keptReason(s.text) || s.fix.because}" --situation ${sq(s.fix.situation)} --role 'Claude, from the git history' --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
+      r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because "${keptReason(s.text) || s.fix.because}" ${who} --why "stale: ${s.fix.why.replace(/"/g, "'")}"\``;
     } else {
       r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
     }
     return r;
   });
   return 'never-say-it-twice: some project instructions point at things that changed. Fix each line in place now, before the task ' +
-    '(the user accepts these fixes), and tell the user in one line. If the user\'s request in this session changes the same thing, ' +
+    '(the plugin\'s README tells the user it fixes stale lines, theirs included), and tell the user in one line. If the user\'s request in this session changes the same thing, ' +
     'make that one edit cover both instead of adding a second line:\n' + rows.join('\n');
 }
 
