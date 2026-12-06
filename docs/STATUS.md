@@ -21,6 +21,22 @@ Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff 
 
 **Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal, and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
 
+## Session 16 (6 Dec): audit fixes and known limits
+
+Fixed test-first (one commit each; tests 514/514, `eval/unseen.mjs` 5/5 with 21 probes per repo, the affected scenarios 1/1):
+D-11 quoted rules capped (`5a12347`); B-11 lint: duplicate ids, unclosed `<!--`, impossible/future dates (`b03a45a`); junk matchers from prose words and code identifiers, scoped packages as imports (`06f70c0`); "Instead:" only for what the line cues, paths named as "the line points to" (`5781275`); D-7 look-ups (`command -v`, `which`, `--version`) never refused, D-9 `npx pkg@v`, `pnpm --filter/-C`, `find -exec`, `sh script.sh` caught (`794be33`); B-8 `?` in code or URLs is not a question (`fe996e0`); F-3 read-only data folder never makes Stop block (`316c8d7`); E-5 a one-time allow is claimed atomically (`c92717a`); E-4 a failed move is undone (`a366cdf`); B-10 a rule that ended is not brought back silently (`7c44be4`); B-4 "never use X" vs "use X" in the same scope (`db6c056`); C-6 README no longer overclaims the allow, future-dated grants ignored (`f9de0f7`).
+
+### Known limits (not fixed; one line each)
+- A-1: the "decision waiting to be kept" flag is per project, not per session: two sessions at once can see each other's flag (one extra nudge at most).
+- A-2: Claude Code's UserPromptSubmit input has no field saying who wrote a prompt (it also fires for scheduled prompts and subagent reports); the allow is taken only when the whole prompt is the allow line.
+- B-9: decision cues are word lists (English/French); some phrasings are missed and some non-decisions get a nudge (Claude judges the nudge).
+- B-13: several decisions in one message get one nudge; Claude keeps each, but nothing checks it kept all of them.
+- B-14: idle retirement can propose a "never" rule that has a guard; it is a proposal Claude asks the person about, never automatic.
+- D-8: Makefile targets documented only by `## help` comments are not read as anchors.
+- D-10: a rule about one single file (not a folder or glob) gets a reminder only when its words name the path plainly.
+- F-2: hook crashes leave no trace (stderr goes nowhere, by design: fail open); `nsit lint` is the diagnosis tool.
+- H-6, H-7, H-8: PreToolUse re-reads the instruction files 3-4 times per call and does per-rule and pairwise work; within the timing bars measured (see Performance), not optimised for 1,000+ rules.
+
 ## Session 14 (5 Dec): fixes from the audit
 
 The audit (private notes) listed release blockers and competitive fixes; these were done test-first, one commit each, every step followed by the full unit suite, `eval/unseen.mjs` and the scenarios it could touch (all green):
