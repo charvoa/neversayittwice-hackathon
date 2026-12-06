@@ -35,8 +35,15 @@ function isDecision(prompt) {
 }
 
 // Did the assistant end its turn on a question to the user?
+// A "?" in a code block, a code span or a URL is not a question (audit B-8).
+function prose(message) {
+  return String(message || '')
+    .replace(/(^|\n)[ \t]*(```|~~~)[^\n]*\n[\s\S]*?(?:\n[ \t]*\2[^\n]*(?=\n|$)|$)/g, '$1')
+    .replace(/`[^`\n]*`/g, 'code')
+    .replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, 'link');
+}
 function askedQuestion(message) {
-  const tail = String(message || '').trim().slice(-400);
+  const tail = prose(message).trim().slice(-400);
   return /\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'));
 }
 
