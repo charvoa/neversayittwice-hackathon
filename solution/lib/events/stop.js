@@ -19,6 +19,8 @@ module.exports = function stop(input, { dir }) {
   } else {
     delete st.pending;
   }
-  state.save(dir, st);
+  // A block is "once" only if the state that says so is kept: when it cannot be written (read-only data folder),
+  // never block, or every turn would block (audit F-3).
+  if (!state.save(dir, st)) return null;
   return out;
 };

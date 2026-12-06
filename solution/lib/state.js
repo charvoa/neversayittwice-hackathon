@@ -33,7 +33,8 @@ function save(project, st) {
     const tmp = f + '.' + process.pid;
     fs.writeFileSync(tmp, JSON.stringify(st));
     fs.renameSync(tmp, f);
-  } catch { /* state is a cache: losing it is fine */ }
+    return true;
+  } catch { return false; /* state is a cache: losing it is fine */ }
 }
 
 module.exports = { load, save, fileFor };
