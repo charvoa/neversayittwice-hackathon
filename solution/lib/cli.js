@@ -275,6 +275,31 @@ function cmdMove(pos, opt, out) {
   return 0;
 }
 
+function realDate(d) {
+  const [y, m, day] = d.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, day));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === day;
+}
+// One day of slack: the person's local date may be ahead of UTC.
+function tomorrow() { return new Date(Date.now() + 86400000).toISOString().slice(0, 10); }
+// The line number of a <!-- with no --> after it, outside fenced code; else 0.
+function unclosedComment(text) {
+  let inCode = false, open = 0;
+  const rows = text.split('\n');
+  for (let i = 0; i < rows.length; i++) {
+    let t = rows[i];
+    if (!open && /^\s*(```|~~~)/.test(t)) { inCode = !inCode; continue; }
+    if (inCode) continue;
+    for (;;) {
+      if (open) { const c = t.indexOf('-->'); if (c < 0) break; open = 0; t = t.slice(c + 3); continue; }
+      const o = t.replace(/`[^`]*`/g, (x) => ' '.repeat(x.length)).indexOf('<!--');
+      if (o < 0) break;
+      open = i + 1; t = t.slice(o + 4);
+    }
+  }
+  return open;
+}
+
 function lintProblems(dir) {
   const problems = [];
   const all = store.entries(dir);
@@ -285,6 +310,19 @@ function lintProblems(dir) {
     const miss = lines.missing(p);
     if (miss.length) problems.push(`${e.file}:${e.line} m:${e.id} is missing: ${miss.join(', ')}`);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has no date`);
+    else if (!realDate(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has an impossible date (${p.date})`);
+    else if (p.date > tomorrow()) problems.push(`${e.file}:${e.line} m:${e.id} has a date in the future (${p.date})`);
+  }
+  // The same m: id on two lines: edit, forget and the guard would only ever see the first (audit B-11).
+  const byId = new Map();
+  for (const e of all) if (e.id) byId.set(e.id, [...(byId.get(e.id) || []), e]);
+  for (const [id, es] of byId) if (es.length > 1) problems.push(`duplicate id m:${id} on ${es.map((e) => `${e.file}:${e.line}`).join(' and ')}: give one of them a new id or remove it`);
+  // An unclosed <!-- hides every line after it from the model that reads the file.
+  for (const f of store.instructionFiles(dir)) {
+    const t = store.readText(dir, f);
+    if (t == null) continue;
+    const open = unclosedComment(t);
+    if (open) problems.push(`${f}:${open} opens a <!-- comment that is never closed: everything after it is hidden`);
   }
   for (const c of conflicts(all)) problems.push(`${c.kind}: ${c.a.file}:${c.a.line} and ${c.b.file}:${c.b.line} (${c.why})`);
   for (const f of [...store.instructionFiles(dir), store.HISTORY]) {
