@@ -37,4 +37,19 @@ function save(project, st) {
   } catch { return false; /* state is a cache: losing it is fine */ }
 }
 
-module.exports = { load, save, fileFor };
+// Claim a one-time thing (an allow grant) atomically: true for exactly one caller, also across parallel hook
+// processes, since an exclusive create can succeed only once (audit E-5). Markers older than maxAgeMs are swept.
+// When nothing can be written (read-only data folder), the claim succeeds: the grant was the person's to give.
+function claimOnce(project, name, maxAgeMs = 2 * 60 * 60 * 1000) {
+  const d = path.join(path.dirname(fileFor(project)), 'once');
+  const f = path.join(d, String(name).replace(/[^\w.-]/g, '_'));
+  try { fs.mkdirSync(d, { recursive: true }); } catch { return true; }
+  try { fs.closeSync(fs.openSync(f, 'wx')); } catch (e) { return e.code !== 'EEXIST'; }
+  try {
+    const now = Date.now();
+    for (const n of fs.readdirSync(d)) { const p = path.join(d, n); try { if (now - fs.statSync(p).mtimeMs > maxAgeMs) fs.unlinkSync(p); } catch { /* gone */ } }
+  } catch { /* sweep later */ }
+  return true;
+}
+
+module.exports = { load, save, fileFor, claimOnce };

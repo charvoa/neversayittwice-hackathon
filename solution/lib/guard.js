@@ -545,8 +545,8 @@ function check(dir, st, input) {
   hits.sort((a, b) => Number(b.hard) - Number(a.hard) || Number(!!b.entry.id) - Number(!!a.entry.id));
   const m = hits[0];
   const grant = st.allow && st.allow[m.key];
-  if (grant && Date.now() - grant.at < GRANT_TTL_MS) {
-    delete st.allow[m.key];
+  if (grant) delete st.allow[m.key];
+  if (grant && Date.now() - grant.at < GRANT_TTL_MS && require('./state').claimOnce(dir, `allow-${m.key}-${grant.at}`)) {
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: P + `allowed once by the person: ${quoteRule(m)} (${m.key}). The rule stays in force after this.` } };
   }
   if (!m.entry.id && (ownScope(m.entry) || contentHit)) {
