@@ -21,8 +21,17 @@ function lowerSituation(s) {
   return stripEnd(s).replace(/^(User|The|While|When|During|After|Before|Adding|Agreed|Said|Asked|In|On|At|A|An|It|We|Our)\b/, (w) => w.toLowerCase());
 }
 // Keep our own delimiters out of the free-text parts so a line always parses back.
+// Balanced, one-level parentheses ("render()", "(see the ADR)") stay as written (fresh-eyes F9); others become brackets.
 function safe(s) {
-  return s.replace(/;/g, ',').replace(/<!--|-->/g, '').replace(/[()]/g, (c) => (c === '(' ? '[' : ']'));
+  const kept = [];
+  const t = s.replace(/;/g, ',').replace(/<!--|-->/g, '').replace(/\(([^()]*)\)/g, (m, x) => `\u0000${kept.push(x) - 1}\u0000`);
+  return t.replace(/[()]/g, (c) => (c === '(' ? '[' : ']')).replace(/\u0000(\d+)\u0000/g, (m, i) => `(${kept[+i]})`);
+}
+// The trailing provenance group "(role, date, situation; applies to scope)", which may hold one level of parentheses.
+const PROV = '\\((?:[^()]|\\([^()]*\\))*\\)';
+// The visible text without its trailing provenance group (and the comment after it).
+function withoutProv(text) {
+  return String(text).replace(new RegExp('\\s*' + PROV + '\\s*(?:<!--[\\s\\S]*?-->)?\\s*$'), '');
 }
 
 // Matchers in the trailing comment: words joined by +, alternatives by commas; those characters (and spaces) escaped.
@@ -89,7 +98,7 @@ function format(l) {
   return `- ${rule}, because ${because}. (${prov}) <!-- ${meta} -->`;
 }
 
-const LINE_RE = /^\s*[-*]\s+(.*?), because (.*?)\. \(([^()]*)\)\s*<!--\s*m:([0-9a-z]+)((?:\s+[a-z_]+:\S+)*)\s*-->\s*$/i;
+const LINE_RE = /^\s*[-*]\s+(.*?), because (.*?)\. \(((?:[^()]|\([^()]*\))*)\)\s*<!--\s*m:([0-9a-z]+)((?:\s+[a-z_]+:\S+)*)\s*-->\s*$/i;
 
 function parse(text) {
   const m = LINE_RE.exec(text);
@@ -136,4 +145,4 @@ function visible(text) {
   return text.replace(/<!--[\s\S]*?-->/g, '').replace(/^\s*[-*]\s+/, '').trim();
 }
 
-module.exports = { format, parse, idOf, missing, newId, visible, guardOf, taskOf, REQUIRED };
+module.exports = { format, parse, idOf, missing, newId, visible, guardOf, taskOf, withoutProv, PROV, REQUIRED };

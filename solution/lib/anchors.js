@@ -223,7 +223,7 @@ function stale(dir, max = Infinity) {
     const { file: pkgFile, pkg } = nearestPkg(dir, e.file, memo);
     const scripts = pkg && pkg.scripts && typeof pkg.scripts === 'object' ? pkg.scripts : null;
     const missing = [];
-    const body = text.replace(/\(([^()]*)\)\s*$/, '');
+    const body = lines.withoutProv(text);
     for (const a of extract(body)) {
       if (a.kind === 'path' && require('./guard').bansCreating(body, Math.max(0, body.indexOf(a.raw)))) continue;
       if (a.kind === 'script' && scripts && scripts[a.name] == null) missing.push({ a });

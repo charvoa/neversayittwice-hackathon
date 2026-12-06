@@ -32,7 +32,7 @@ const NAMES = Object.keys(KINDS);
 
 // The kinds of task a line's words put it at. Needs a task cue, so "the release branch" or "fixup commits" are none.
 function kindsOf(text) {
-  const t = lines.visible(String(text || '')).replace(/\s*\([^()]*\)\s*$/, '').replace(/`[^`]*`/g, (m) => m.replace(/[a-z]/gi, 'x')).toLowerCase();
+  const t = lines.withoutProv(lines.visible(String(text || ''))).replace(/`[^`]*`/g, (m) => m.replace(/[a-z]/gi, 'x')).toLowerCase();
   const out = [];
   for (const k of NAMES) {
     const { noun, verb } = KINDS[k];

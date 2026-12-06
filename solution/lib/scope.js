@@ -73,7 +73,7 @@ function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 // The one folder a rule is about ("in src/api, …", "leave src/ui/checkout alone", "src/api code"), as a glob.
 // null when the rule names no real folder, several folders, a file outside that folder, or merely points at a file.
 function folderScope(dir, text) {
-  const t = String(text).replace(/\(([^()]*)\)\s*(<!--[\s\S]*?-->)?\s*$/, '').replace(/<!--[\s\S]*?-->/g, '');
+  const t = lines.withoutProv(text).replace(/<!--[\s\S]*?-->/g, '');
   const cands = new Set();
   for (const m of t.matchAll(/`([^`\s]+)`/g)) cands.add(m[1]);
   for (const m of t.matchAll(/(?:^|[\s("'])((?:\.\/)?[A-Za-z_][\w.-]*(?:\/[\w.*-]+)*\/?)(?=$|[\s,.;:)"'])/g)) if (m[1].includes('/')) cands.add(m[1]);
@@ -97,7 +97,7 @@ function ruleKey(e) {
   return e.id || require('node:crypto').createHash('sha1').update(e.text).digest('hex').slice(0, 10);
 }
 function brief(text) {
-  return lines.visible(text).replace(/\s*\([^()]*\)\s*$/, '');
+  return lines.withoutProv(lines.visible(text));
 }
 
 // Folder-rule lines whose `paths:` match one project file.
