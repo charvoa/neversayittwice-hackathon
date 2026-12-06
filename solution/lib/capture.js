@@ -26,12 +26,21 @@ const UNTIL_RE = new RegExp([
   String.raw`\buntil \d{4}-\d{2}-\d{2}\b`, String.raw`\bjusqu'(?:à|a)\b[\w ./'-]{0,50}?\b(?:merge|fusion|livr|sortie|release)`,
 ].join('|'), 'i');
 
+// The statements of a message: its questions left out (fresh-eyes F3: "Should we use TypeScript instead of JS?" and
+// "on utilise toujours la même branche ?" are not decisions). A tag question ("…, ok?") keeps its statement.
+const TAG_Q = /[,\s]+(?:ok|okay|right|yeah|yes|alright|got it|agreed|d'accord|ça marche|ok\s+pour\s+toi|non)\s*\?+\s*$/i;
+function statements(prompt) {
+  const text = String(prompt || '');
+  if (!text.includes('?')) return text;
+  return text.split(/(?<=[.!?])\s+|\n+/).map((x) => x.replace(TAG_Q, '.')).filter((x) => !/\?\s*$/.test(x.trim())).join(' ');
+}
+
 function hasEnd(prompt) {
-  return UNTIL_RE.test(String(prompt || ''));
+  return UNTIL_RE.test(statements(prompt));
 }
 
 function isDecision(prompt) {
-  return DECISION_RE.test(String(prompt || '')) || hasEnd(prompt);
+  return DECISION_RE.test(statements(prompt)) || hasEnd(prompt);
 }
 
 // Did the assistant end its turn on a question to the user?
