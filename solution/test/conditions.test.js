@@ -109,9 +109,10 @@ test('released: a version bump with no tag ends "until v2"; 1.x does not', () =>
   const ends = { kind: 'released', value: 'v2' };
   assert.ok(cond.validate(dir, ends).ok);
   assert.equal(cond.evaluate(dir, ends, {}).met, false);
-  put(dir, 'package.json', JSON.stringify({ name: 'x', version: '1.9.0' }) + '\n');
+  put(dir, 'package.json', JSON.stringify({ name: 'x', version: '1.9.0' }) + '\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   assert.equal(cond.evaluate(dir, ends, {}).met, false);
   put(dir, 'package.json', JSON.stringify({ name: 'x', version: '2.0.0' }) + '\n');
+  assert.equal(cond.evaluate(dir, ends, {}).met, false, 'session 15 (G-3): an uncommitted bump is not a release'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   const r = cond.evaluate(dir, ends, {});
   assert.equal(r.met, true);
   assert.match(r.why, /2\.0\.0/);
@@ -120,11 +121,11 @@ test('released: a version bump with no tag ends "until v2"; 1.x does not', () =>
 test('released: a tag or a new CHANGELOG heading counts; a dated heading does not', () => {
   const dir = repo();
   const ends = { kind: 'released', value: '2.0' };
-  put(dir, 'CHANGELOG.md', '# Changelog\n\n## 2026-12-01\n\n- things\n\n## [1.4.0]\n');
+  put(dir, 'CHANGELOG.md', '# Changelog\n\n## 2026-12-01\n\n- things\n\n## [1.4.0]\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   assert.equal(cond.evaluate(dir, ends, {}).met, false);
-  put(dir, 'CHANGELOG.md', '# Changelog\n\n## [2.0.0] - 2026-12-04\n\n## [1.4.0]\n');
+  put(dir, 'CHANGELOG.md', '# Changelog\n\n## [2.0.0] - 2026-12-04\n\n## [1.4.0]\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   assert.equal(cond.evaluate(dir, ends, {}).met, true);
-  fs.rmSync(path.join(dir, 'CHANGELOG.md'));
+  fs.rmSync(path.join(dir, 'CHANGELOG.md')); git(dir, 'commit', '-qam', 'rm changelog');
   git(dir, 'tag', 'v2.0.0');
   assert.equal(cond.evaluate(dir, ends, {}).met, true);
 });

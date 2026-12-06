@@ -89,8 +89,30 @@ function contentMerged(dir, tip, main) {
   if (!files.length) return false;
   return ok(dir, ['diff', '--quiet', main, tip, '--', ...files]);
 }
+function wordsRe(words) {
+  return String(words).split(/[_\s]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ _/-]');
+}
+// A merge-shaped commit on main that names the branch: "Merge branch 'x'", "Merge pull request #1 from u/x",
+// or a squash subject ending in "(#12)". A commit that only uses the branch's words is not one (audit G-2).
+function mergeCommit(dir, words, since, main) {
+  const re = wordsRe(words);
+  const args = ['log', main, '-50', '--format=%h%x09%s', '-i', '-E', `--grep=${re}`];
+  if (since) args.push(`--since=${since} 00:00`);
+  const named = new RegExp(`(^|[^a-z0-9])${re}($|[^a-z0-9])`, 'i');
+  for (const row of (git.run(dir, args) || '').split('\n')) {
+    const [h, subj = ''] = row.split('\t');
+    if (!h || !named.test(subj)) continue;
+    if (/^Merge (branch|remote-tracking branch|pull request)\b/i.test(subj) || /\(#\d+\)\s*$/.test(subj)) return h;
+  }
+  return null;
+}
+// Only on main's first-parent line: a commit main itself made (a fresh branch points at one), not merged-in work.
+function onFirstParent(dir, tip, main, m) {
+  const list = memo(m, 'fp:' + main, () => new Set((git.run(dir, ['rev-list', '--first-parent', '--max-count=10000', main]) || '').split('\n').filter(Boolean)));
+  return list.has(tip);
+}
 function grepMain(dir, words, since, main) {
-  const re = String(words).split(/[_\s]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ _/-]');
+  const re = wordsRe(words);
   const args = ['log', main, '-1', '--format=%h', '-i', '-E', `--grep=${re}`];
   if (since) args.push(`--since=${since} 00:00`);
   return git.run(dir, args) || null;
@@ -127,40 +149,59 @@ function atLeast(a, b) {
 function tagVersion(tag, pkgName) {
   let t = tag;
   if (pkgName && t.startsWith(pkgName + '@')) t = t.slice(pkgName.length + 1);
+  if (!/\./.test(t) && !/^v\d/i.test(t)) return null; // a bare number (2025) is not a version tag (audit G-3)
   return parseVersion(t);
 }
-function readJson(dir, f) {
-  try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch { return null; }
+// A file as the default branch has it (an uncommitted or feature-branch bump is not a release, audit G-3);
+// with no git or no default branch, the working tree.
+function readAt(dir, f, m) {
+  if (m && m.atMain !== undefined ? m.atMain : (m ? (m.atMain = isRepo(dir, m) ? defaultBranch(dir, m) : null) : (isRepo(dir) ? defaultBranch(dir) : null))) {
+    const main = m ? m.atMain : defaultBranch(dir);
+    const t = git.run(dir, ['show', `${main}:./${f}`]);
+    if (t === null) throw new Error('absent');
+    return t;
+  }
+  return fs.readFileSync(path.join(dir, f), 'utf8');
 }
-function manifestVersion(dir) {
-  const p = readJson(dir, 'package.json');
+function readJson(dir, f, m) {
+  try { return JSON.parse(readAt(dir, f, m)); } catch { return null; }
+}
+function manifestVersion(dir, m) {
+  const p = readJson(dir, 'package.json', m);
   if (p && typeof p.version === 'string') return { v: p.version, where: 'package.json' };
   for (const f of ['pyproject.toml', 'Cargo.toml']) {
     let t;
-    try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; }
-    const m = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(t);
-    if (m) return { v: m[1], where: f };
+    try { t = readAt(dir, f, m); } catch { continue; }
+    const vm = /^\s*version\s*=\s*["']([^"']+)["']/m.exec(t);
+    if (vm) return { v: vm[1], where: f };
   }
   return null;
 }
-function changelogHeadings(dir) {
+function changelogHeadings(dir, m) {
   for (const f of ['CHANGELOG.md', 'CHANGES.md', 'HISTORY.md', 'changelog.md']) {
     let t;
-    try { t = fs.readFileSync(path.join(dir, f), 'utf8'); } catch { continue; }
+    try { t = readAt(dir, f, m); } catch { continue; }
     return { file: f, heads: t.split('\n').filter((l) => /^#{1,3}\s/.test(l)) };
   }
   return null;
 }
 function headingVersion(h) {
-  const m = /(?:^#{1,3}\s+|[\s[(])v?(\d{1,3})\.(\d+)(?:\.(\d+))?(?![\d.-])/i.exec(h);
+  // The version leads the heading ("## [2.0.0] - date", "## v2.1", "## Version 2.0", "## Release 2.0"); a version
+  // further in ("### Requires Node 20.1") is not a release heading (audit G-3).
+  const m = /^#{1,3}\s+\[?(?:(?:version|release)\s+)?v?(\d{1,3})\.(\d+)(?:\.(\d+))?(?![\d.-])/i.exec(h);
   return m ? [Number(m[1]), Number(m[2]), Number(m[3] || 0)] : null;
 }
 
+function labelRe(label) {
+  return new RegExp(`(^|[^a-z0-9])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^a-z0-9])`, 'i');
+}
 function released(dir, value, m) {
+  m = m || {};
   const target = parseVersion(plain(value));
   const label = plain(value).toLowerCase();
-  const mv = manifestVersion(dir);
-  const pj = readJson(dir, 'package.json');
+  const lre = labelRe(label);
+  const mv = manifestVersion(dir, m);
+  const pj = readJson(dir, 'package.json', m);
   const pkgName = pj && typeof pj.name === 'string' ? pj.name : null;
   if (target && mv) {
     const cur = parseVersion(mv.v);
@@ -170,15 +211,15 @@ function released(dir, value, m) {
     const tags = memo(m, 'tags', () => (git.run(dir, ['tag', '--list']) || '').split('\n').filter(Boolean));
     const t = tags.find((x) => {
       if (target) { const tv = tagVersion(x, pkgName); return tv && atLeast(tv, target); }
-      return x.toLowerCase().includes(label);
+      return lre.test(x);
     });
     if (t) return { met: true, why: `the tag ${t} exists` };
   }
-  const cl = changelogHeadings(dir);
+  const cl = changelogHeadings(dir, m);
   if (cl) {
     const h = cl.heads.find((x) => {
       if (target) { const hv = headingVersion(x); return hv && atLeast(hv, target); }
-      return x.toLowerCase().includes(label);
+      return !/^#+\s*\[?unreleased/i.test(x) && lre.test(x.replace(/^#+\s*/, ''));
     });
     if (h) return { met: true, why: `${cl.file} has a heading for ${h.replace(/^#+\s*/, '').trim()}` };
   }
@@ -193,17 +234,20 @@ function branchMerged(dir, ends, since, m) {
   const ref = branchRef(dir, ends.value, m) || branchRef(dir, name, m);
   if (ref && ref !== main) {
     const tip = sha(dir, ref);
+    // A branch with no work of its own (still at the commit it was made from) is not merged (audit B-7).
+    const idle = tip && ((ends.fresh && ends.tip && tip.startsWith(ends.tip)) || (!ends.tip && tip === sha(dir, main)));
+    if (idle) return { met: false, why: '' };
     if (tip && ancestor(dir, tip, main)) return { met: true, why: `the ${ends.value} branch was merged into ${main}` };
     if (tip && contentMerged(dir, tip, main)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}` };
     return { met: false, why: '' };
   }
   const old = ends.tip && sha(dir, ends.tip);
-  if (old) {
+  if (old && !ends.fresh) {
     if (ancestor(dir, old, main)) return { met: true, why: `the ${ends.value} branch was merged into ${main}, then deleted` };
     if (contentMerged(dir, old, main)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}, then deleted` };
   }
-  const c = grepMain(dir, ends.value, since, main);
-  if (c) return { met: true, why: `the ${ends.value} branch is gone and commit ${c} on ${main} names it (squash merge)` };
+  const c = mergeCommit(dir, ends.value, since, main);
+  if (c) return { met: true, why: `the ${ends.value} branch is gone and commit ${c} on ${main} merges it` };
   // Its last commit is still here. On another branch or tag (renamed, copied, pushed elsewhere): the work goes on, so
   // the rule stays (audit G-1). On no ref at all: deleted without being merged. That is not proof the condition is
   // met, so the rule stays and the person is asked (decision 5b). An unreachable tip (single-branch or shallow clone,
@@ -229,6 +273,7 @@ function evaluate(dir, ends, { since, memo: m } = {}) {
       case 'date_after': return /^\d{4}-\d{2}-\d{2}$/.test(v) && store.today() > v ? { met: true, why: `it is past ${v}` } : { met: false, why: '' };
       case 'commit_matches': {
         if (!isRepo(dir, m)) return { met: null, why: 'no git repository' };
+        if (v.trim().split(/\s+/).length < 2) return { met: null, why: 'one word is too weak to end a rule' };
         const c = grepMain(dir, ends.value, since, defaultBranch(dir, m) || 'HEAD');
         return c ? { met: true, why: `commit ${c} mentions ${v}` } : { met: false, why: '' };
       }
@@ -253,9 +298,16 @@ function validate(dir, ends) {
       return { ok: false, error: `refused: there is no branch "${ends.value}". Branches here: ${list.join(', ') || 'none'}. Use the exact branch name, or --ends commit_matches=<words> if it does not exist yet.` };
     }
     const tip = sha(dir, ref);
-    if (tip && defaultBranch(dir, m) && ancestor(dir, tip, defaultBranch(dir, m))) return { ok: false, error: `refused: the ${ends.value} branch is already merged into ${defaultBranch(dir, m)}, so the rule would end at once. Check the branch name.` };
+    if (tip && defaultBranch(dir, m) && ancestor(dir, tip, defaultBranch(dir, m))) {
+      // A new branch still at a commit of main has no work yet: keep it, marked fresh (audit B-7).
+      if (onFirstParent(dir, tip, defaultBranch(dir, m), m)) { out.tip = tip.slice(0, 10); out.fresh = true; return { ok: true, ends: out }; }
+      return { ok: false, error: `refused: the ${ends.value} branch is already merged into ${defaultBranch(dir, m)}, so the rule would end at once. Check the branch name.` };
+    }
     if (tip) out.tip = tip.slice(0, 10);
     return { ok: true, ends: out };
+  }
+  if (ends.kind === 'commit_matches' && v.trim().split(/\s+/).length < 2) {
+    return { ok: false, error: 'refused: commit_matches needs at least two words (e.g. commit_matches=audit_done), so an unrelated commit cannot end the rule.' };
   }
   if (ends.kind === 'date_after' && (!/^\d{4}-\d{2}-\d{2}$/.test(v) || v < store.today())) {
     return { ok: false, error: 'refused: date_after needs a future date as YYYY-MM-DD.' };
@@ -272,7 +324,9 @@ function endsOf(text) {
   const e = /\bends:([a-z_]+)=(\S+)/.exec(c[1]);
   if (!e) return null;
   const t = /\btip:([0-9a-f]{4,40})\b/.exec(c[1]);
-  return t ? { kind: e[1], value: e[2], tip: t[1] } : { kind: e[1], value: e[2] };
+  const out = t ? { kind: e[1], value: e[2], tip: t[1] } : { kind: e[1], value: e[2] };
+  if (t && /\bfresh:1\b/.test(c[1])) out.fresh = true;
+  return out;
 }
 
 // Retire every met rule: remove the line, write HISTORY.md, drop a scoped file left with no rule. Returns what ended.

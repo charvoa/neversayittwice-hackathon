@@ -78,6 +78,7 @@ function format(l) {
   let meta = `m:${l.id}`;
   if (l.ends && l.ends.kind) meta += ` ends:${l.ends.kind}=${String(l.ends.value).replace(/\s+/g, '_')}`;
   if (l.ends && l.ends.tip) meta += ` tip:${l.ends.tip}`;
+  if (l.ends && l.ends.tip && l.ends.fresh) meta += ' fresh:1';
   if (l.guard && l.guard.bash && l.guard.bash.length) meta += ' bash:' + l.guard.bash.map((ws) => ws.map(enc).join('+')).join(',');
   if (l.guard && l.guard.paths && l.guard.paths.length) meta += ' path:' + l.guard.paths.map(enc).join(',');
   if (l.guard && l.guard.imports && l.guard.imports.length) meta += ' import:' + l.guard.imports.map(enc).join(',');
@@ -115,6 +116,7 @@ function parse(text) {
   if (em) ends = { kind: em[1], value: em[2] };
   const tm = /tip:([0-9a-f]{4,40})/.exec(metaRest || '');
   if (ends && tm) ends.tip = tm[1];
+  if (ends && tm && /\bfresh:1\b/.test(metaRest || '')) ends.fresh = true;
   const out = { rule, because, role, date, situation, scope, id, ends, commit, raw: text };
   const guard = guardOf(metaRest);
   if (guard) out.guard = guard;

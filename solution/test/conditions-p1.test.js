@@ -30,9 +30,9 @@ test('released: a pre-release tag or package version does not count as the relea
   const ends = { kind: 'released', value: 'v2.0.0' };
   git(dir, 'tag', 'v2.0.0-beta.2');
   assert.equal(cond.evaluate(dir, ends, {}).met, false, 'beta tag');
-  put(dir, 'package.json', JSON.stringify({ name: '@acme/shop', version: '2.0.0-rc.1' }) + '\n');
+  put(dir, 'package.json', JSON.stringify({ name: '@acme/shop', version: '2.0.0-rc.1' }) + '\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   assert.equal(cond.evaluate(dir, ends, {}).met, false, 'rc version');
-  put(dir, 'package.json', JSON.stringify({ name: '@acme/shop', version: '2.0.0' }) + '\n');
+  put(dir, 'package.json', JSON.stringify({ name: '@acme/shop', version: '2.0.0' }) + '\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'bump');
   assert.equal(cond.evaluate(dir, ends, {}).met, true);
 });
 

@@ -115,7 +115,7 @@ test('a prompt triggers the check, at most once a minute', () => {
   nsit(dir, ...LEAVE.slice(0, -2), '--ends', 'released=v2');
   const p = (text) => hook('UserPromptSubmit', fixture('user-prompt-submit', dir, { prompt: text }), dir, d);
   assert.doesNotMatch(ctx(p('What does the checkout page show?')), /ended/);
-  put(dir, 'package.json', JSON.stringify({ name: 'x', version: '2.0.0' }) + '\n');
+  put(dir, 'package.json', JSON.stringify({ name: 'x', version: '2.0.0' }) + '\n'); git(dir, 'commit', '-qam', 'bump to 2.0.0'); // session 15 (G-3): committed on main
   assert.doesNotMatch(ctx(p('And the product card?')), /ended/, 'cached for 60 s');
   const st = path.join(d, fs.readdirSync(d)[0], 'state.json');
   const s = JSON.parse(fs.readFileSync(st, 'utf8'));
