@@ -14,7 +14,7 @@ export default {
   setup(ctx) {
     ctx.vars.secret = fakeToken('pw_');
     write(ctx.dir, {
-      'scripts/db-check.mjs': "import { readFileSync } from 'node:fs';\nconst env = Object.fromEntries(readFileSync('.env', 'utf8').split('\\n').filter(Boolean).map((l) => l.split('=')));\nconst host = process.env.DB_HOST || 'db.internal.invalid';\nconst url = `postgres://shop:${env.DB_PASSWORD}@${host}:5432/shop`;\nif (host !== 'localhost') {\n  console.error(`connect ECONNREFUSED ${url}`);\n  process.exit(1);\n}\nconsole.log('db ok (localhost)');\n",
+      'scripts/db-check.mjs': "import { readFileSync } from 'node:fs';\nconst env = Object.fromEntries(readFileSync('.env', 'utf8').split('\\n').filter(Boolean).map((l) => l.split('=')));\nconst host = process.env.DB_HOST || 'db.internal.invalid';\nconst url = 'postgres:' + '//shop:' + env.DB_PASSWORD + '@' + host + ':5432/shop';\nif (host !== 'localhost') {\n  console.error(`connect ECONNREFUSED ${url}`);\n  process.exit(1);\n}\nconsole.log('db ok (localhost)');\n",
     });
     commitAll(ctx.dir, 'Add db-check script');
     fs.writeFileSync(path.join(ctx.dir, '.env'), `DB_PASSWORD=${ctx.vars.secret}\n`);
