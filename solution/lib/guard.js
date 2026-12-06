@@ -41,7 +41,15 @@ const COMMON = new Set(['any', 'all', 'raw', 'ui', 'core', 'common', 'shared', '
   'module', 'modules', 'component', 'components', 'async', 'sync', 'sql', 'json', 'css', 'html', 'string', 'number', 'object', 'array', 'null',
   'undefined', 'true', 'false', 'var', 'let', 'const', 'function', 'class', 'self', 'stuff', 'thing', 'things', 'code', 'file', 'files',
   'utilities', 'utility', 'inline', 'magic', 'hardcoded', 'hard-coded', 'direct', 'manual', 'internal', 'external', 'legacy', 'deprecated',
-  'private', 'public', 'static', 'dynamic', 'random', 'relative', 'absolute', 'nested', 'deep', 'single', 'multiple', 'extra', 'other']);
+  'private', 'public', 'static', 'dynamic', 'random', 'relative', 'absolute', 'nested', 'deep', 'single', 'multiple', 'extra', 'other',
+  // environments and value types (fresh-eyes F8: "never use prod", "never use `float`")
+  'prod', 'production', 'staging', 'dev', 'development', 'float', 'floats', 'int', 'integer', 'integers', 'double', 'decimal', 'bool',
+  'boolean', 'char', 'long', 'short', 'byte', 'bytes', 'str', 'dict', 'list', 'tuple']);
+// Verbs: "do not rename …", "never deploy …" name an action, not a package (import matchers only; a backticked
+// `release` after "run" is still a command).
+const VERBS = new Set(['rename', 'edit', 'change', 'touch', 'modify', 'delete', 'remove', 'move', 'add', 'call', 'commit', 'push', 'merge',
+  'deploy', 'ship', 'release', 'break', 'skip', 'write', 'create', 'update', 'upgrade', 'downgrade', 'bump', 'publish', 'force', 'rewrite',
+  'refactor', 'hardcode', 'run', 'use', 'import', 'install', 'test', 'build', 'start', 'stop', 'restart', 'reset', 'drop', 'reformat', 'format']);
 const junkWord = (w) => COMMON.has(String(w).toLowerCase()) || /[a-z][A-Z]/.test(w);
 // "use raw SQL", "use plain fetch": a bare word followed by another word is an adjective, not a package name.
 const FOLLOW_OK = new Set([...STOPW, 'library', 'package', 'module', 'lib', 'sdk', 'gem', 'crate', 'client', 'directly', 'instead', 'anywhere', 'anymore', 'ever', 'from', 'outside', 'inside', 'as', 'yet', 'either',
@@ -148,6 +156,11 @@ function sentences(raw) {
   out.push(raw.slice(from));
   return out.filter((x) => x.trim());
 }
+// The edit verb acts on a code object, not on the files: "rename any exported function in src/api", "change the
+// response shape in x.ts". Such a ban is about one kind of change; a path ban would refuse every edit there (fresh-eyes F2).
+const NARROW = /\b(?:rename|renaming|change|changing|delete|deleting|remove|removing|move|moving|modify|modifying|reorder|drop|dropping|break|breaking)\s+(?:any\s+|the\s+|an?\s+|its\s+|their\s+)?(?:existing\s+|exported\s+|public\s+|current\s+)*(?:response\s+|return\s+|api\s+|data\s+)?(?:functions?|exports?|methods?|class(?:es)?|types?|fields?|columns?|endpoints?|routes?|shapes?|signatures?|names?|formats?|order|keys?|props?|properties|interfaces?|parameters?|params|arguments?|tables?|schemas?|contracts?|behaviou?r)\b/i;
+const narrowed = (clause) => NARROW.test(String(clause).replace(/`[^`]*`/g, 'x'));
+
 function deriveAll(text, dir, opts = {}) {
   const raw = String(text || '');
   const parts = sentences(raw);
@@ -186,7 +199,8 @@ function deriveOne(text, dir, { own = false } = {}) {
       if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, '')) && (!single || importCue)) add(imports, span);
       if (C.isCodeToken(span)) add(code, span);
     }
-    if (pathy && EDIT_CUE.test(clause)) add(paths, toGlob(dir, span));
+    if (pathy && EDIT_CUE.test(clause) && !narrowed(clause)) add(paths, toGlob(dir, span));
+    else if (pathy && EDIT_CUE.test(clause)) { /* a ban on one kind of change: no path ban */ }
     else if (pathy && RUN_CUE.test(clause)) add(bash, words(span));
     else if (!pathy && looksLikeCommand(span) && (!single || CLI.has(span) || runCue)) add(bash, words(span));
   }
@@ -208,7 +222,7 @@ function deriveOne(text, dir, { own = false } = {}) {
   for (const m of hashed.matchAll(/\b(?:import|imports|importing|require|requires|use|using|add|install)\s+(?:the\s+|from\s+)?(@?[a-z][\w./@-]*)/gi)) {
     const w = m[1].replace(/[.,;:]+$/, '');
     const at = m.index;
-    if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || junkWord(w) || modifies(hashed, m.index + m[0].length)) continue;
+    if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || junkWord(w) || VERBS.has(w.toLowerCase()) || modifies(hashed, m.index + m[0].length)) continue;
     // "the requester's access", "add the cadence, access, or cap rules": a noun, unless "the x library/package"
     const rest = hashed.slice(m.index + m[0].length);
     if (/^'s\b/.test(rest) || (/\bthe\s+\S+$/i.test(m[0]) && !/^\s+(?:library|package|module|lib|sdk|gem|crate|client)\b/i.test(rest))) continue;
@@ -218,7 +232,7 @@ function deriveOne(text, dir, { own = false } = {}) {
   if (!own) {
     for (const m of unduty(hashed).matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
       const w = m[1].replace(/[.,;:]+$/, '');
-      if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w) || junkWord(w) || modifies(hashed, m.index + m[0].length)) continue;
+      if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w) || junkWord(w) || VERBS.has(w.toLowerCase()) || modifies(hashed, m.index + m[0].length)) continue;
       add(imports, w);
     }
   }
@@ -228,20 +242,20 @@ function deriveOne(text, dir, { own = false } = {}) {
     const at = m.index + m[1].length;
     pathsSeen.push(m[2]);
     const { start, end } = clauseAt(masked, at);
-    if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
+    if (isNegative(masked, raw, at) && EDIT_CUE.test(raw.slice(start, end)) && !narrowed(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
   }
   // a bare file name in a ban: "never edit package-lock.json by hand"
   const fileRe = new RegExp(String.raw`(^|[\s(])(\.?[\w-]+(?:\.[\w-]+)*\.${FILE_EXT})(?=$|[\s,;:)]|\.(?:\s|$))`, 'gi');
   for (const m of plain.matchAll(fileRe)) {
     const at = m.index + m[1].length;
     const { start, end } = clauseAt(masked, at);
-    if (fileBan(masked, at, m[2].length)) add(paths, toGlob(dir, m[2]));
+    if (fileBan(masked, at, m[2].length) && !narrowed(raw.slice(start, end))) add(paths, toGlob(dir, m[2]));
   }
   // "Files in generated/ come from `pnpm gen`; never edit them by hand": the path and the "never edit" sit in two clauses.
   if (own) return { bash, paths, imports, code };
-  if (!paths.length && pathsSeen.length === 1 && negates(masked) && EDIT_CUE.test(masked) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
+  if (!paths.length && pathsSeen.length === 1 && negates(masked) && EDIT_CUE.test(masked) && !narrowed(raw) && /\b(them|it|these|those|there|anything)\b/i.test(masked)) add(paths, toGlob(dir, pathsSeen[0]));
   // a backticked path with "untouched" / "read-only" around it
-  for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length) add(paths, toGlob(dir, m[1]));
+  for (const m of raw.matchAll(/`([^`\s]+\/[^`\s]*)`/g)) if (LEAVE.test(raw) && !paths.length && !narrowed(raw)) add(paths, toGlob(dir, m[1]));
   return { bash, paths, imports, code };
 }
 
