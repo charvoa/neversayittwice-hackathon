@@ -352,9 +352,15 @@ function moveNow(dir, ref, paths, newText, { date } = {}) {
   if (findSecrets([e.text, newText || '', paths.join(' ')].join('\n'), { projectDir: dir }).length) {
     throw new Error('refused: the line contains what looks like a credential, so it is not copied anywhere. Remove the value from it first (nsit edit), then move it.');
   }
+  // Undo the copy if the old line cannot be removed, so a failed move never leaves it in two files (audit E-4).
+  const target = scopedFileFor(dir, paths);
+  const before = readText(dir, target);
   const r = addScopedLine(dir, paths, newText == null ? e.text : newText);
+  try { setLine(dir, e, null); } catch (err) {
+    try { if (before == null) fs.unlinkSync(path.join(dir, target)); else write(dir, target, before); } catch { /* reported below */ }
+    throw new Error(`${e.file}:${e.line} could not be changed (${err.code || err.message}), so nothing was moved.`);
+  }
   appendHistory(dir, `- ${date || today()}: moved from ${e.file} to ${r.file}: ${quote(dir, e.text)}. Why: it only applies to ${paths.join(', ')}`);
-  setLine(dir, e, null);
   return { from: e.file, to: r.file, line: r.line };
 }
 
