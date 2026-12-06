@@ -12,13 +12,13 @@ const { P } = require('./text');
 
 const SKIP = new Set(['cd', 'pushd', 'popd', 'export', 'set', 'source', '.', 'true', ':', 'echo', 'printf', 'unset', 'local']);
 const SUBCMD = new Set(['npm', 'pnpm', 'yarn', 'bun', 'git', 'cargo', 'go', 'docker', 'kubectl', 'make', 'prisma', 'pip', 'pip3', 'poetry',
-  'uv', 'deno', 'dotnet', 'gradle', 'mvn', 'bundle', 'rake', 'rails', 'composer', 'terraform', 'gh', 'brew', 'helm', 'mix', 'swift', 'flutter']);
+  'uv', 'deno', 'dotnet', 'gradle', 'mvn', 'mvnw', 'gradlew', 'bundle', 'rake', 'rails', 'composer', 'terraform', 'gh', 'brew', 'helm', 'mix', 'swift', 'flutter']);
 const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const X = new Set(['npx', 'bunx', 'pnpx']);
 const TEST_TOOLS = new Set(['jest', 'vitest', 'mocha', 'ava', 'tap', 'pytest', 'rspec', 'phpunit', 'karma', 'playwright', 'cypress', 'unittest', 'nose2']);
 // Tool runners: `poetry run pytest` is a pytest run, not a poetry one.
 const WRAP = { poetry: 'run', uv: 'run', pipenv: 'run', pdm: 'run', hatch: 'run', rye: 'run', bundle: 'exec' };
-const RUNNERS = new Set([...PM, ...X, ...TEST_TOOLS, 'make', 'node', 'python', 'python3', 'cargo', 'go', 'tsc', 'eslint', 'deno', 'dotnet', 'gradle', 'mvn']);
+const RUNNERS = new Set([...PM, ...X, ...TEST_TOOLS, 'make', 'node', 'python', 'python3', 'cargo', 'go', 'tsc', 'eslint', 'deno', 'dotnet', 'gradle', 'mvn', 'mvnw', 'gradlew']);
 
 // Fixed classes: what is kept about an error. Ordered, first match wins.
 const RULES = [
@@ -39,7 +39,7 @@ const CLASSES = RULES.map((r) => r[0]).concat(['failed']);
 // as opposed to the code being wrong (a failing test is fixed in the code, not by another command).
 const FORM = new Set(['wrong package manager', 'missing script', 'command not found', 'missing dependency', 'permission denied', 'failed']);
 
-const MARKERS = /npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
+const MARKERS = /BUILD FAILURE|BUILD FAILED|FAILURE: Build failed|^\[ERROR\]|npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
 
 function base(w) { return path.basename(String(w || '')); }
 const WORD = /^[a-z][\w:.+-]{0,30}$/i;
@@ -58,6 +58,23 @@ function mainSegment(cmd) {
 const LOOKUP = new Set(['nsit', 'cat', 'ls', 'grep', 'egrep', 'rg', 'ag', 'find', 'fd', 'head', 'tail', 'less', 'more', 'wc', 'echo', 'printf',
   'test', '[', 'which', 'type', 'whereis', 'file', 'stat', 'du', 'df', 'pwd', 'true', 'false', 'sleep', 'tree', 'diff', 'cmp', 'jq', 'realpath', 'readlink']);
 const GIT_READ = new Set(['status', 'log', 'show', 'diff', 'ls-files', 'ls-tree', 'rev-parse', 'grep', 'blame', 'cat-file', 'describe', 'shortlog', 'reflog', 'branch', 'tag', 'remote', 'config']);
+// Maven and Gradle (and their wrappers): the goal or task, skipping flags and the values some flags take
+// (`./mvnw -pl '!integration-tests' test` is a `test` run). Holdout2 H2-03.
+const JVM = new Set(['mvn', 'mvnw', 'gradle', 'gradlew']);
+const JVM_VALUE = new Set(['-pl', '--projects', '-f', '--file', '-s', '--settings', '-gs', '--global-settings', '-rf', '--resume-from',
+  '-T', '--threads', '-P', '--activate-profiles', '-D', '-x', '--exclude-task', '-p', '--project-dir', '-b', '--build-file', '-c', '--settings-file', '-g', '--gradle-user-home']);
+function jvmArgs(w) {
+  const out = [];
+  for (let i = 1; i < w.length; i++) { if (JVM_VALUE.has(w[i])) { i++; continue; } if (!/^-/.test(w[i])) out.push(w[i]); }
+  return out;
+}
+function jvmPurpose(goal) {
+  const g = String(goal || '').replace(/^:/, '').toLowerCase();
+  if (/^(test|check|integrationtest|verify)$/.test(g)) return 'test';
+  if (/^(package|install|compile|build|assemble|jar)$/.test(g)) return 'build';
+  return scriptPurpose(g);
+}
+
 function family(cmd, dir) {
   const seg = mainSegment(cmd);
   if (!seg) return null;
@@ -65,7 +82,7 @@ function family(cmd, dir) {
   const prog = base(w[0]);
   if (!WORD.test(prog) && prog !== '[') return null;
   if (LOOKUP.has(prog)) return null;
-  const args = w.slice(1).filter((a) => !/^-/.test(a));
+  const args = JVM.has(prog) ? jvmArgs(w) : w.slice(1).filter((a) => !/^-/.test(a));
   if (prog === 'git' && GIT_READ.has(args[0])) return null;
   let fam = prog;
   if (WRAP[prog] && args[0] === WRAP[prog] && args[1] && WORD.test(base(args[1]))) return checked(dir, `${prog} ${args[0]} ${base(args[1])}`);
@@ -109,6 +126,11 @@ function cmdKey(cmd) {
   const m = mainSegment(cmd);
   return m ? crypto.createHash('sha1').update(JSON.stringify(m.words)).digest('hex').slice(0, 10) : null;
 }
+// The main command's words as short hashes: enough to tell "the same command with more arguments", never the words.
+function wordHashes(cmd) {
+  const m = mainSegment(cmd);
+  return m ? m.words.map((x) => crypto.createHash('sha1').update(x).digest('hex').slice(0, 8)) : [];
+}
 const SECRET_NAME = /pass|pwd|secret|token|key|cred|auth|cookie|session/i;
 
 function checked(dir, fam) { return findSecrets(fam, { projectDir: dir }).length ? null : fam; }
@@ -151,7 +173,8 @@ function purpose(cmd) {
     if (PM.has(prog)) p = scriptPurpose(args[0] === 'run' || args[0] === 'run-script' ? args[1] : args[0]);
     else if (prog === 'node' && w.includes('--test')) p = 'test';
     else if ((prog === 'python' || prog === 'python3') && w[1] === '-m') p = toolPurpose(w[2]);
-    else if (['go', 'cargo', 'dotnet', 'mvn', 'gradle', 'deno', 'make', 'mix', 'swift', 'flutter', 'rake', 'just', 'tox', 'nox'].includes(prog)) p = scriptPurpose(args[0] || (prog === 'tox' || prog === 'nox' ? 'test' : ''));
+    else if (JVM.has(prog)) p = jvmPurpose(jvmArgs(w)[0]);
+    else if (['go', 'cargo', 'dotnet', 'deno', 'make', 'mix', 'swift', 'flutter', 'rake', 'just', 'tox', 'nox'].includes(prog)) p = scriptPurpose(args[0] || (prog === 'tox' || prog === 'nox' ? 'test' : ''));
     else p = toolPurpose(prog, args);
     if (p) return p;
   }
@@ -218,7 +241,7 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
   const now = Date.now();
   journal(dir, st, { at: new Date(now).toISOString(), family: fam, purpose: pur, class: cls, session: s });
   st.fails = (Array.isArray(st.fails) ? st.fails : []).filter((f) => now - f.at < 2 * 60 * 60 * 1000).slice(-9);
-  st.fails.push({ fam, pur, cls, at: now, s, key: cmdKey(command), env: envOf(command).map((e) => e[0]) });
+  st.fails.push({ fam, pur, cls, at: now, s, key: cmdKey(command), env: envOf(command).map((e) => e[0]), wh: wordHashes(command) });
   st.famSessions = st.famSessions && typeof st.famSessions === 'object' ? st.famSessions : {};
   const seen = new Set(st.famSessions[fam] || []);
   seen.add(s);
@@ -248,17 +271,50 @@ function noteSuccess(dir, st, { command }) {
   const now = Date.now();
   const envLesson = envPair(dir, st, command, fam, now);
   if (envLesson) return envLesson;
+  const argLesson = argPair(dir, st, command, fam, now);
+  if (argLesson) return argLesson;
   if (!pur) return null;
   const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);
   if (!f) return null;
   f.paired = true;
   if (guarded(dir, f.fam) || declined(st, canon(f.fam))) return null;
-  st.pending = { kind: 'lesson', at: now, fam: f.fam };
+  st.pending = { kind: 'lesson', at: now, fam: f.fam, dkey: canon(f.fam) };
   const job = { test: 'run the tests', build: 'build', lint: 'lint', typecheck: 'type-check', format: 'format the code', install: 'install dependencies', run: 'start the app', generate: 'generate code' }[pur] || pur;
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
     `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(f.fam)}' ` +
     `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
+}
+
+// The same command failed a moment ago and now works with more arguments (`./mvnw test` -> `./mvnw test -pl
+// '!integration-tests'`): keep how to run it. No matcher (a prefix matcher would block the working form too), and never
+// a form that only skips the tests (holdout2 H2-03).
+function argPair(dir, st, command, fam, now) {
+  const main = mainSegment(command);
+  if (!main) return null;
+  const have = wordHashes(command);
+  const f = [...st.fails].reverse().find((x) => {
+    if (x.paired || canon(x.fam) !== canon(fam) || !Array.isArray(x.wh) || now - x.at >= 30 * 60 * 1000) return false;
+    if (!FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) || have.length <= x.wh.length) return false;
+    const left = have.slice();
+    for (const h of x.wh) { const i = left.indexOf(h); if (i < 0) return false; left.splice(i, 1); }
+    return true;
+  });
+  if (!f) return null;
+  const w = main.words;
+  for (let i = 0; i < w.length; i++) {
+    if (/^-D(?:skipTests|maven\.test\.skip)(?:=true)?$/.test(w[i])) return null;
+    if ((w[i] === '-x' || w[i] === '--exclude-task') && /^:?test$/.test(w[i + 1] || '')) return null;
+  }
+  f.paired = true;
+  if (declined(st, 'args:' + canon(fam))) return null;
+  let shown = w.map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${sq(x).replace(/"/g, '')}"`)).join(' ');
+  if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) return null;
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam) };
+  return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with more arguments: \`${sq(shown)}\`. Keep how to run it here ` +
+    `so the next session runs it that way first: run nsit similar '${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
+    `--because '<why it fails without those arguments here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
+    ' (or nsit edit <ref> with the same --role if a line already covers it).';
 }
 
 // The same command failed a moment ago and now works with a variable set in front of it: keep how to run it.
@@ -281,7 +337,7 @@ function envPair(dir, st, command, fam, now) {
   let shown = `${pairs} ${words}`;
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) shown = `${pairs} ${fam} …`;
   const names = added.map(([n]) => n).join(', ');
-  st.pending = { kind: 'lesson', at: now, fam, noGuard: true };
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'env:' + canon(fam) };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with ${names} set: \`${sq(shown)}\`. Keep how to run it here so nobody hits ` +
     `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
     `--because '<why it fails without ${sq(names)}, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +

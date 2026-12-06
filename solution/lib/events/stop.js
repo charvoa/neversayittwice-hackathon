@@ -20,7 +20,7 @@ module.exports = function stop(input, { dir }) {
     // asked for a lesson, and the turn after it kept none: Claude declined it (a one-off, a broken script); never ask
     // again for the same failing form (fresh-eyes F7)
     if (p && p.kind === 'lesson' && p.blocked && !p.recorded && p.fam) {
-      const key = (p.noGuard ? 'env:' : '') + require('../failures').canon(p.fam);
+      const key = p.dkey || (p.noGuard ? 'env:' : '') + require('../failures').canon(p.fam);
       st.declined = [...(Array.isArray(st.declined) ? st.declined : []).filter((k) => k !== key), key].slice(-30);
     }
     delete st.pending;
