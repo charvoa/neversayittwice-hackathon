@@ -44,3 +44,17 @@ test('a kept line keeps its own reason', () => {
   put(dir, 'package.json', pkg({ test: 'node --test' })); git(dir, 'commit', '-qam', 'Rename the script');
   assert.equal(because(anchors.staleText(dir)), 'CI runs the same command');
 });
+
+// Fresh-eyes F1: a new name that contains the old one (seed -> db:seed) is not the old name; the suggested fix works.
+test('the suggested fix is accepted when the new name contains the old one', () => {
+  const { spawnSync } = require('node:child_process');
+  const dir = project('# x\n\n- Seed local data with `pnpm run seed` before running the app.\n');
+  put(dir, 'package.json', pkg({ seed: 'node s.js' })); git(dir, 'commit', '-qam', 'seed');
+  put(dir, 'package.json', pkg({ 'db:seed': 'node s.js' })); git(dir, 'commit', '-qam', 'rename seed');
+  const t = anchors.staleText(dir);
+  const cmd = /`(nsit edit [^\n]*)`$/m.exec(t)[1];
+  const r = spawnSync('sh', ['-c', cmd.replace(/^nsit/, JSON.stringify(process.execPath) + ' ' + JSON.stringify(path.join(__dirname, '..', 'bin', 'nsit')))], { cwd: dir, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: dir } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8'), /pnpm run db:seed/);
+  assert.equal(anchors.stale(dir).length, 0);
+});
