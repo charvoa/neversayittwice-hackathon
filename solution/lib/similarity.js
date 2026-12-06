@@ -143,6 +143,47 @@ function cached(kind, text, fn) {
   return v;
 }
 
+// What a line says to use, beyond the known families (audit B-4): "use lodash for …", "prefer `x`", "always import y".
+// A word a rule names as a kind of thing ("default exports", "plain objects") is not a tool.
+const NOT_TOOL = new Set([...STOP, 'default', 'raw', 'plain', 'named', 'global', 'local', 'relative', 'absolute', 'inline', 'single', 'double',
+  'strict', 'small', 'short', 'long', 'one', 'two', 'semantic', 'conventional', 'typed', 'explicit', 'implicit', 'async', 'sync', 'early',
+  'descriptive', 'feature', 'separate', 'shared', 'existing', 'native', 'custom', 'environment', 'snake_case', 'camelcase', 'kebab-case']);
+const USE_RE = /\b(?:use|uses|using|prefer|prefers|go with|switch to|stick to|stick with|import|imports|install|add)\s+(?:the\s+)?(`[^`]+`|[a-z0-9@][\w@./-]*)/g;
+const BAN_RE = /\b(?:never (?:use|import|install|add|call)|(?:don'?t|do not|must not|should not|shouldn'?t) (?:use|import|install|add|call)|avoid(?: using)?|instead of|rather than|no longer use)\s+(?:the\s+)?(`[^`]+`|[a-z0-9@][\w@./-]*)/g;
+const AFTER_OK = /^(?:$|[\s]*[.,;:)!?]|\s+(?:for|in|to|when|with|instead|everywhere|because|here|there|only|directly|anywhere|again|and|or|across|since|unless|if|on|at|from|as|throughout)\b)/;
+// An instruction, not a description: the verb opens its sentence ("Use x", "Always use x", "Never use x", "…; avoid x"),
+// or "instead of / rather than" follows such a verb in the same sentence.
+const LEAD_OK = /^(?:[-*+]|\d+[.)])?\s*(?:\*\*[^*]*\*\*:?\s*)?(?:(?:always|please|just|then|so|and|but|also|only|instead,?|rather,?|in new code,?|for new code,?)\s+)*$/;
+function imperative(s, i) {
+  const start = Math.max(s.lastIndexOf('. ', i), s.lastIndexOf('; ', i), s.lastIndexOf(': ', i), s.lastIndexOf('\n', i), s.lastIndexOf(' — ', i));
+  const lead = s.slice(start < 0 ? 0 : start + 2, i).trim();
+  if (LEAD_OK.test(lead)) return true;
+  return /^(?:[-*+]\s*)?(?:always\s+)?(?:use|prefer|import|install|call|go with|switch to|stick to|stick with)\b/.test(lead) || /^(?:[-*+]\s*)?(?:never|don'?t|do not|avoid)\b/.test(lead) && /^(?:instead of|rather than)/.test(s.slice(i));
+}
+function bans(text) {
+  const s = visible(ruleOnly(String(text))).toLowerCase();
+  const out = new Set();
+  for (const m of s.matchAll(BAN_RE)) {
+    if (!imperative(s, m.index)) continue;
+    const v = m[1].replace(/^`|`$/g, '').trim().replace(/[.,;:]+$/, '');
+    if (!m[1].startsWith('`') && !AFTER_OK.test(s.slice(m.index + m[0].length))) continue;
+    if (v.length > 2 && !NOT_TOOL.has(v)) out.add(v);
+  }
+  return out;
+}
+const NEG_LEAD = /\b(?:never|not|no|don'?t|do not|avoid|instead of|rather than|stop)\b[^.;,]*$/;
+function uses(text) {
+  const s = visible(ruleOnly(String(text))).toLowerCase();
+  const out = new Set();
+  for (const m of s.matchAll(USE_RE)) {
+    if (NEG_LEAD.test(s.slice(Math.max(0, m.index - 40), m.index)) || !imperative(s, m.index)) continue;
+    const v = m[1].replace(/^`|`$/g, '').trim().replace(/[.,;:]+$/, '');
+    if (!m[1].startsWith('`') && !AFTER_OK.test(s.slice(m.index + m[0].length))) continue;
+    if (v.length > 2 && !NOT_TOOL.has(v)) out.add(v);
+  }
+  return out;
+}
+
 function contradiction(newText, oldText) {
   const A = cached('tools', newText, tools), B = cached('tools', oldText, tools);
   // The text minus what it rules out itself ("not npm test"), so a shared ban never reads as a use.
@@ -153,6 +194,10 @@ function contradiction(newText, oldText) {
   const has = (txt, ph) => new RegExp('(^|[^a-z0-9@._/-])' + ph.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9_-])').test(txt);
   for (const ph of A.neg.phrases) if (has(bLow, ph) && !B.neg.phrases.has(ph)) return { kind: 'contradiction', score: 1, why: `the new rule rules out \`${ph}\`, this line uses it` };
   for (const ph of B.neg.phrases) if (has(aLow, ph) && !A.neg.phrases.has(ph)) return { kind: 'contradiction', score: 1, why: `this line rules out \`${ph}\`, the new rule uses it` };
+  const uA = cached('uses', newText, uses), uB = cached('uses', oldText, uses);
+  const bA = cached('bans', newText, bans), bB = cached('bans', oldText, bans);
+  for (const t of bA) if (uB.has(t) && !uA.has(t) && !bB.has(t)) return { kind: 'contradiction', score: 1, why: `the new rule rules out ${t}, this line says to use it` };
+  for (const t of bB) if (uA.has(t) && !uB.has(t) && !bA.has(t)) return { kind: 'contradiction', score: 1, why: `this line rules out ${t}, the new rule says to use it` };
   for (const x of A.pos) for (const y of B.pos) {
     if (x !== y && FAMILY_OF.get(x) === FAMILY_OF.get(y) && !A.pos.has(y) && !B.pos.has(x)) {
       return { kind: 'contradiction', score: 0.9, why: `${x} (new) vs ${y} (this line)` };
