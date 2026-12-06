@@ -17,6 +17,12 @@ module.exports = function stop(input, { dir }) {
     p.blocked = true;
     out = { decision: 'block', reason: p.kind === 'lesson' ? T.STOP_LESSON : T.STOP_BLOCK };
   } else {
+    // asked for a lesson, and the turn after it kept none: Claude declined it (a one-off, a broken script); never ask
+    // again for the same failing form (fresh-eyes F7)
+    if (p && p.kind === 'lesson' && p.blocked && !p.recorded && p.fam) {
+      const key = (p.noGuard ? 'env:' : '') + require('../failures').canon(p.fam);
+      st.declined = [...(Array.isArray(st.declined) ? st.declined : []).filter((k) => k !== key), key].slice(-30);
+    }
     delete st.pending;
   }
   // A block is "once" only if the state that says so is kept: when it cannot be written (read-only data folder),

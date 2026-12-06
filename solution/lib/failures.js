@@ -237,6 +237,9 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
   return null;
 }
 
+// A lesson Claude was asked for and did not keep (stop.js): not asked for again.
+function declined(st, key) { return Array.isArray(st.declined) && st.declined.includes(key); }
+
 // A success: if the same job failed with another form a moment ago, ask for the lesson (once per failure).
 function noteSuccess(dir, st, { command }) {
   const pur = purpose(command);
@@ -249,7 +252,7 @@ function noteSuccess(dir, st, { command }) {
   const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);
   if (!f) return null;
   f.paired = true;
-  if (guarded(dir, f.fam)) return null;
+  if (guarded(dir, f.fam) || declined(st, canon(f.fam))) return null;
   st.pending = { kind: 'lesson', at: now, fam: f.fam };
   const job = { test: 'run the tests', build: 'build', lint: 'lint', typecheck: 'type-check', format: 'format the code', install: 'install dependencies', run: 'start the app', generate: 'generate code' }[pur] || pur;
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
@@ -267,6 +270,7 @@ function envPair(dir, st, command, fam, now) {
   const f = [...st.fails].reverse().find((x) => !x.paired && x.key && x.key === key && now - x.at < 30 * 60 * 1000 && env.some(([n]) => !(x.env || []).includes(n)));
   if (!f) return null;
   f.paired = true;
+  if (declined(st, 'env:' + canon(fam))) return null;
   const added = env.filter(([n]) => !(f.env || []).includes(n));
   const withheld = [];
   const pairs = env.map(([n, v]) => {
