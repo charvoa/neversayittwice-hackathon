@@ -238,8 +238,22 @@ function slugFor(paths) {
 }
 
 function addScopedLine(dir, paths, line) { return withLock(dir, () => addScopedLineNow(dir, paths, line)); }
+// The file for these paths: one whose paths: frontmatter is the same set, else a new one (audit B-2: two path
+// lists with the same first folder must not share a file, or one rule loads for the other's folders).
+function scopedFileFor(dir, paths) {
+  const want = [...new Set(paths)].sort().join('\n');
+  const slug = slugFor(paths);
+  for (let n = 1; n < 100; n++) {
+    const file = `.claude/rules/memory/${slug}${n > 1 ? '-' + n : ''}.md`;
+    const t = readText(dir, file);
+    if (t == null) return file;
+    const fp = frontmatter(t).paths;
+    if (fp && [...new Set(fp)].sort().join('\n') === want) return file;
+  }
+  return `.claude/rules/memory/${slug}-${Date.now().toString(36)}.md`;
+}
 function addScopedLineNow(dir, paths, line) {
-  const file = `.claude/rules/memory/${slugFor(paths)}.md`;
+  const file = scopedFileFor(dir, paths);
   let text = readText(dir, file);
   if (text == null) {
     text = '---\npaths:\n' + paths.map((p) => `  - "${p}"`).join('\n') + '\n---\n\n' + `# Rules for ${paths.join(', ')}\n\n`;

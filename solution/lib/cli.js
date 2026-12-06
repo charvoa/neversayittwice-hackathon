@@ -87,6 +87,8 @@ function guardFor(opt, rule, dir, keepGuard) {
   const G = require('./guard');
   const d = G.deriveAll(rule, dir);
   const blocks = str(opt.blocks);
+  // `--blocks none`: no matcher at all, not even the one the words imply or the old line had (audit B-6).
+  if (/^none$/i.test(blocks.trim())) return null;
   if (blocks) for (const alt of blocks.split(/\s*\|\|\s*|\s*,\s*(?=[a-z])/i)) {
     const seg = SW.segments(alt)[0];
     if (seg && seg.words.length && !d.bash.some((x) => x.join(' ') === seg.words.join(' '))) d.bash.push(seg.words);
@@ -165,7 +167,8 @@ function cmdSimilar(pos, opt, out) {
   const text = pos.slice(1).join(' ') || str(opt.rule);
   if (!text) fail(2, USAGE);
   const dir = projectDir();
-  const found = rank(text, store.entries(dir)).slice(0, 5);
+  const sp = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
+  const found = rank(text, store.entries(dir), sp ? { file: '.claude/rules/memory/new.md', paths: sp } : null).slice(0, 5);
   if (!found.length) { out('no similar line: add it with nsit remember.'); return 0; }
   out('similar lines (a contradiction or duplicate must be edited in place, not added again):');
   for (const m of found) out(describe(m));
@@ -186,7 +189,7 @@ function cmdRemember(pos, opt, out) {
   }
   const { text, paths, l } = buildLine(opt, lines.newId(), dir);
   if (opt.new !== true) {
-    const hits = rank(l.rule + ', because ' + l.because, store.entries(dir)).filter((m) => m.kind !== 'related');
+    const hits = rank(l.rule + ', because ' + l.because, store.entries(dir), paths ? { file: '.claude/rules/memory/new.md', paths } : null).filter((m) => m.kind !== 'related');
     if (hits.length) {
       out('not added: this rule repeats or contradicts a line that is already kept. Change that line in place instead:');
       for (const m of hits.slice(0, 3)) out(describe(m));
@@ -223,7 +226,9 @@ function cmdEdit(pos, opt, out) {
   const target = store.find(dir, ref);
   const old = lines.parse(target.text);
   // An edit keeps who the line came from unless --role says otherwise.
-  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), old && old.guard, old && old.role, old && old.task);
+  // A new wording that no longer rules anything out lifts the ban: the old matcher goes with it (audit B-6).
+  const lifts = old && old.guard && str(opt.rule) && str(opt.rule) !== old.rule && !require('./guard').negates(str(opt.rule));
+  const { text, l } = buildLine(opt, target.id || lines.newId(), dir, conditions.endsOf(target.text), lifts ? null : old && old.guard, old && old.role, old && old.task);
   // Fixing a stale line: the new line must not name what no longer exists (HISTORY.md keeps the old wording; --why may say it).
   let gone = null;
   try { gone = require('./anchors').stale(dir).find((s) => s.file === target.file && s.line === target.line); } catch { gone = null; }

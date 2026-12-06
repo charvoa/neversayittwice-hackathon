@@ -554,4 +554,4 @@ function correction(dir, st, prompt) {
   return { lesson: false, text: P + out.join('\n') };
 }
 
-module.exports = { alternative, bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
+module.exports = { negates, alternative, bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };

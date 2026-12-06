@@ -197,11 +197,13 @@ function covers(newText, oldText) {
 }
 
 const ORDER = { contradiction: 0, duplicate: 1, related: 2 };
-function rank(text, entries) {
+// newEntry: where the new line would go ({ file, paths }), so a folder rule is compared with lines of its own scope
+// (audit B-3): an exception for one folder is not a contradiction of the project rule.
+function rank(text, entries, newEntry = null) {
   const out = [];
   for (const e of entries) {
-    let r = compare(text, e.text, null, e);
-    if (!r || r.kind === 'related') r = covers(text, e.text) || r;
+    let r = compare(text, e.text, newEntry, e);
+    if ((!r || r.kind === 'related') && (!newEntry || sameSet(new Set(fileScope(newEntry)), new Set(fileScope(e)), under))) r = covers(text, e.text) || r;
     if (r) out.push({ ...e, ...r });
   }
   return out.sort((a, b) => ORDER[a.kind] - ORDER[b.kind] || b.score - a.score);
