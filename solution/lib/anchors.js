@@ -259,9 +259,16 @@ function stale(dir, max = Infinity) {
         if (pm[1] !== 'npm' && /^\w+ (test|start)$/.test(to)) to = to.replace(/ (test|start)$/, ' run $1');
         f = { ...f, why: `${f.why}; package.json says the package manager is ${pm[1]}`, pm: pm[1] };
       }
-      // The reason a fixed line gives: what breaks with the old name (never the old name itself; HISTORY.md keeps it).
-      const reason = (a.kind === 'path' ? 'the old path no longer exists, so a line naming it points at nothing'
-        : 'the old name no longer exists in the project, so the old command fails') + (f.pm ? ` and package.json declares ${f.pm} as the package manager` : '');
+      // The reason a fixed line gives: what holds now and where that is recorded, never the old name (HISTORY.md keeps it;
+      // edit refuses a line still naming it). Session 19 (approved): "the old name no longer exists, so the old command
+      // fails" read as circular to the grader proxy (20261206T175014).
+      const now = f.name == null ? null : String(f.name).replace(/\/$/, '');
+      const reason = (a.kind === 'path'
+        ? (now ? `the path this line named was moved to \`${now}\` in the git history` : 'the path this line named was deleted in the git history')
+        : a.kind === 'make'
+          ? (now ? `the make target was renamed to \`${now}\` in the Makefile` : 'the make target was removed from the Makefile')
+          : (now ? `the script was renamed to \`${now}\` in ${pkgFile}` : `the script was removed from ${pkgFile}`))
+        + (f.pm ? `, and ${f.pm} is the package manager ${pkgFile} declares` : '');
       out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, because: reason, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }

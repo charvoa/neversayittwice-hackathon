@@ -29,13 +29,33 @@ test('a person\'s line with no reason: the fix offers the reason the line change
   assert.ok(b, 'a --because is offered');
   assert.doesNotMatch(b, /^</, 'not a placeholder');
   assert.doesNotMatch(b, /test:unit/, 'the old name stays in HISTORY.md only');
-  assert.match(b, /old .*(no longer exists|is gone)/);
+  // Session 19 (approved): the reason says what holds now; the grader read "the old name no longer exists, so the old
+  // command fails" as circular (proxy 20261206T175014: 4 of 118 lines failed, all this template).
+  assert.match(b, /renamed to `test` in package\.json/);
+  assert.doesNotMatch(b, /no longer exists|old command fails|old name/);
 });
 
 test('the package manager switch is part of the reason', () => {
   const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
   put(dir, 'package.json', pkg({ test: 'node --test' }, { packageManager: 'pnpm@9.0.0' })); git(dir, 'commit', '-qam', 'Rename, pnpm');
-  assert.match(because(anchors.staleText(dir)), /pnpm/);
+  const b = because(anchors.staleText(dir));
+  assert.match(b, /renamed to `test` in package\.json/);
+  assert.match(b, /pnpm is the package manager package\.json declares/);
+  assert.doesNotMatch(b, /no longer exists|old command fails/);
+});
+
+test('a moved folder gets a reason that says where it went; a removed script or make target gets no reworded line', () => {
+  let dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
+  put(dir, 'package.json', pkg({ lint: 'eslint .' })); git(dir, 'commit', '-qam', 'Drop the unit script');
+  assert.equal(because(anchors.staleText(dir)), undefined, 'nothing replaced it: Claude asks the person');
+
+  dir = project('# x\n\n- Keep fixtures in `test/fixtures/`.\n');
+  put(dir, 'test/fixtures/a.json', '{}\n'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'fixtures');
+  git(dir, 'mv', 'test/fixtures', 'test/data'); git(dir, 'commit', '-qm', 'move fixtures');
+  const b = because(anchors.staleText(dir));
+  assert.ok(b, 'a --because is offered');
+  assert.match(b, /moved to `test\/data` in the git history/);
+  assert.doesNotMatch(b, /no longer exists|points at nothing|fixtures/);
 });
 
 test('a kept line keeps its own reason', () => {
