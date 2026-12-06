@@ -33,6 +33,24 @@ const PM = new Set(['npm', 'pnpm', 'yarn', 'bun']);
 const BOUNDARY = /[,;:.(—]|\s-\s/g;
 // Words after an import verb or a negation that are never a package name.
 const BARE_SKIP = /^(it|them|any|anything|something|one|a|an|its|their|our|your|only|just|always|never|be|do|run|use|edit|touch|change|write|commit|push|add|import|so|more|less|all|every|each|yet|ask|asking|too|much|many|that|this|these|those|what|how|when|where|why|who|by|hand|manually|directly|again|here|there|over|before|after|unless|until|without|with|from|of|as|if|or|and|but)$/i;
+// Concern 2: words that name a kind of thing, not a package or a command ("raw SQL", "ui components", "the default
+// export", `any`), and code identifiers (`setTimeout`, `useEffect`, `UserService`), never become a matcher.
+const COMMON = new Set(['any', 'all', 'raw', 'ui', 'core', 'common', 'shared', 'util', 'utils', 'helper', 'helpers', 'lib', 'api', 'type', 'types',
+  'data', 'config', 'default', 'global', 'globals', 'local', 'plain', 'new', 'old', 'custom', 'native', 'base', 'main', 'index', 'app', 'src',
+  'test', 'tests', 'spec', 'mock', 'mocks', 'style', 'styles', 'state', 'store', 'model', 'models', 'service', 'services', 'client', 'server',
+  'module', 'modules', 'component', 'components', 'async', 'sync', 'sql', 'json', 'css', 'html', 'string', 'number', 'object', 'array', 'null',
+  'undefined', 'true', 'false', 'var', 'let', 'const', 'function', 'class', 'self', 'stuff', 'thing', 'things', 'code', 'file', 'files',
+  'utilities', 'utility', 'inline', 'magic', 'hardcoded', 'hard-coded', 'direct', 'manual', 'internal', 'external', 'legacy', 'deprecated',
+  'private', 'public', 'static', 'dynamic', 'random', 'relative', 'absolute', 'nested', 'deep', 'single', 'multiple', 'extra', 'other']);
+const junkWord = (w) => COMMON.has(String(w).toLowerCase()) || /[a-z][A-Z]/.test(w);
+// "use raw SQL", "use plain fetch": a bare word followed by another word is an adjective, not a package name.
+const FOLLOW_OK = new Set([...STOPW, 'directly', 'instead', 'anywhere', 'anymore', 'ever', 'from', 'outside', 'inside', 'as', 'yet', 'either',
+  'too', 'so', 'which', 'since', 'if', 'when', 'nor', 'but', 'then', 'please', 'any', 'nowhere', 'here', 'there', 'over', 'unless']);
+function modifies(text, end) {
+  const n = /^[ \t]+([A-Za-z][\w-]*)/.exec(text.slice(end));
+  return !!n && !FOLLOW_OK.has(n[1].toLowerCase());
+}
+const SCOPED = /^@[a-z0-9][\w.-]*\/[a-z0-9][\w.-]*$/i;
 const GRANT_TTL_MS = 60 * 60 * 1000;
 const OWN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -119,10 +137,11 @@ function deriveAll(text, dir, { own = false } = {}) {
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
   for (const m of raw.matchAll(/`([^`]+)`/g)) {
     const span = m[1].trim();
+    if (!/\s/.test(span) && junkWord(span)) continue;
     if (!isNegative(masked, raw, m.index)) continue;
     const { start, end } = clauseAt(masked, m.index);
     const clause = raw.slice(start, end);
-    const pathy = !/\s/.test(span) && (span.includes('/') || /[*?]/.test(span));
+    const pathy = !/\s/.test(span) && !SCOPED.test(span) && (span.includes('/') || /[*?]/.test(span));
     // a package or a code token named in a ban: checked against the code an edit adds (imports / calls only)
     if (!pathy && !EDIT_CUE.test(clause.replace(/`[^`]*`/g, ''))) {
       if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, ''))) add(imports, span);
@@ -145,17 +164,19 @@ function deriveAll(text, dir, { own = false } = {}) {
     add(bash, ws);
   }
   // "never import moment", "don't use lodash": the bare word right after an import verb
-  for (const m of plain.matchAll(/\b(?:import|imports|importing|require|requires|use|using|add|install)\s+(?:the\s+|from\s+)?(@?[a-z][\w./@-]*)/gi)) {
+  // (a backticked span reads as '#' here, so "use `core` utilities" does not reach "utilities")
+  const hashed = masked.replace(/`x*`/g, (x) => '#'.repeat(x.length));
+  for (const m of hashed.matchAll(/\b(?:import|imports|importing|require|requires|use|using|add|install)\s+(?:the\s+|from\s+)?(@?[a-z][\w./@-]*)/gi)) {
     const w = m[1].replace(/[.,;:]+$/, '');
     const at = m.index;
-    if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w)) continue;
+    if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || junkWord(w) || modifies(hashed, m.index + m[0].length)) continue;
     if (C.isPkgName(w) && !CLI.has(w) && isNegative(masked, raw, at)) add(imports, w);
   }
   // kept lines only: "use date-fns instead of moment", "…, never moment" (only ever matched against import specifiers)
   if (!own) {
-    for (const m of unduty(plain).matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
+    for (const m of unduty(hashed).matchAll(/\b(?:instead of|rather than|never|not)\s+(@?[a-z][\w./@-]*)(?=$|[\s,;:)]|\.(?:\s|$))/gi)) {
       const w = m[1].replace(/[.,;:]+$/, '');
-      if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w)) continue;
+      if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || CLI.has(w) || !C.isPkgName(w) || junkWord(w) || modifies(hashed, m.index + m[0].length)) continue;
       add(imports, w);
     }
   }

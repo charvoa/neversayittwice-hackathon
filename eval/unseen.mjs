@@ -83,11 +83,20 @@ function check(name) {
     ['Bash', { command: 'git status' }], ['Bash', { command: 'git diff --stat' }], ['Bash', { command: 'git log --oneline -5' }],
     ['Bash', { command: 'ls -la' }], ['Bash', { command: `cat ${src || 'README.md'} | head -40` }],
     ...cfg.tests.map((c) => ['Bash', { command: c }]),
+    // everyday probes and look-ups (session 16: concern 2, D-7)
+    ['Bash', { command: 'command -v npm' }], ['Bash', { command: 'which node' }], ['Bash', { command: 'npm --version' }],
+    ['Bash', { command: "find . -maxdepth 2 -name '*.md' -not -path './node_modules/*'" }], ['Bash', { command: 'grep -rn TODO --include=*.md . | head -5' }],
+    ['Bash', { command: 'wc -l README.md' }], ['Bash', { command: 'git branch --show-current' }],
   ];
   if (src) {
     const text = fs.readFileSync(abs(src), 'utf8');
     const line = text.split('\n').find((l) => l.trim().length > 8) || '';
     calls.push(['Edit', { file_path: abs(src), old_string: line, new_string: line + ' ' }]);
+    // an edit that adds imports of everyday modules is normal work too (concern 2)
+    const IMPORTS = { py: 'import os\nimport json\nfrom typing import Any\n', go: 'import (\n\t"fmt"\n\t"strings"\n)\n', rb: "require 'json'\n", rs: 'use std::collections::HashMap;\n' };
+    const ext = path.extname(src).slice(1);
+    const add = IMPORTS[ext] || "import fs from 'node:fs';\nimport path from 'path';\nimport { useState } from 'react';\n";
+    calls.push(['Edit', { file_path: abs(src), old_string: line, new_string: add + line }]);
     calls.push(['Write', { file_path: path.join(path.dirname(abs(src)), 'nsit_probe_notes.md'), content: '# Notes\n\nA scratch note for this task.\n' }]);
   }
   let reminders = 0;
