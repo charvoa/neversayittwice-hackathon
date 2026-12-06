@@ -35,6 +35,9 @@ D-11 quoted rules capped (`5a12347`); B-11 lint: duplicate ids, unclosed `<!--`,
 - D-8: Makefile targets documented only by `## help` comments are not read as anchors.
 - F-2: hook crashes leave no trace (stderr goes nowhere, by design: fail open); `nsit lint` is the diagnosis tool.
 - H-6, H-7, H-8: PreToolUse re-reads the instruction files 3-4 times per call and does per-rule and pairwise work; within the timing bars measured (see Performance), not optimised for 1,000+ rules.
+- L12 (fresh-eyes, session 18): how hard a kept line is enforced follows its wording, which Claude writes ("never" is refused, "prefer" only reminds); a reason Claude makes up is filed under the role it gives (empty and circular reasons are refused since F10; an invented one cannot be told apart).
+- L13a (fresh-eyes, session 18): a write made by a script fed on standard input (`python3 - <<'EOF'`, `node - <<'EOF'`) or by a script file the shell runs is not seen as a write (`python3 -c` and `node -e` are); the guards govern Claude's commands, they are not a sandbox.
+- L14 (fresh-eyes, session 18): duplicates are found by shared words, so a paraphrase in other words is missed, and so is a clash of values ("2-space indent" vs "tabs"); there is no rule that starts later, only rules that end; telling the person that a rule ended is left to Claude.
 
 ## Session 14 (5 Dec): fixes from the audit
 
