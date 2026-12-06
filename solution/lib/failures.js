@@ -22,7 +22,7 @@ const RUNNERS = new Set([...PM, ...X, ...TEST_TOOLS, 'make', 'node', 'python', '
 
 // Fixed classes: what is kept about an error. Ordered, first match wins.
 const RULES = [
-  ['wrong package manager', /this project uses (pnpm|yarn|bun|npm)|use (pnpm|yarn|bun) instead|only allows? (pnpm|yarn|bun)|npm is not supported|ERR_PNPM_BAD_PM|packageManager.*(pnpm|yarn)|Usage Error: This project is configured to use/i],
+  ['wrong package manager', /this project uses (pnpm|yarn|bun|npm)|use (pnpm|yarn|bun) instead|only allows? (pnpm|yarn|bun)|npm is not supported|ERR_PNPM_BAD_PM|(?:error|ERR)[^\n]*packageManager|packageManager[^\n]*(?:mismatch|expected|does not match)|Usage Error: This project is configured to use/i],
   ['missing script', /missing script|ERR_PNPM_NO_SCRIPT|no such script|Command "[^"]*" not found|Unknown (command|script)|No rule to make target/i],
   ['command not found', /command not found|not found: |ENOENT[^\n]*spawn|is not recognized as an internal|No such file or directory/i],
   ['missing dependency', /Cannot find module|Module not found|ERR_MODULE_NOT_FOUND|No module named|ModuleNotFoundError|Cannot find package|could not resolve dependency/i],
@@ -53,13 +53,20 @@ function mainSegment(cmd) {
 }
 
 // dir: the project, so a value from its env files never becomes a family (audit C-3).
+// Never a failure family (fresh-eyes F6): the plugin's own command (a refusal is guidance, and a lesson would block it)
+// and read-only look-ups (a missing file in `cat` says nothing about how to run things here).
+const LOOKUP = new Set(['nsit', 'cat', 'ls', 'grep', 'egrep', 'rg', 'ag', 'find', 'fd', 'head', 'tail', 'less', 'more', 'wc', 'echo', 'printf',
+  'test', '[', 'which', 'type', 'whereis', 'file', 'stat', 'du', 'df', 'pwd', 'true', 'false', 'sleep', 'tree', 'diff', 'cmp', 'jq', 'realpath', 'readlink']);
+const GIT_READ = new Set(['status', 'log', 'show', 'diff', 'ls-files', 'ls-tree', 'rev-parse', 'grep', 'blame', 'cat-file', 'describe', 'shortlog', 'reflog', 'branch', 'tag', 'remote', 'config']);
 function family(cmd, dir) {
   const seg = mainSegment(cmd);
   if (!seg) return null;
   const w = seg.words;
   const prog = base(w[0]);
-  if (!WORD.test(prog)) return null;
+  if (!WORD.test(prog) && prog !== '[') return null;
+  if (LOOKUP.has(prog)) return null;
   const args = w.slice(1).filter((a) => !/^-/.test(a));
+  if (prog === 'git' && GIT_READ.has(args[0])) return null;
   let fam = prog;
   if (WRAP[prog] && args[0] === WRAP[prog] && args[1] && WORD.test(base(args[1]))) return checked(dir, `${prog} ${args[0]} ${base(args[1])}`);
   if ((prog === 'python' || prog === 'python3') && w[1] === '-m' && w[2] && WORD.test(w[2])) return checked(dir, `${prog} -m ${w[2]}`);

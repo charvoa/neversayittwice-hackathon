@@ -130,8 +130,10 @@ test('a piped failure keeps the class seen in its output', () => {
 
 test('the family is the command doing the job, not what is read before it', () => {
   assert.equal(F.family('cat package.json; ls; npm test 2>&1 | tail -30'), 'npm test');
-  assert.equal(F.family('ls && git status'), 'git status');
-  assert.equal(F.family('cat a.txt | grep x'), 'cat');
+  // Read-only look-ups have no family (fresh-eyes F6; these two expected 'git status' and 'cat' before).
+  assert.equal(F.family('ls && git status'), null);
+  assert.equal(F.family('cat a.txt | grep x'), null);
+  assert.equal(F.family('ls && git commit -m x'), 'git commit');
 });
 
 test('a lesson kept without a matcher on the failing form gets one reminder to add it', () => {
