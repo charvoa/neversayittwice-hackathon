@@ -211,7 +211,8 @@ test('every hook answers in under 150 ms at p95', () => {
     ['SessionStart', fixture('session-start', e)],
     ['UserPromptSubmit', fixture('user-prompt-submit', e, { prompt: 'From now on we use pnpm.' })],
     ['PreToolUse', fixture('pre-bash', e)],
-    ['PreToolUse', fixture('pre-edit', e)],
+    // An Edit of a source file, which goes through the guard (audit H-3: an Edit of CLAUDE.md is answered before it).
+    ['PreToolUse', fixture('pre-edit', e, { tool_input: { file_path: path.join(e.dir, 'src/ui/App.tsx'), old_string: 'a', new_string: 'b' } })],
     ['PostToolUse', fixture('post-bash-subagent', e)],
     ['Stop', fixture('stop', e)],
     ['PreToolUse', fixture('pre-agent', e)],
@@ -250,13 +251,17 @@ test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a g
   fs.mkdirSync(path.join(e.dir, '.claude/rules/memory'), { recursive: true });
   fs.writeFileSync(path.join(e.dir, '.claude/rules/memory/src-api.md'), '---\npaths:\n  - "src/api/**"\n---\n\n' + scoped.join('\n') + '\n');
   g('init', '-q', '-b', 'main'); g('add', '-A'); g('commit', '-qm', 'x');
-  for (let b = 0; b < 5; b++) g('branch', 'feature-' + b);
+  // Each branch has work of its own, so its rules are really checked (audit H-1: branches at main cost nothing).
+  for (let b = 0; b < 5; b++) {
+    g('checkout', '-qb', 'feature-' + b); fs.writeFileSync(path.join(e.dir, `f${b}.txt`), String(b)); g('add', '-A'); g('commit', '-qm', 'f' + b); g('checkout', '-q', 'main');
+  }
   const times = [];
   for (let i = 0; i < 3; i++) times.push(hook('SessionStart', fixture('session-start', e), e).ms);
   const best = Math.min(...times);
   assert.ok(best < 1500, `SessionStart ${times.map((t) => t.toFixed(0)).join('/')} ms`);
   const r = hook('SessionStart', fixture('session-start', e), e);
   assert.doesNotMatch(ctx(r), /Folder rule \d+/, 'never scoped text in the briefing');
+  assert.equal((fs.readFileSync(path.join(e.dir, 'CLAUDE.md'), 'utf8').match(/<!-- m:t\d+/g) || []).length, 100, 'no rule was swept away');
 });
 
 test('PostToolUseFailure through the shim: silent on a first failure, the lesson comes after a working form', () => {

@@ -115,3 +115,32 @@ test('the cache is kept in the state and dropped for rules that are gone', () =>
   expiry.sweep(dir, st);
   assert.ok(Object.keys(st.sweepCache.rules).length < n, 'the ended rules left the cache');
 });
+
+test('a budgeted sweep checks part of the rules, at least one, and the next sweeps finish the job', () => {
+  const dir = project();
+  const st = {};
+  g(dir, 'merge', '-q', '--no-ff', '-m', 'Merge branch feat-c', 'feat-c');
+  // feat-c's rules are the third kind: a 1 ms budget reaches them only after a few sweeps.
+  let rounds = 0;
+  let ended = '';
+  while (rounds < 20 && !/feat-c branch was merged/.test(ended)) {
+    ended = expiry.sweep(dir, st, { budgetMs: 1 }) || '';
+    rounds++;
+  }
+  assert.match(ended, /feat-c branch was merged/);
+  assert.ok(rounds > 1, `the budget cut the first sweep short (took ${rounds} rounds)`);
+  assert.equal(active(dir), 20 - 3);
+});
+
+test('an unfinished sweep is due again on the next prompt, a finished one waits its minute', () => {
+  const dir = project();
+  const st = {};
+  expiry.sweepIfDue(dir, st, { budgetMs: 1 });
+  assert.equal(st.sweepDone, false);
+  const c = counted(() => expiry.sweepIfDue(dir, st, { budgetMs: 1 }));
+  assert.ok(c.n > 1, 'unfinished: the next prompt sweeps again');
+  for (let i = 0; i < 20 && st.sweepDone === false; i++) expiry.sweepIfDue(dir, st, { budgetMs: 1 });
+  assert.equal(st.sweepDone, true);
+  const d = counted(() => expiry.sweepIfDue(dir, st, { budgetMs: 1 }));
+  assert.equal(d.n, 0, 'finished: no sweep within the minute');
+});

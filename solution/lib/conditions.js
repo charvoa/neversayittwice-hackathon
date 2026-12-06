@@ -75,15 +75,16 @@ function branchRef(dir, name, m) {
 function shallow(dir, m) {
   return memo(m, 'shallow', () => git.run(dir, ['rev-parse', '--is-shallow-repository']) === 'true');
 }
-function sha(dir, ref) {
+function sha(dir, ref, m) {
+  if (m && m.refSha && m.refSha.has(ref)) return m.refSha.get(ref);
   return git.run(dir, ['rev-parse', '--verify', '--quiet', ref + '^{commit}']);
 }
 function ancestor(dir, a, b) {
   return ok(dir, ['merge-base', '--is-ancestor', a, b]);
 }
 // Every change the branch made is already on main: a squash or rebase merge.
-function contentMerged(dir, tip, main) {
-  const base = git.run(dir, ['merge-base', main, tip]);
+function contentMerged(dir, tip, main, known) {
+  const base = known !== undefined ? known : git.run(dir, ['merge-base', main, tip]);
   if (!base) return false;
   const files = (git.run(dir, ['diff', '--name-only', base, tip]) || '').split('\n').filter(Boolean);
   if (!files.length) return false;
@@ -152,12 +153,19 @@ function tagVersion(tag, pkgName) {
   if (!/\./.test(t) && !/^v\d/i.test(t)) return null; // a bare number (2025) is not a version tag (audit G-3)
   return parseVersion(t);
 }
+const READ_FILES = ['package.json', 'pyproject.toml', 'Cargo.toml', 'CHANGELOG.md', 'CHANGES.md', 'HISTORY.md', 'changelog.md'];
 // A file as the default branch has it (an uncommitted or feature-branch bump is not a release, audit G-3);
 // with no git or no default branch, the working tree.
 function readAt(dir, f, m) {
   if (m && m.atMain !== undefined ? m.atMain : (m ? (m.atMain = isRepo(dir, m) ? defaultBranch(dir, m) : null) : (isRepo(dir) ? defaultBranch(dir) : null))) {
     const main = m ? m.atMain : defaultBranch(dir);
-    const t = git.run(dir, ['show', `${main}:./${f}`]);
+    // One ls-tree tells which of the files we read exist on main; each one is read once per sweep.
+    const present = memo(m, 'present:' + main, () => {
+      const o = git.run(dir, ['ls-tree', '--name-only', main, '--', ...READ_FILES]);
+      return o === null ? null : new Set(o.split('\n').filter(Boolean));
+    });
+    if (present && READ_FILES.includes(f) && !present.has(f)) throw new Error('absent');
+    const t = memo(m, 'at:' + main + ':' + f, () => git.run(dir, ['show', `${main}:./${f}`]));
     if (t === null) throw new Error('absent');
     return t;
   }
@@ -233,12 +241,14 @@ function branchMerged(dir, ends, since, m) {
   const name = plain(ends.value).replace(/ /g, '_');
   const ref = branchRef(dir, ends.value, m) || branchRef(dir, name, m);
   if (ref && ref !== main) {
-    const tip = sha(dir, ref);
+    const tip = sha(dir, ref, m);
     // A branch with no work of its own (still at the commit it was made from) is not merged (audit B-7).
-    const idle = tip && ((ends.fresh && ends.tip && tip.startsWith(ends.tip)) || (!ends.tip && tip === sha(dir, main)));
+    const idle = tip && ((ends.fresh && ends.tip && tip.startsWith(ends.tip)) || (!ends.tip && tip === sha(dir, main, m)));
     if (idle) return { met: false, why: '' };
-    if (tip && ancestor(dir, tip, main)) return { met: true, why: `the ${ends.value} branch was merged into ${main}` };
-    if (tip && contentMerged(dir, tip, main)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}` };
+    // One merge-base answers both: the tip itself (merged), or the fork point the squash check needs.
+    const base = tip ? git.run(dir, ['merge-base', main, tip]) : null;
+    if (tip && base === tip) return { met: true, why: `the ${ends.value} branch was merged into ${main}` };
+    if (tip && contentMerged(dir, tip, main, base)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}` };
     return { met: false, why: '' };
   }
   const old = ends.tip && sha(dir, ends.tip);
@@ -349,10 +359,28 @@ function refState(dir) {
   const digest = (rows) => require('node:crypto').createHash('sha1').update(rows.join('\n')).digest('hex').slice(0, 16);
   return {
     refs,
+    symTarget: sym || null,
     main: mainRefs.length ? `sym=${sym};` + mainRefs.map((r) => `${r}=${refs.get(r)}`).join(',') : null,
     tags: digest([...refs].filter(([r]) => r.startsWith('refs/tags/')).map(([r, o]) => r + '=' + o)),
     all: digest(out.split('\n').sort()),
   };
+}
+// The answers the git helpers would ask git for, taken from the same ref list (no more calls).
+function seed(m, rs) {
+  const short = (r) => r.replace(/^refs\/(heads|remotes)\//, '');
+  const listed = [...rs.refs.keys()].filter((r) => /^refs\/(heads|remotes)\//.test(r));
+  m.repo = true;
+  m.tags = [...rs.refs.keys()].filter((r) => r.startsWith('refs/tags/')).map((r) => r.slice(10));
+  m.branches = listed.map(short);
+  m.remotes = [...new Set(listed.filter((r) => r.startsWith('refs/remotes/')).map((r) => r.split('/')[2]))];
+  m.refSha = new Map(listed.map((r) => [short(r), rs.refs.get(r)]));
+  const sym = /^refs\/remotes\/origin\/HEAD$/;
+  const symTarget = [...rs.refs.keys()].find((r) => sym.test(r)) ? rs.symTarget : null;
+  if (symTarget) m.main = short(symTarget);
+  else {
+    const b = ['main', 'master', 'trunk', 'develop'];
+    m.main = b.find((x) => rs.refs.has('refs/heads/' + x)) || (b.find((x) => rs.refs.has('refs/remotes/origin/' + x)) ? 'origin/' + b.find((x) => rs.refs.has('refs/remotes/origin/' + x)) : null);
+  }
 }
 // What a rule's answer depends on, or null when it must be checked every time.
 function depKey(ends, rs) {
@@ -369,13 +397,22 @@ function depKey(ends, rs) {
 // Retire every met rule: remove the line, write HISTORY.md, drop a scoped file left with no rule. Returns what ended.
 // asks: when given, rules whose end cannot be decided without the person (a branch deleted unmerged) are added to it.
 // cache: when given (an object kept between hooks), "not yet" answers are reused while their refs stand still.
-function sweep(dir, { asks, cache } = {}) {
+// budgetMs: the hooks with a 150 ms bar check git rules until the budget is spent (always at least one), and leave
+// the rest for the next sweep; ended.done tells whether every rule was checked.
+function sweep(dir, { asks, cache, budgetMs } = {}) {
   const ended = [];
+  ended.done = true;
+  const t0 = Date.now();
+  let checked = 0;
+  let dearest = 0;
   const m = {};
   const old = cache && cache.rules && typeof cache.rules === 'object' ? cache.rules : {};
   const kept = {};
   let rs;
-  const refsNow = () => (rs === undefined ? (rs = refState(dir)) : rs);
+  const refsNow = () => {
+    if (rs === undefined) { rs = refState(dir); if (rs) seed(m, rs); }
+    return rs;
+  };
   for (const e of store.entries(dir)) {
     if (!e.id) continue;
     const ends = endsOf(e.text);
@@ -387,7 +424,16 @@ function sweep(dir, { asks, cache } = {}) {
       if (!cache || !['branch_merged', 'released', 'commit_matches'].includes(ends.kind)) return evaluate(dir, ends, { since, memo: m });
       const dep = depKey(ends, refsNow());
       const hit = dep && old[key] && old[key].dep === dep && old[key].r && old[key].r.met !== true ? old[key].r : null;
+      // Stop before a check that would not fit (the dearest one so far as the estimate); always make one.
+      if (!hit && budgetMs != null && checked >= 1 && Date.now() - t0 + dearest > budgetMs) {
+        ended.done = false;
+        if (old[key]) kept[key] = old[key];
+        return { met: false, why: '', skipped: true };
+      }
+      if (!hit) checked++;
+      const t1 = Date.now();
       const res = hit || evaluate(dir, ends, { since, memo: m });
+      if (!hit) dearest = Math.max(dearest, Date.now() - t1);
       if (dep && res.met !== true) kept[key] = { dep, r: { met: res.met, why: res.why, ...(res.ask ? { ask: true } : {}) } };
       return res;
     });

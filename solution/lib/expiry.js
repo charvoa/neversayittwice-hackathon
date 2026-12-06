@@ -28,18 +28,21 @@ function askText(asks, st) {
     fresh.map((a) => `- "${a.rule}" (m:${a.id}, ${a.file}): ${a.why}`).join('\n');
 }
 
-function sweep(dir, st) {
+function sweep(dir, st, { budgetMs } = {}) {
   st.sweptAt = Date.now();
   const named = (e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; };
   const asks = [];
   if (!st.sweepCache || typeof st.sweepCache !== 'object' || Array.isArray(st.sweepCache)) st.sweepCache = {};
-  const ended = conditions.sweep(dir, { asks, cache: st.sweepCache }).map(named);
+  const raw = conditions.sweep(dir, { asks, cache: st.sweepCache, budgetMs });
+  st.sweepDone = raw.done !== false;
+  const ended = raw.map(named);
   return [endedText(ended), askText(asks.map(named), st)].filter(Boolean).join('\n\n') || null;
 }
 
-function sweepIfDue(dir, st) {
-  if (typeof st.sweptAt === 'number' && Date.now() - st.sweptAt < SWEEP_TTL_MS) return null;
-  return sweep(dir, st);
+// An unfinished sweep (budget spent) is due at once; a finished one waits SWEEP_TTL_MS.
+function sweepIfDue(dir, st, opts) {
+  if (st.sweepDone !== false && typeof st.sweptAt === 'number' && Date.now() - st.sweptAt < SWEEP_TTL_MS) return null;
+  return sweep(dir, st, opts);
 }
 
 function words(v) {
@@ -66,4 +69,7 @@ function saidEnded(dir, prompt) {
     '\nIf it really happened, run that now and tell the user in one line; if not, leave the rule.';
 }
 
-module.exports = { sweep, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS };
+// The sweep budget inside hooks that must answer in 150 ms (Node start-up alone is ~50 ms).
+const HOOK_BUDGET_MS = 40;
+
+module.exports = { sweep, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS, HOOK_BUDGET_MS };

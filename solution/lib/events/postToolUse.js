@@ -69,7 +69,7 @@ module.exports = function postToolUse(input, { dir }) {
     const planted = shell.writesInstructionFile(cmd) ? plantedSecrets(dir) : null;
     if (planted) parts.push(planted);
     if (expiry.GIT_RE.test(cmd)) {
-      const ended = expiry.sweep(dir, st);
+      const ended = expiry.sweep(dir, st, { budgetMs: expiry.HOOK_BUDGET_MS });
       if (ended) parts.push(ended);
     }
     // A pipe hides the exit code: a failure shows in the output instead (docs/spikes.md S1).

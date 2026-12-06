@@ -24,7 +24,7 @@ module.exports = function userPromptSubmit(input, { dir }) {
   }
 
   try { usage.mark(dir, st, input); } catch { /* counts are a cache */ }
-  const ended = expiry.sweepIfDue(dir, st);
+  const ended = expiry.sweepIfDue(dir, st, { budgetMs: expiry.HOOK_BUDGET_MS });
   if (ended) parts.push(ended);
   const said = expiry.saidEnded(dir, prompt);
   if (said) parts.push(said);
