@@ -180,6 +180,18 @@ function cmdSimilar(pos, opt, out) {
   return 0;
 }
 
+// HISTORY.md rows for rules that ended: [{ date, why, entry }] (a withheld wording is skipped).
+function endedRows(dir) {
+  const t = store.readText(dir, store.HISTORY);
+  if (t == null) return [];
+  const out = [];
+  t.split('\n').forEach((row, i) => {
+    const m = /^- (\d{4}-\d{2}-\d{2}): ended in [^:]+: "(.*)"\. Why: (.*)$/.exec(row);
+    if (m) out.push({ date: m[1], why: m[3], entry: { file: store.HISTORY, line: i + 1, text: '- ' + m[2] } });
+  });
+  return out.slice(-200);
+}
+
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();
   if (!str(opt.paths) && !str(opt.scope)) {
@@ -198,6 +210,17 @@ function cmdRemember(pos, opt, out) {
       for (const m of hits.slice(0, 3)) out(describe(m));
       out(`\nnext: nsit edit ${hits[0].file}:${hits[0].line} --rule "${l.rule}" --because "${l.because}" --situation "${l.situation}" --why "..."`);
       out('(only if it really is a different rule: run the same remember command again with --new)');
+      return 3;
+    }
+  }
+  if (opt.new !== true) {
+    // A rule that ended is not brought back silently (audit B-10): say when and why it ended.
+    const ended = endedRows(dir);
+    const back = ended.length ? rank(l.rule + ', because ' + l.because, ended.map((x) => x.entry)).filter((m) => m.kind === 'duplicate') : [];
+    if (back.length) {
+      const x = ended.find((h) => h.entry.line === back[0].line);
+      out(`not added: a line like this ended on ${x.date} (${store.HISTORY}:${x.entry.line}). Why it ended: ${x.why}`);
+      out('If it applies again (the user said so), run the same remember command again with --new.');
       return 3;
     }
   }
