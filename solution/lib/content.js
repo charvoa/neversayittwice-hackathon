@@ -147,11 +147,15 @@ function pkgOf(spec, lang) {
 
 function esc(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
 
-// A code token: `console.log` -> console . log as words; `moment()` -> a call of moment.
+// A code token: `console.log` -> console . log as words; `moment()` -> a call of moment. A one-word name (`toFixed`)
+// is also a method: `n.toFixed(2)`, `n?.toFixed(2)` (fresh-eyes F4); a leading dot (`.toFixed()`) is a method only.
 function tokenRe(tok) {
   const call = /\(\)$/.test(tok);
-  const parts = tok.replace(/\(\)$/, '').split('.').map(esc);
-  return new RegExp('(?<![\\w$.])' + parts.join('\\s*\\.\\s*') + (call ? '\\s*\\(' : '(?![\\w$])'), 'g');
+  const method = tok.startsWith('.');
+  const parts = tok.replace(/\(\)$/, '').replace(/^\./, '').split('.').map(esc);
+  // a method needs something before its dot; a one-word name may follow a dot; `console.log` never does
+  const before = method ? '(?<=[\\w$)\\]?]\\s*)\\.\\s*' : parts.length === 1 ? '(?<![\\w$])' : '(?<![\\w$.])';
+  return new RegExp(before + parts.join('\\s*\\.\\s*') + (call ? '\\s*\\(' : '(?![\\w$])'), 'g');
 }
 
 function count(re, s) { return (String(s).match(re) || []).length; }
@@ -209,8 +213,10 @@ function isPkgName(s) {
 }
 // A code token a rule can ban: `console.log`, `Date.now()`, `eval()`. Not a file name.
 function isCodeToken(s) {
-  if (!/^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\(\))?$/.test(s)) return false;
+  if (!/^\.?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\(\))?$/.test(s)) return false;
   if (!/\.|\(\)$/.test(s)) return false;
+  // `.env`, `.eslintrc`: a dot file; `.toFixed`, `.map()`: a method
+  if (/^\./.test(s) && !/\(\)$/.test(s) && !/[A-Z]/.test(s)) return false;
   return !/\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|py|ya?ml|toml|lock|sh|css|html|txt|env)$/i.test(s.replace(/\(\)$/, ''));
 }
 

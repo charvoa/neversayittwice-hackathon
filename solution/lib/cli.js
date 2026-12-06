@@ -98,9 +98,11 @@ function guardFor(opt, rule, dir, keepGuard) {
   }
   const bp = str(opt['blocks-path']);
   if (bp) for (const g of bp.split(',').map((x) => x.trim()).filter(Boolean)) if (!d.paths.includes(g)) d.paths.push(g.replace(/^\.\//, ''));
-  for (const [flag, list, ok] of [['blocks-import', d.imports, (x) => /^(?:@[\w.-]+\/)?[\w.-]+$/.test(x)], ['blocks-code', d.code, (x) => /^[A-Za-z_$][\w$.]*(?:\(\))?$/.test(x)]]) {
+  for (const [flag, list, ok] of [['blocks-import', d.imports, (x) => /^(?:@[\w.-]+\/)?[\w.-]+$/.test(x)], ['blocks-code', d.code, (x) => /^\.?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*(?:\(\))?$/.test(x)]]) {
     const v = str(opt[flag]);
-    if (v) for (const x of v.split(',').map((y) => y.trim()).filter(Boolean)) { if (!ok(x)) fail(2, `refused: --${flag} takes ${flag === 'blocks-import' ? 'package names ("moment", "@scope/pkg")' : 'code names ("console.log", "Date.now()")'}, comma-separated.`); if (!list.includes(x)) list.push(x); }
+    // a method as people write it: `.toFixed(`, `toFixed(` -> `.toFixed()`, `toFixed()` (fresh-eyes F4)
+    const clean = (y) => (flag === 'blocks-code' ? y.trim().replace(/\($/, '()') : y.trim());
+    if (v) for (const x of v.split(',').map(clean).filter(Boolean)) { if (!ok(x)) fail(2, `refused: --${flag} takes ${flag === 'blocks-import' ? 'package names ("moment", "@scope/pkg")' : 'code names ("console.log", "Date.now()", ".toFixed()")'}, comma-separated.`); if (!list.includes(x)) list.push(x); }
   }
   const any = d.bash.length || d.paths.length || d.imports.length || d.code.length;
   if (!any && keepGuard) return keepGuard;
