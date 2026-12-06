@@ -45,3 +45,9 @@ for (const [line, kind, want] of REAL) {
     }
   });
 }
+
+test('concern 2: "the x," lists and possessives are nouns; "the moment library" is a package', () => {
+  for (const d of both('Do not add the cadence, access, or cap rules to a writer directly.')) assert.deepEqual(d.imports, []);
+  for (const d of both("Do not use the requester's normal dashboard access in that path.")) assert.deepEqual(d.imports, []);
+  for (const d of both('Do not use the moment library for dates.')) assert.ok(d.imports.includes('moment'));
+});

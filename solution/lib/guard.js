@@ -44,7 +44,7 @@ const COMMON = new Set(['any', 'all', 'raw', 'ui', 'core', 'common', 'shared', '
   'private', 'public', 'static', 'dynamic', 'random', 'relative', 'absolute', 'nested', 'deep', 'single', 'multiple', 'extra', 'other']);
 const junkWord = (w) => COMMON.has(String(w).toLowerCase()) || /[a-z][A-Z]/.test(w);
 // "use raw SQL", "use plain fetch": a bare word followed by another word is an adjective, not a package name.
-const FOLLOW_OK = new Set([...STOPW, 'directly', 'instead', 'anywhere', 'anymore', 'ever', 'from', 'outside', 'inside', 'as', 'yet', 'either',
+const FOLLOW_OK = new Set([...STOPW, 'library', 'package', 'module', 'lib', 'sdk', 'gem', 'crate', 'client', 'directly', 'instead', 'anywhere', 'anymore', 'ever', 'from', 'outside', 'inside', 'as', 'yet', 'either',
   'too', 'so', 'which', 'since', 'if', 'when', 'nor', 'but', 'then', 'please', 'any', 'nowhere', 'here', 'there', 'over', 'unless']);
 function modifies(text, end) {
   const n = /^[ \t]+([A-Za-z][\w-]*)/.exec(text.slice(end));
@@ -136,11 +136,35 @@ const firstClause = (raw) => String(raw).split(/;|\s[—–-]\s|,?\s+because\b|,
 
 // Matchers a line's own words imply. own: the line is the person's own (unmarked), so only an explicit,
 // unqualified object counts: no pronoun fallback ("edit them"), no qualifier.
-function deriveAll(text, dir, { own = false } = {}) {
+// A qualifier counts for its own sentence only: "Never edit generated/ by hand. The generator runs in CI." keeps the ban.
+// When no sentence is qualified the whole text is read at once (a pronoun may point to the sentence before).
+function qualified(raw, own) {
+  return CONDITIONAL.test(raw) || (QUALIFIED.test(firstClause(raw)) && (own || KEPT_QUALIFIED.test(firstClause(raw))));
+}
+function sentences(raw) {
+  const masked = mask(raw), out = [];
+  let from = 0;
+  for (const m of masked.matchAll(/[.!?]\s+(?=[A-Z`*])/g)) { out.push(raw.slice(from, m.index + 1)); from = m.index + m[0].length; }
+  out.push(raw.slice(from));
+  return out.filter((x) => x.trim());
+}
+function deriveAll(text, dir, opts = {}) {
+  const raw = String(text || '');
+  const parts = sentences(raw);
+  // Only for the plugin's own kept lines: a person's prose paragraph read sentence by sentence yields mostly names.
+  if (opts.own || parts.length < 2 || !parts.some((x) => qualified(x, opts.own))) return deriveOne(raw, dir, opts);
+  const out = { bash: [], paths: [], imports: [], code: [] };
+  for (const x of parts) {
+    if (qualified(x, opts.own)) continue;
+    const d = deriveOne(x, dir, opts);
+    for (const k of Object.keys(out)) for (const v of d[k]) if (!out[k].some((y) => JSON.stringify(y) === JSON.stringify(v))) out[k].push(v);
+  }
+  return out;
+}
+function deriveOne(text, dir, { own = false } = {}) {
   const raw = String(text || '');
   const none = { bash: [], paths: [], imports: [], code: [] };
-  if (CONDITIONAL.test(raw)) return none;
-  if (QUALIFIED.test(firstClause(raw)) && (own || KEPT_QUALIFIED.test(firstClause(raw)))) return none;
+  if (qualified(raw, own)) return none;
   const masked = mask(raw);
   const bash = [], paths = [], imports = [], code = [];
   const add = (list, v) => { const k = JSON.stringify(v); if (v && v.length && !list.some((x) => JSON.stringify(x) === k)) list.push(v); };
@@ -152,13 +176,19 @@ function deriveAll(text, dir, { own = false } = {}) {
     const clause = raw.slice(start, end);
     const pathy = !/\s/.test(span) && !SCOPED.test(span) && (span.includes('/') || /[*?]/.test(span) || (FILE_NAME.test(span) && fileBan(masked, m.index, m[0].length)));
     // a package or a code token named in a ban: checked against the code an edit adds (imports / calls only)
+    // A single backticked word is a package only right after an import/use cue, a command only if it is a known CLI
+    // or right after a run cue ("never run `x`"); otherwise it is a name in prose (`kind`, `run_id`, `SELECT`).
+    const lead = masked.slice(start, m.index).replace(/(?:`x*`\s*(?:,|or|and|nor)\s*)+$/, '');
+    const single = !/\s/.test(span);
+    const importCue = /\b(?:import|imports|importing|require|requires|use|using|add|adding|install|installing|depend on|pull in|instead of|rather than|never|no|not|avoid|avoiding)\s+(?:the\s+|from\s+|any\s+)?$/i.test(lead);
+    const runCue = /\b(?:run|runs|running|execute|executing|invoke|invoking|call|calling|use|using|type)\s+(?:the\s+)?$/i.test(lead);
     if (!pathy && !EDIT_CUE.test(clause.replace(/`[^`]*`/g, ''))) {
-      if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, ''))) add(imports, span);
+      if (C.isPkgName(span) && !CLI.has(span) && !RUN_ONLY.test(clause.replace(/`[^`]*`/g, '')) && (!single || importCue)) add(imports, span);
       if (C.isCodeToken(span)) add(code, span);
     }
     if (pathy && EDIT_CUE.test(clause)) add(paths, toGlob(dir, span));
     else if (pathy && RUN_CUE.test(clause)) add(bash, words(span));
-    else if (!pathy && looksLikeCommand(span)) add(bash, words(span));
+    else if (!pathy && looksLikeCommand(span) && (!single || CLI.has(span) || runCue)) add(bash, words(span));
   }
   // bare CLI names ("pnpm, never npm") and bare paths ("never edit generated/ by hand"), outside backticks
   const plain = masked.replace(/`x*`/g, (x) => ' '.repeat(x.length)); // same length: indexes stay valid
@@ -179,6 +209,9 @@ function deriveAll(text, dir, { own = false } = {}) {
     const w = m[1].replace(/[.,;:]+$/, '');
     const at = m.index;
     if (STOPW.has(w.toLowerCase()) || BARE_SKIP.test(w) || junkWord(w) || modifies(hashed, m.index + m[0].length)) continue;
+    // "the requester's access", "add the cadence, access, or cap rules": a noun, unless "the x library/package"
+    const rest = hashed.slice(m.index + m[0].length);
+    if (/^'s\b/.test(rest) || (/\bthe\s+\S+$/i.test(m[0]) && !/^\s+(?:library|package|module|lib|sdk|gem|crate|client)\b/i.test(rest))) continue;
     if (C.isPkgName(w) && !CLI.has(w) && isNegative(masked, raw, at)) add(imports, w);
   }
   // kept lines only: "use date-fns instead of moment", "…, never moment" (only ever matched against import specifiers)
