@@ -69,6 +69,41 @@ function family(cmd, dir) {
   }
   return checked(dir, fam);
 }
+// Variables set in front of the main command (`A=1 cmd`, `env A=1 cmd`, an earlier `export A=1`): [[name, value]].
+const ASSIGN = /^([A-Za-z_][A-Za-z0-9_]*)=(.*)$/s;
+function envOf(cmd) {
+  const main = mainSegment(cmd);
+  if (!main) return [];
+  const want = JSON.stringify(main.words);
+  const exported = [];
+  let raw = [];
+  let found = null;
+  const flush = () => {
+    if (!raw.length || found) { raw = []; return; }
+    const w = raw;
+    raw = [];
+    if (w[0] === 'export') { for (const x of w.slice(1)) { const m = ASSIGN.exec(x); if (m) exported.push([m[1], m[2]]); } return; }
+    const own = [];
+    for (let i = 0; i < w.length; i++) {
+      const m = ASSIGN.exec(w[i]);
+      if (m) { own.push([m[1], m[2]]); continue; }
+      if (w[i] === 'env') { while (i + 1 < w.length && /^-/.test(w[i + 1])) i++; continue; }
+      break;
+    }
+    if (JSON.stringify(SW.unwrap(w)) === want) found = [...exported, ...own];
+  };
+  for (const t of SW.tokenize(cmd)) { if (t.op) flush(); else if (!t.redir) raw.push(t.w); }
+  flush();
+  const seen = new Map();
+  for (const [n, v] of found || []) seen.set(n, v);
+  return [...seen];
+}
+function cmdKey(cmd) {
+  const m = mainSegment(cmd);
+  return m ? crypto.createHash('sha1').update(JSON.stringify(m.words)).digest('hex').slice(0, 10) : null;
+}
+const SECRET_NAME = /pass|pwd|secret|token|key|cred|auth|cookie|session/i;
+
 function checked(dir, fam) { return findSecrets(fam, { projectDir: dir }).length ? null : fam; }
 
 function canon(fam) {
@@ -176,7 +211,7 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
   const now = Date.now();
   journal(dir, st, { at: new Date(now).toISOString(), family: fam, purpose: pur, class: cls, session: s });
   st.fails = (Array.isArray(st.fails) ? st.fails : []).filter((f) => now - f.at < 2 * 60 * 60 * 1000).slice(-9);
-  st.fails.push({ fam, pur, cls, at: now, s });
+  st.fails.push({ fam, pur, cls, at: now, s, key: cmdKey(command), env: envOf(command).map((e) => e[0]) });
   st.famSessions = st.famSessions && typeof st.famSessions === 'object' ? st.famSessions : {};
   const seen = new Set(st.famSessions[fam] || []);
   seen.add(s);
@@ -199,8 +234,11 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
 function noteSuccess(dir, st, { command }) {
   const pur = purpose(command);
   const fam = family(command, dir);
-  if (!pur || !fam || !Array.isArray(st.fails)) return null;
+  if (!fam || !Array.isArray(st.fails)) return null;
   const now = Date.now();
+  const envLesson = envPair(dir, st, command, fam, now);
+  if (envLesson) return envLesson;
+  if (!pur) return null;
   const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);
   if (!f) return null;
   f.paired = true;
@@ -213,14 +251,41 @@ function noteSuccess(dir, st, { command }) {
     `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.`;
 }
 
+// The same command failed a moment ago and now works with a variable set in front of it: keep how to run it.
+// No matcher: the bare command and the right form are the same command to a prefix matcher.
+function envPair(dir, st, command, fam, now) {
+  const env = envOf(command);
+  if (!env.length) return null;
+  const key = cmdKey(command);
+  const f = [...st.fails].reverse().find((x) => !x.paired && x.key && x.key === key && now - x.at < 30 * 60 * 1000 && env.some(([n]) => !(x.env || []).includes(n)));
+  if (!f) return null;
+  f.paired = true;
+  const added = env.filter(([n]) => !(f.env || []).includes(n));
+  const withheld = [];
+  const pairs = env.map(([n, v]) => {
+    if (SECRET_NAME.test(n) || findSecrets(`${n}=${v}`, { projectDir: dir }).length || findSecrets(v, { projectDir: dir }).length) { withheld.push(n); return `${n}=<value>`; }
+    return /^[\w@%+=:,./-]*$/.test(v) ? `${n}=${v}` : `${n}='${sq(v)}'`;
+  }).join(' ');
+  const words = mainSegment(command).words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `"${sq(w).replace(/"/g, '')}"`)).join(' ');
+  let shown = `${pairs} ${words}`;
+  if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) shown = `${pairs} ${fam} …`;
+  const names = added.map(([n]) => n).join(', ');
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true };
+  return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with ${names} set: \`${sq(shown)}\`. Keep how to run it here so nobody hits ` +
+    `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
+    `--because '<why it fails without ${sq(names)}, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
+    ` (or nsit edit <ref> with the same --role if a line already covers it).` +
+    (withheld.length ? ` Never write the value of ${withheld.join(', ')}: name the variable and where its value comes from.` : '');
+}
+
 // After Claude kept something while a lesson is pending: does a kept line now catch the failing form? Once.
 function lessonCheck(dir, st) {
   const p = st.pending;
-  if (!p || p.kind !== 'lesson' || !p.fam || p.checked) return null;
+  if (!p || p.kind !== 'lesson' || !p.fam || p.checked || p.noGuard) return null;
   p.checked = true;
   if (guarded(dir, p.fam)) return null;
   return P + `the line you kept does not catch \`${sq(p.fam)}\` before it runs again. Add the matcher: nsit edit <ref of that line> ` +
     `--rule '…' --because '…' --situation '…' --blocks '${sq(p.fam)}' (same wording, plus --blocks).`;
 }
 
-module.exports = { lessonCheck, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+module.exports = { lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
