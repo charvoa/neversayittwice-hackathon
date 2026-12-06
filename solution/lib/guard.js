@@ -268,6 +268,19 @@ function keyOf(entry) {
   return 'h:' + crypto.createHash('sha1').update(lines.visible(entry.text).replace(/\s+/g, ' ')).digest('hex').slice(0, 6);
 }
 
+// The person's own line that bans an exact command it writes in backticks ("Never run `terraform apply`"): no prose
+// to misread, so it is refused at the first attempt like a hard kept rule (holdout2 H2-06). Unqualified only: a
+// qualified ban gives no matcher at all.
+const OWN_BAN = /\b(?:never|do not|don'?t|must not|mustn'?t)\b/i;
+// A program name, not code: `time.Sleep`, `typeof window`, `print`, `from x import y` are code a line bans.
+const CODE_WORD = /^(?:typeof|instanceof|from|import|require|print|println|printf|console|new|await|return|def|class|function|let|const|var|self|this)$/;
+const PROGRAM = (w) => /^[a-z][a-z0-9_+-]*$/.test(w) && !CODE_WORD.test(w);
+function exactOwn(rule, bash) {
+  if (!bash.length || !OWN_BAN.test(firstClause(rule)) || !bash.every((b) => PROGRAM(b[0]))) return false;
+  const spans = [...String(rule).matchAll(/`([^`]+)`/g)].map((x) => (SW.segments(x[1])[0] || { words: [] }).words.map((w) => path.basename(w)));
+  return bash.every((b) => spans.some((w) => w.length >= b.length && b.every((x, i) => w[i] === x)));
+}
+
 function matchersOf(entry, dir) {
   const { p, rule } = ruleText(entry);
   const d = deriveAll(rule, dir, { own: !entry.id });
@@ -278,7 +291,8 @@ function matchersOf(entry, dir) {
     for (const x of explicit.imports || []) if (!d.imports.includes(x)) d.imports.push(x);
     for (const x of explicit.code || []) if (!d.code.includes(x)) d.code.push(x);
   }
-  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), key: keyOf(entry), rule, p, entry };
+  const exact = !entry.id && exactOwn(rule, d.bash);
+  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), exact, key: keyOf(entry), rule, p, entry };
 }
 
 // Exceptions (audit D-4): "You may edit `generated/overrides.ts`", "`x/y.ts` can be edited". Globs a positive
@@ -492,7 +506,7 @@ function quoteRule(m) {
 function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }
 
 function denyText(m, n, what, dir) {
-  const why = m.hard && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
+  const why = (m.hard || m.exact) && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
   return P + `refused: ${what} breaks a project rule (${why}): ${quoteRule(m)}${provenance(m)}. ` +
     `Instead: ${alternative(m, dir)}. Do not try another way around it. ` +
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
@@ -626,7 +640,7 @@ function check(dir, st, input) {
     st.ownAt[m.key] = now;
     for (const k of Object.keys(st.ownAt)) if (!st.breaks || !(k in st.breaks)) { if (k !== m.key) delete st.ownAt[k]; }
     const n = bump(st, m.key);
-    if (n >= 2) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
+    if (n >= 2 || (m.exact && tool === 'Bash')) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir) } };
   }
   const n = bump(st, m.key);

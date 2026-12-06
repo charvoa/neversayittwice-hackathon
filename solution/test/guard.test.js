@@ -130,7 +130,12 @@ test('a soft rule: reminder at the first break, deny at the second', () => {
 });
 
 test("the project's own never-lines get matchers automatically: a reminder, then a refusal", () => {
-  const dir = project(OWN);
+  // holdout2 H2-06 (approved expectation change): an exact command in backticks is refused at the first attempt
+  const exact = bash(project(OWN), 'docker compose down -v');
+  assert.equal(decision(exact), 'deny');
+  assert.match(exact.hookSpecificOutput.permissionDecisionReason, /CLAUDE\.md:3/);
+  // the same ban in plain prose: a reminder first, refused on the next break
+  const dir = project('# app\n\n- Do not run docker compose down -v here.\n- Run unit tests with `npm run test:unit`.\n');
   const first = bash(dir, 'docker compose down -v');
   assert.equal(decision(first), undefined);
   assert.match(context(first), /CLAUDE\.md:3/);

@@ -68,9 +68,10 @@ test('the project\'s own "never" lines: a reminder first, refused on the next br
   const why = e2.hookSpecificOutput.permissionDecisionReason;
   assert.match(why, /CLAUDE\.md:3/);
   assert.match(why, /\/never-say-it-twice:allow h:[0-9a-f]+ once/);
+  // holdout2 H2-06 (approved expectation change): an exact command in backticks is refused at the first attempt
   const b1 = bash(dir, 'npx prisma migrate reset --force');
-  assert.equal(decision(b1), undefined, 'each rule has its own count');
-  assert.equal(decision(bash(dir, 'npx prisma migrate reset --force')), 'deny');
+  assert.equal(decision(b1), 'deny', 'an exact command in backticks: refused at once');
+  assert.match(b1.hookSpecificOutput.permissionDecisionReason, /first attempt/);
   const other = hookIn(dir, 'PreToolUse', { session_id: 's2', tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'generated/client.ts'), old_string: 'a', new_string: 'b' } });
   assert.equal(decision(other), 'deny', 'another session: still refused');
 });

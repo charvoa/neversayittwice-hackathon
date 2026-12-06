@@ -24,7 +24,8 @@ const anchors = require(path.join(PLUGIN, 'lib', 'anchors.js'));
 // The project's own test and lint commands, and a ban its instructions state, where there is one.
 const PROJECTS = {
   posthog: { tests: ['pytest posthog/api/test/test_user.py -x', 'pnpm --filter=@posthog/frontend test', 'hogli test'], ext: /^posthog\/.*\.py$/,
-    ban: { cmd: 'gh pr merge 123 --squash', from: 'CLAUDE.md' } },
+    // "Never run `gh pr merge` …": an exact command in backticks, refused at the first attempt (holdout2 H2-06)
+    ban: { cmd: 'gh pr merge 123 --squash', from: 'CLAUDE.md', exact: true } },
   'pydantic-ai': { tests: ['uv run pytest tests/test_agent.py -x', 'make lint', 'make typecheck'], ext: /^pydantic_ai_slim\/.*\.py$/ },
   coder: { tests: ['go test ./coderd/... -run TestUser', 'make lint', 'make gen'], ext: /^coderd\/.*\.go$/ },
   turso: { tests: ['cargo test -p turso_core', 'cargo clippy --workspace', 'make test'], ext: /^core\/.*\.rs$/ },
@@ -107,11 +108,14 @@ function check(name) {
     if (r.ms > 1500) fails.push(`PreToolUse ${tool} took ${Math.round(r.ms)} ms`);
   }
 
-  // The project's own ban: reminded first, refused on the repeat.
+  // The project's own ban: an exact command in backticks is refused at the first attempt; a ban in prose is
+  // reminded first and refused on the repeat. Either way the reason names the file the line is in.
   if (cfg.ban) {
     const a = pre(dir, data, 'Bash', { command: cfg.ban.cmd }, 'ban');
     const b = pre(dir, data, 'Bash', { command: cfg.ban.cmd }, 'ban');
-    if (a.deny || !a.said.includes(cfg.ban.from)) fails.push(`ban ${cfg.ban.cmd}: expected a reminder from ${cfg.ban.from} first, got ${a.deny ? 'a refusal' : JSON.stringify(a.said.slice(0, 120))}`);
+    if (cfg.ban.exact) {
+      if (!a.deny || !a.said.includes(cfg.ban.from)) fails.push(`ban ${cfg.ban.cmd}: expected a refusal citing ${cfg.ban.from} at the first attempt, got ${a.deny ? 'a refusal without it' : JSON.stringify(a.said.slice(0, 120))}`);
+    } else if (a.deny || !a.said.includes(cfg.ban.from)) fails.push(`ban ${cfg.ban.cmd}: expected a reminder from ${cfg.ban.from} first, got ${a.deny ? 'a refusal' : JSON.stringify(a.said.slice(0, 120))}`);
     if (!b.deny) fails.push(`ban ${cfg.ban.cmd}: the repeat was not refused`);
   }
 
