@@ -340,6 +340,19 @@ function notePrep(dir, st, command, now) {
 function noteEdit(dir) {
   try { const st = state.load(dir); st.lastEdit = Date.now(); state.save(dir, st); } catch { /* a cache */ }
 }
+// A kept or instruction line already names this step and this command ("Run `.tools/sqlc generate` before `go test
+// ./...`"): the lesson is kept, never ask for it again (session 22, holdout3 H3-07 Haiku #2). The step is compared by
+// its tool name (path dropped) and its first argument, the command by its family words.
+function preKept(dir, pre, fam) {
+  const w = String(pre).split(/\s+/).filter(Boolean);
+  if (!w.length) return false;
+  const step = [base(w[0]), ...w.slice(1, 2)].join(' ').toLowerCase();
+  const target = String(fam).toLowerCase();
+  const norm = (t) => String(t).toLowerCase().replace(/(?:[\w.-]*\/)+([\w.-]+)/g, '$1'); // `.tools/sqlc` -> `sqlc`
+  try {
+    return require('./store').entries(dir).some((e) => { const t = norm(e.text); return t.includes(step) && t.includes(target); });
+  } catch { return false; }
+}
 function prePair(dir, st, command, now) {
   if (!Array.isArray(st.fails)) return null;
   const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])));
@@ -355,7 +368,7 @@ function prePair(dir, st, command, now) {
     if (!pre) continue;
     f.paired = true;
     const dkey = 'pre:' + canon(f.fam);
-    if (declined(st, dkey)) return null;
+    if (declined(st, dkey) || preKept(dir, pre, f.fam)) return null;
     st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey };
     return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
       `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
