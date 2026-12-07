@@ -16,9 +16,18 @@ function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
 }
 
-function markRecorded(dir) {
+// cmd: the nsit call (none for a direct edit of CLAUDE.md). The plugin's own fixes (a stale line, a build step) do not
+// keep what the person said or what a failure taught; a lesson is kept by its role or by naming the failing command
+// (session 21: a stale fix run after a lesson ask silenced the Stop safety net, Py on Haiku, Py and J4a strict).
+function keepsPending(p, cmd) {
+  if (cmd == null) return true;
+  if (/--role[ =]['"]?Claude, from (?:the git history|a build step)/.test(cmd)) return false;
+  if (p.kind !== 'lesson') return true;
+  return /after a failed command/.test(cmd) || (!!p.fam && cmd.toLowerCase().includes(String(p.fam).toLowerCase()));
+}
+function markRecorded(dir, cmd = null) {
   const st = state.load(dir);
-  if (st.pending) { st.pending.recorded = true; state.save(dir, st); }
+  if (st.pending && keepsPending(st.pending, cmd)) { st.pending.recorded = true; state.save(dir, st); }
 }
 
 function recheck(dir) {
@@ -62,7 +71,7 @@ module.exports = function postToolUse(input, { dir }) {
       let backed = null;
       try { backed = /\bnsit\s+(remember|edit)\b/.test(cmd) ? backing.offers(dir, st, 2) : null; } catch { backed = null; }
       state.save(dir, st);
-      markRecorded(dir);
+      markRecorded(dir, cmd);
       const r = recheck(dir);
       const all = [lesson, r && r.hookSpecificOutput.additionalContext, backed].filter(Boolean);
       return all.length ? ctx(all.join('\n')) : null;
