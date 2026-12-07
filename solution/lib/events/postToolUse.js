@@ -80,6 +80,8 @@ module.exports = function postToolUse(input, { dir }) {
     state.save(dir, st);
     return parts.length ? ctx(parts.join('\n\n')) : null;
   }
+  // A code edit after a failure: the fix was in the code, not a step run before the command (failures.prePair).
+  if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && !/(^|\/)(CLAUDE(\.local)?\.md|\.claude\/.*\.md)$/.test(String(ti.file_path || ''))) failures.noteEdit(dir);
   if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && /(^|\/)CLAUDE(\.local)?\.md$/.test(String(ti.file_path || ''))) {
     markRecorded(dir);
     return recheck(dir);

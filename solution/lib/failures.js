@@ -28,6 +28,7 @@ const RULES = [
   ['missing dependency', /Cannot find module|Module not found|ERR_MODULE_NOT_FOUND|No module named|ModuleNotFoundError|Cannot find package|could not resolve dependency/i],
   ['type error', /error TS\d+|Type error:|mypy: error|error\[E\d+\]/i],
   ['syntax error', /SyntaxError|Parse error|unexpected token/i],
+  ['build error', /\[build failed\]|^\S+\.go:\d+:\d+: |\bundefined: \S|cannot find symbol|could not compile|[Cc]ompilation (?:failed|error)|unresolved reference|uninitialized constant/m],
   ['test failure', /\b[1-9]\d* (failing|failed)\b|# fail [1-9]|^\s*FAIL\b|AssertionError|Tests?:\s+\d+ failed|✖ failing tests/im],
   ['network', /ENOTFOUND|ECONNREFUSED|ETIMEDOUT|EAI_AGAIN|getaddrinfo|Could not resolve host|network is unreachable/i],
   ['permission denied', /EACCES|EPERM|Permission denied|Operation not permitted/i],
@@ -39,7 +40,7 @@ const CLASSES = RULES.map((r) => r[0]).concat(['failed']);
 // as opposed to the code being wrong (a failing test is fixed in the code, not by another command).
 const FORM = new Set(['wrong package manager', 'missing script', 'command not found', 'missing dependency', 'permission denied', 'failed']);
 
-const MARKERS = /BUILD FAILURE|BUILD FAILED|FAILURE: Build failed|^\[ERROR\]|npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
+const MARKERS = /\[build failed\]|could not compile|cannot find symbol|BUILD FAILURE|BUILD FAILED|FAILURE: Build failed|^\[ERROR\]|npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
 
 function base(w) { return path.basename(String(w || '')); }
 const WORD = /^[a-z][\w:.+-]{0,30}$/i;
@@ -267,8 +268,14 @@ function declined(st, key) { return Array.isArray(st.declined) && st.declined.in
 function noteSuccess(dir, st, { command }) {
   const pur = purpose(command);
   const fam = family(command, dir);
-  if (!fam || !Array.isArray(st.fails)) return null;
+  if (!fam) return null;
   const now = Date.now();
+  const preLesson = prePair(dir, st, command, now);
+  if (preLesson) return preLesson;
+  notePrep(dir, st, command, now);
+  // A shell write that is not itself a prep step (`sed -i`, `> file`) is an edit too.
+  try { if (SW.writeTargets(command).length && !SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0]))).every(prepLike)) st.lastEdit = now; } catch { /* unparsable: ignore */ }
+  if (!Array.isArray(st.fails)) return null;
   const envLesson = envPair(dir, st, command, fam, now);
   if (envLesson) return envLesson;
   const argLesson = argPair(dir, st, command, fam, now);
@@ -284,6 +291,62 @@ function noteSuccess(dir, st, { command }) {
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
     `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(f.fam)}' ` +
     `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.` + LESSON_SCOPE;
+}
+
+// --- prerequisite lessons (holdout3 H3-07) -------------------------------------------------------------------
+// A command failed because a generate/build/install step had not run, and worked once that step ran first, in the same
+// chain (`sqlc generate && go test ./...`) or as its own command in between. The lesson is "run X before Y"; Y is the
+// right command, so no matcher. Only for failures that say something is missing (not a failing assertion), and never
+// when a file was edited after the failure (then the fix was in the code).
+const PRE_CLASSES = new Set(['build error', 'missing dependency', 'type error', 'command not found', 'failed']);
+const CODEGEN = new Set(['sqlc', 'protoc', 'buf', 'swiftgen', 'wire', 'mockgen', 'prisma', 'flatc', 'thrift', 'ent', 'oapi-codegen', 'openapi-generator', 'graphql-codegen', 'xcodegen', 'tuist', 'bindgen', 'cbindgen']);
+const PREP_WORD = /^(?:gen|generate|codegen|build|install|bootstrap|compile|sync|prepare|setup|i|ci)$|:(?:build|gen|generate|compile|setup)$/;
+function segText(seg) { return seg.words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${String(w).replace(/'/g, '')}'`)).join(' '); }
+function prepLike(seg) {
+  const w = seg.words;
+  if (!w.length || SKIP.has(base(w[0])) || LOOK.has(base(w[0])) || LOOKUP.has(base(w[0])) || base(w[0]) === 'git') return false;
+  if (CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || '')))) return true;
+  const p = segPurpose(seg);
+  if (p === 'generate' || p === 'install' || p === 'build') return true;
+  return w.slice(1).some((x) => PREP_WORD.test(x));
+}
+function shownPrep(dir, seg) {
+  const t = segText(seg);
+  return t.length > 80 || findSecrets(t, { projectDir: dir }).length ? null : t;
+}
+// A success that is only a prep step, kept for a moment: a later success of the failed command can pair with it.
+function notePrep(dir, st, command, now) {
+  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])));
+  if (!segs.length || !segs.every(prepLike)) return;
+  const shown = shownPrep(dir, segs[0]);
+  if (shown) st.prep = { cmd: shown, at: now };
+}
+function noteEdit(dir) {
+  try { const st = state.load(dir); st.lastEdit = Date.now(); state.save(dir, st); } catch { /* a cache */ }
+}
+function prePair(dir, st, command, now) {
+  if (!Array.isArray(st.fails)) return null;
+  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])));
+  for (const f of [...st.fails].reverse()) {
+    if (f.paired || now - f.at >= 30 * 60 * 1000 || !PRE_CLASSES.has(/^exit /.test(f.cls) ? 'failed' : f.cls)) continue;
+    if ((st.lastEdit || 0) >= f.at) continue;
+    const i = segs.findIndex((g) => canon(family(segText(g), dir) || '') === canon(f.fam));
+    if (i < 0) continue;
+    let pre = null;
+    const before = segs.slice(0, i).filter(prepLike);
+    if (before.length) pre = shownPrep(dir, before[0]);
+    else if (st.prep && st.prep.at >= f.at && now - st.prep.at < 30 * 60 * 1000) pre = st.prep.cmd;
+    if (!pre) continue;
+    f.paired = true;
+    const dkey = 'pre:' + canon(f.fam);
+    if (declined(st, dkey)) return null;
+    st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey };
+    return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
+      `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
+      `--because '<why ${sq(f.fam)} fails without it here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
+      ' (or nsit edit <ref> with the same --role if a line already covers it).' + LESSON_SCOPE;
+  }
+  return null;
 }
 
 // The same command failed a moment ago and now works with more arguments (`./mvnw test` -> `./mvnw test -pl
@@ -355,4 +418,4 @@ function lessonCheck(dir, st) {
     `--rule '…' --because '…' --situation '…' --blocks '${sq(p.fam)}' (same wording, plus --blocks).`;
 }
 
-module.exports = { lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+module.exports = { noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
