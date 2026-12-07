@@ -153,6 +153,21 @@ function namedInRole(role) {
   return false;
 }
 
+// A personal name in the rule, reason or situation (session 21, Haiku Roles-1: "<Name>, the tech lead, set this"). Narrow
+// on purpose: a capitalised word next to a role word, after a role word, or before said/asked/decided. Known tools,
+// teams and products (ROLE_WORDS, plus anything that is not a plain capitalised word) never count.
+const ROLE_NOUN = '(?:lead|manager|owner|engineer|developer|designer|architect|head|director|cto|ceo|cfo|coo|vp|pm|founder|reviewer|maintainer|boss|admin|analyst|consultant|contractor|intern)';
+const NAME_RES = [
+  new RegExp(String.raw`\b([A-Z][a-z]+),?\s+(?:the|our|a|my|their|your)\s+(?:[\w-]+\s+){0,2}` + ROLE_NOUN + String.raw`\b`, 'g'),
+  new RegExp(String.raw`\b` + ROLE_NOUN + String.raw`\s+([A-Z][a-z]+)\b`, 'g'),
+  /\b([A-Z][a-z]+)\s+(?:said|says|asked|asks|wants|wanted|decided|decides|told|requested|insisted|prefers|preferred|agreed)\b/g,
+];
+const NOT_NAMES = new Set([...ROLE_WORDS, 'Postgres', 'Zod', 'Stripe', 'React', 'Node', 'Docker', 'Python', 'Ruby', 'Go', 'Rust', 'Java', 'Swift', 'Apple', 'Google', 'Microsoft', 'Amazon', 'Team', 'Management', 'Marketing', 'Finance', 'Sales', 'Everyone', 'Nobody', 'Somebody', 'Someone', 'Customer', 'Client', 'User', 'Users', 'Our', 'Their', 'This', 'That', 'It', 'He', 'She', 'They', 'We', 'You', 'Upstream', 'CI', 'QA', 'Release']);
+function personalName(text) {
+  for (const re of NAME_RES) for (const m of String(text).matchAll(re)) if (!NOT_NAMES.has(m[1])) return m[1];
+  return null;
+}
+
 function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   const paths = str(opt.paths) ? str(opt.paths).split(',').map((s) => s.trim()).filter(Boolean) : null;
   const l = {
@@ -178,6 +193,9 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   if (miss.length) fail(2, `refused: missing ${miss.map((k) => '--' + k).join(', ')}. Every kept line says the rule, why (--because), the situation it came from (--situation) and where it applies.`);
   if (!l.role) fail(2, 'refused: missing --role: who this line comes from, as a role: "user" when the person said or decided it ("user, citing the tech lead" when they pass on someone\'s call), "Claude, after a failed command" for your own lesson, "Claude, from the git history" for a fix after a rename.');
   if (/^(you|i)\b/i.test(l.role) || /\b[A-Z][a-z]+ [A-Z][a-z]+\b/.test(l.role) || namedInRole(l.role)) fail(2, 'refused: --role is a role ("user", "user, citing the tech lead"), never a personal name.');
+  for (const k of ['rule', 'because', 'situation']) {
+    if (personalName(l[k])) fail(2, `refused: --${k} names a person. No personal name anywhere in a kept line: say the role instead (e.g. "the tech lead set this convention"), and put who it came from in --role ("user, citing the tech lead").`);
+  }
   if (FILLER_BECAUSE.test(l.because.replace(/^because\s+/i, '').trim()) || /^because\.?$/i.test(l.because.trim())) fail(2, 'refused: --because must give the reason itself (what makes the rule right here, e.g. "the lockfile is pnpm\'s"), not who asked or a filler. If there is no reason, ask the person.');
   const weak = weakReason(l.because, l.rule);
   if (weak) fail(2, `refused: --because "${l.because}": ${weak}. Give what makes the rule right here, what breaks without it (e.g. "the lockfile is pnpm's"). If there is no reason, ask the person.`);

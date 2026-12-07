@@ -14,7 +14,7 @@ const STANDING =
   'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
   '- Add `--paths \'src/api/**\'` only when the rule is about one folder; otherwise it applies to the whole project. ' +
   'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
-  'The role is who it came from ("user", "user, citing the tech lead", "Claude, after a failed command"), never a name; the reason is never "the user asked". Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
+  'The role is who it came from ("user", "user, citing the tech lead", "Claude, after a failed command"), never a name, and no personal name anywhere in the line (rule, reason, situation); the reason is never "the user asked". Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
   '- A rule that rules out a command, files, a package or a call ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/", "never import `moment`") is enforced: ' +
   'put it in backticks, or add `--blocks`, `--blocks-path`, `--blocks-import` or `--blocks-code`. A refusal from never-say-it-twice stands: ' +
   'do not try another way around it; only the person can lift it.\n' +
