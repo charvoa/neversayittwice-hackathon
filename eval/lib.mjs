@@ -57,8 +57,10 @@ export function claudeEnv() {
 // Run one claude -p session (or a --continue turn). Resolves with the parsed stream.
 // plugin: true (--plugin-dir solution/), false (ablation) or 'installed' (the copy installed in $CLAUDE_CONFIG_DIR, enabled per run dir).
 // env: extra variables for this session only (e.g. NSIT_TODAY to fake the date the plugin sees).
-export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000, env = {} }) {
+// model: passed to `claude --model` (haiku, sonnet, opus or a full id); unset = the account's default model.
+export function runClaude({ dir, prompt, cont = false, mode = 'acceptEdits', allowBash = true, plugin = true, logFile, timeoutMs = 360000, env = {}, model }) {
   const args = ['-p', '--setting-sources', 'project,local', '--output-format', 'stream-json', '--verbose', '--permission-mode', mode];
+  if (model) args.push('--model', model);
   if (plugin === true) args.push('--plugin-dir', PLUGIN);
   if (allowBash) args.push('--allowedTools', 'Bash');
   if (cont) args.push('--continue');
@@ -81,8 +83,9 @@ export function parseStream(out, code) {
   const events = [];
   for (const line of out.split('\n')) { if (!line.trim()) continue; try { events.push(JSON.parse(line)); } catch {} }
   const toolUses = [], toolResults = [];
-  let result = '';
+  let result = '', model = '';
   for (const e of events) {
+    if (e.type === 'system' && e.subtype === 'init' && e.model) model = e.model;
     if (e.type === 'assistant' && e.message && Array.isArray(e.message.content)) {
       for (const c of e.message.content) if (c.type === 'tool_use') toolUses.push({ name: c.name, input: c.input, id: c.id });
     }
@@ -94,7 +97,14 @@ export function parseStream(out, code) {
     }
     if (e.type === 'result') result = e.result || '';
   }
-  return { code, events, toolUses, toolResults, result, raw: out };
+  return { code, events, toolUses, toolResults, result, model, raw: out };
+}
+
+// --model for the runners: a short name or a full claude-* id; anything else is a typo, refused before a run starts.
+export function parseModel(v) {
+  if (v === undefined) return undefined;
+  if (/^(haiku|sonnet|opus)$/.test(v) || /^claude-[a-z0-9.-]+$/.test(v)) return v;
+  console.error(`--model ${v}: use haiku, sonnet, opus or a full claude-* id`); process.exit(2);
 }
 
 // Every file the plugin may keep in the project (what the grader reads).
