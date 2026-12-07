@@ -328,8 +328,11 @@ function shownPrep(dir, seg) {
   return t.length > 80 || /\$/.test(t) || findSecrets(t, { projectDir: dir }).length ? null : t;
 }
 // A success that is only a prep step, kept for a moment: a later success of the failed command can pair with it.
+// Read-only git (`git status`, `git diff`) next to a prep step is a look, not more work (holdout3 re-run, H3-07 #3).
+const GIT_LOOK = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files']);
+const gitLook = (w) => base(w[0]) === 'git' && GIT_LOOK.has(w.slice(1).find((x) => !/^-/.test(x)) || '');
 function notePrep(dir, st, command, now) {
-  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])));
+  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])) && !gitLook(g.words));
   if (!segs.length || !segs.every(prepLike)) return;
   const shown = shownPrep(dir, segs[0]);
   if (shown) st.prep = { cmd: shown, at: now };

@@ -138,3 +138,18 @@ test('A: the prerequisite ask says the lesson blocks nothing', () => {
   const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL], ['make gen && go test ./...', GO_OK]]);
   assert.match(ctx(o[1]), /blocks nothing/);
 });
+
+// H3-07 re-run on the last fixes (20261207T132450-holdout3, #3): `make gen 2>&1 | tail -20; git status --short; ls
+// internal/db` was not noted as a prep step because of the read-only `git status` in it, so no lesson was asked.
+test('A: read-only git and look-ups chained with the prep step still note it', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./... 2>&1 | tail -40', GO_FAIL], ['make gen 2>&1 | tail -20; git status --short; ls internal/db', 'go generate ./...\n'],
+    ['go test ./... 2>&1 | grep -v DATABASE_URL | tail -30; git status --short', GO_OK]]);
+  assert.match(ctx(o[2]), /`make gen`[^]*before[^]*`go test`/);
+});
+
+test('A: a git command that changes the tree is not a look-up', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL], ['make gen; git checkout -- internal/ledger/service.go', ''], ['go test ./...', GO_OK]]);
+  assert.doesNotMatch(ctx(o[2]), /failed here/);
+});
