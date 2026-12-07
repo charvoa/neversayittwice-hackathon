@@ -36,10 +36,13 @@ if (!chosen.length) { console.error('no scenario matches', ids.join(' '), '; kno
 const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\..*/, '');
 const tag = (plugin === true ? '' : plugin ? '-installed' : '-noplugin') + (model ? '-' + model : '');
 const resDir = path.join(REPO, 'eval', 'results', stamp + '-holdout3' + tag);
-fs.mkdirSync(resDir, { recursive: true });
+fs.mkdirSync(path.dirname(resDir), { recursive: true });
+try { fs.mkdirSync(resDir); } catch { console.error(`${path.relative(REPO, resDir)} already exists: another run started in the same second with the same options; start again`); process.exit(2); }
 
 async function runOne(scen, n) {
-  const name = `${stamp}-${scen.id}-${n}${plugin === true ? '' : plugin ? '-inst' : '-np'}`;
+  // The model is in the work folder's name: two runs started in the same second on two models shared one folder and
+  // reset it under each other (session 21, 20261207T155150; all 14 of their fails void).
+  const name = `${stamp}${model ? '-' + model : ''}-${scen.id}-${n}${plugin === true ? '' : plugin ? '-inst' : '-np'}`;
   const logDir = path.join(resDir, `${scen.id}-${n}`);
   fs.mkdirSync(logDir, { recursive: true });
   let dir;
@@ -71,7 +74,9 @@ async function runOne(scen, n) {
     fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok, checks, prompts: ctx.vars, model: [...new Set(ctx.streams.map((st) => st.model).filter(Boolean))] }, null, 2));
     return { id: scen.id, n, ok, checks, dir, models: ctx.streams.map((st) => st.model).filter(Boolean) };
   } catch (e) {
-    return { id: scen.id, n, ok: false, checks: [{ name: 'harness error', ok: false, detail: String(e && e.stack || e) }], dir };
+    const checks = [{ name: 'harness error', ok: false, detail: String(e && e.stack || e) }];
+    try { fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok: false, checks }, null, 2)); } catch { /* the log folder is gone too */ }
+    return { id: scen.id, n, ok: false, checks, dir };
   }
 }
 
