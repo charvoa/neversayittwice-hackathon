@@ -114,5 +114,5 @@ function main() {
   for (const r of rows.filter((x) => x.why || x.frozen !== x.corrected || /^H3-(?:12|08)/.test(x.run))) console.log(`| ${r.folder} | ${r.run} | ${r.void ? 'void' : r.frozen ? 'pass' : 'FAIL'} | ${r.void ? 'void' : r.corrected ? 'pass' : 'FAIL'} | ${r.why} |`);
   console.log('\n| Results folder | Frozen | With errata E1, E2 |\n|---|---|---|');
   for (const fo of [...new Set(counted.map((r) => r.folder))]) { const rs = counted.filter((r) => r.folder === fo); console.log(`| ${fo} | ${rs.filter((r) => r.frozen).length}/${rs.length} | ${rs.filter((r) => r.corrected).length}/${rs.length} |`); }
-  console.log(`\nAll runs read: ${counted.length} (void ${rows.length - counted.length}). Frozen checks: ${counted.filter((r) => r.frozen).length}/${counted.length} pass; with errata E1: ${counted.filter((r) => r.corrected).length}/${counted.length}.`);
+  console.log(`\nAll runs read: ${counted.length} (void ${rows.length - counted.length}). Frozen checks: ${counted.filter((r) => r.frozen).length}/${counted.length} pass; with errata E1, E2: ${counted.filter((r) => r.corrected).length}/${counted.length}.`);
 }
