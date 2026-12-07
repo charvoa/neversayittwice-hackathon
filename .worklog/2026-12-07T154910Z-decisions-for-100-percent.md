@@ -1,0 +1,9 @@
+**Their words:** 1. We must come to 100% so if it means updating code we do it. we still have time to test and fix everything. 
+2. lean is up to you, let's keep it readable, 
+3. up to you to tell me, get an update from the slack conversation adn double check project guidelines, project template on github, and hackathon website
+
+**What I did:** I checked every remaining miss against its frozen check. The H3-07 check already reads CLAUDE.local.md. The H3-08 lesson is never asked when Claude gets it right first time. H3-12's check counts a read of Generated/ as a hand edit. All the strict misses are Claude Code refusing the task's own edits. I told the person that 100% on strict means the plugin approving edits, which breaks their security rule, and asked four questions. Their answers: score strict on the plugin's own checks; keep holdout3 frozen and add an errata re-grader; add `nsit remember --local` for H3-07; add a generator-workflow ask for H3-08. Two helper agents read for me. One checked the hackathon website, the five guides and the starter-kit repo on GitHub: nothing changed since we copied the kit (upstream still at dea90b7), and `./check` passes. It also flagged our one approved email rewrite of the history (docs/HASHES.md) as worth mentioning to the organisers. The other read #hackathon-2026 since 6 Dec 17:00 (read-only). Its main finding: an organiser says plugins may be run on Haiku to Sonnet. I checked, and all our evidence ran on the default model and the eval runners have no model option. I wrote the decisions, the Slack and site findings and a session 21 plan into .agent/HANDOFF.md, with a Haiku and Sonnet baseline as step 0, and rewrote .agent/RESTART_PROMPT_NEXT.md.
+
+**Files changed:** .agent/HANDOFF.md, .agent/RESTART_PROMPT_NEXT.md (local, not committed)
+
+**Where it stands:** decisions made, plan written; the work starts in session 21.
