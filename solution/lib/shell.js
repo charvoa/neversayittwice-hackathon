@@ -114,8 +114,9 @@ const INSTR_TARGET = /(^|\/)CLAUDE(\.local)?\.md$|(^|\/)\.claude\/(rules|memory)
 function writesInstructionFile(cmd) {
   const s = String(cmd || '');
   if (!INSTR.test(s)) return false;
-  if (/(>|\btee\b|\bsed\s+-i|\bcp\b|\bmv\b|\bdd\b|\bperl\s+-[a-z]*i)/.test(s)) return true;
-  // interpreter one-liners, ln, rsync, install... (node -e "appendFileSync('CLAUDE.md', …)"); audit C-4
+  // The real write targets only (session 22, holdout3 H3-10: `cat .claude/memory/HISTORY.md … 2>/dev/null` was refused
+  // because any `>` counted). writeTargets reads redirects, tee, sed -i, cp, mv, dd, perl -i and interpreter one-liners
+  // (audit C-4); if it cannot read the command, it counts as a write.
   try { return require('./shellwrites').writeTargets(s).some((t) => INSTR_TARGET.test(t)); } catch { return true; }
 }
 
