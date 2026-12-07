@@ -6,13 +6,27 @@
 //                            since the rule's date), or deleted after we saw it (the recorded tip)
 //   released=<version|name>  package.json / pyproject version, a tag, or a CHANGELOG heading at or above it
 //   file_exists=<path> / file_absent=<path> / date_after=YYYY-MM-DD / commit_matches=<words>
+//   file_contains=<path>:<text> / file_lacks=<path>:<text>  the file (does not) contain the text, literally (holdout3 H3-03)
 const fs = require('node:fs');
 const path = require('node:path');
 const git = require('./git');
 const store = require('./store');
 const lines = require('./lines');
 
-const KINDS = ['branch_merged', 'released', 'file_exists', 'file_absent', 'date_after', 'commit_matches'];
+const KINDS = ['branch_merged', 'released', 'file_exists', 'file_absent', 'date_after', 'commit_matches', 'file_contains', 'file_lacks'];
+// Ends decided by reading files only: cheap enough to check right after an edit or a Bash command.
+const FILE_KINDS = ['file_exists', 'file_absent', 'file_contains', 'file_lacks'];
+
+// file_contains / file_lacks: "<path>:<text>". Spaces were stored as _, so _ in the text matches a space or an underscore.
+function fileText(value) {
+  const v = String(value || '');
+  const i = v.indexOf(':');
+  if (i <= 0) return null;
+  const file = v.slice(0, i), text = v.slice(i + 1);
+  if (!text) return null;
+  const re = new RegExp(text.split('_').map((x) => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(?:_|\\s+)'));
+  return { file, text: plain(text), re };
+}
 
 function parseSpec(spec) {
   const m = /^\s*([a-z_]+)\s*=\s*(.+?)\s*$/.exec(String(spec || ''));
@@ -34,6 +48,8 @@ function describe(ends) {
     case 'file_absent': return `${v} is removed`;
     case 'date_after': return `after ${v}`;
     case 'commit_matches': return `a commit mentions ${v}`;
+    case 'file_contains': { const f = fileText(ends.value); return f ? `${f.file} contains "${f.text}"` : `${v} matches`; }
+    case 'file_lacks': { const f = fileText(ends.value); return f ? `${f.file} no longer contains "${f.text}"` : `${v} changes`; }
     default: return `${ends.kind} ${v}`;
   }
 }
@@ -287,6 +303,16 @@ function evaluate(dir, ends, { since, memo: m } = {}) {
         const c = grepMain(dir, ends.value, since, defaultBranch(dir, m) || 'HEAD');
         return c ? { met: true, why: `commit ${c} mentions ${v}` } : { met: false, why: '' };
       }
+      case 'file_contains':
+      case 'file_lacks': {
+        const f = fileText(ends.value);
+        if (!f) return { met: null, why: 'no file and text' };
+        let t;
+        try { const full = path.join(dir, f.file); if (fs.statSync(full).size > 1024 * 1024) return { met: null, why: 'file too big' }; t = fs.readFileSync(full, 'utf8'); } catch { return { met: null, why: `${f.file} is missing` }; }
+        const has = f.re.test(t);
+        if (ends.kind === 'file_contains') return has ? { met: true, why: `${f.file} now contains "${f.text}"` } : { met: false, why: '' };
+        return has ? { met: false, why: '' } : { met: true, why: `${f.file} no longer contains "${f.text}"` };
+      }
       default: return { met: null, why: 'unknown kind' };
     }
   } catch {
@@ -316,6 +342,14 @@ function validate(dir, ends) {
     if (tip) out.tip = tip.slice(0, 10);
     return { ok: true, ends: out };
   }
+  if (ends.kind === 'file_contains' || ends.kind === 'file_lacks') {
+    const f = fileText(ends.value);
+    if (!f) return { ok: false, error: `refused: ${ends.kind} needs <path>:<text>, e.g. ${ends.kind}=pyproject.toml:>=3.9` };
+    const rel = path.normalize(f.file);
+    if (path.isAbsolute(rel) || rel.startsWith('..')) return { ok: false, error: 'refused: the file must be inside the project, as a path from its root.' };
+    if (/--|<!|-->/.test(ends.value)) return { ok: false, error: 'refused: the text cannot contain "--" (it would end the line\'s comment).' };
+    if (!fs.existsSync(path.join(dir, rel))) return { ok: false, error: `refused: ${f.file} does not exist, so the rule could never end. Use a path from the project root.` };
+  }
   if (ends.kind === 'commit_matches' && v.trim().split(/\s+/).length < 2) {
     return { ok: false, error: 'refused: commit_matches needs at least two words (e.g. commit_matches=audit_done), so an unrelated commit cannot end the rule.' };
   }
@@ -329,7 +363,7 @@ function validate(dir, ends) {
 
 // The end condition of a kept line, from its trailing comment (works for hand-edited lines too).
 function endsOf(text) {
-  const c = /<!--\s*m:[0-9a-z]+([^>]*)-->/i.exec(text);
+  const c = /<!--\s*m:[0-9a-z]+([\s\S]*?)-->/i.exec(text);
   if (!c) return null;
   const e = /\bends:([a-z_]+)=(\S+)/.exec(c[1]);
   if (!e) return null;
@@ -399,7 +433,7 @@ function depKey(ends, rs) {
 // cache: when given (an object kept between hooks), "not yet" answers are reused while their refs stand still.
 // budgetMs: the hooks with a 150 ms bar check git rules until the budget is spent (always at least one), and leave
 // the rest for the next sweep; ended.done tells whether every rule was checked.
-function sweep(dir, { asks, cache, budgetMs } = {}) {
+function sweep(dir, { asks, cache, budgetMs, kinds } = {}) {
   const ended = [];
   ended.done = true;
   const t0 = Date.now();
@@ -417,6 +451,8 @@ function sweep(dir, { asks, cache, budgetMs } = {}) {
     if (!e.id) continue;
     const ends = endsOf(e.text);
     if (!ends) continue;
+    ended.fileEnds = ended.fileEnds || FILE_KINDS.includes(ends.kind);
+    if (kinds && !kinds.includes(ends.kind)) continue;
     const p = lines.parse(e.text);
     const since = p && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : null;
     const key = `r:${ends.kind}=${ends.value}@${ends.tip || ''}@${since || ''}`;
@@ -451,4 +487,4 @@ function sweep(dir, { asks, cache, budgetMs } = {}) {
   return ended;
 }
 
-module.exports = { KINDS, parseSpec, describe, evaluate, validate, sweep, endsOf, parseVersion };
+module.exports = { KINDS, FILE_KINDS, parseSpec, describe, evaluate, validate, sweep, endsOf, parseVersion };

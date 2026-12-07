@@ -16,7 +16,8 @@ const USAGE = `usage:
   nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
   nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W] [--withhold]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
-              file_exists=<path> | file_absent=<path> | commit_matches=<words>; the plugin then retires it by itself
+              file_exists=<path> | file_absent=<path> | commit_matches=<words> |
+              file_contains=<path>:<text> | file_lacks=<path>:<text>; the plugin then retires it by itself
       --blocks "<command>" / --blocks-path "<glob>": a command or files the rule rules out; the plugin reminds, then refuses,
               before it happens again ("never run \`x\`" or "not \`y\`" in the rule is picked up by itself)
       --blocks-import "<package>" / --blocks-code "<name>": a package no code may import, or a call no code may add

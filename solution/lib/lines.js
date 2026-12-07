@@ -136,7 +136,7 @@ function parse(text) {
 }
 
 function idOf(text) {
-  const m = /<!--\s*m:([0-9a-z]+)[^>]*-->/i.exec(text);
+  const m = /<!--\s*m:([0-9a-z]+)[\s\S]*?-->/i.exec(text);
   return m ? m[1] : null;
 }
 

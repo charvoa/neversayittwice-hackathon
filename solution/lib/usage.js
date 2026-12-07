@@ -116,7 +116,7 @@ function sessionStart(dir, st, source) {
     const u = st.usage[e.id];
     if (!u) { st.usage[e.id] = { since: cur, n: 0 }; continue; }
     if (u.asked || cur - (u.last || u.since || cur) <= IDLE) continue;
-    if (/<!--[^>]*\bends:/.test(e.text)) continue;
+    if (/<!--(?:(?!-->)[\s\S])*\bends:/.test(e.text)) continue;
     if (!measurable(anchorsOf(dir, e))) continue;
     idle.push(e);
   }

@@ -35,8 +35,18 @@ function sweep(dir, st, { budgetMs } = {}) {
   if (!st.sweepCache || typeof st.sweepCache !== 'object' || Array.isArray(st.sweepCache)) st.sweepCache = {};
   const raw = conditions.sweep(dir, { asks, cache: st.sweepCache, budgetMs });
   st.sweepDone = raw.done !== false;
+  st.fileEnds = !!raw.fileEnds;
   const ended = raw.map(named);
   return [endedText(ended), askText(asks.map(named), st)].filter(Boolean).join('\n\n') || null;
+}
+
+// Right after an edit or a Bash command: only the ends decided by reading files (file_exists, file_contains, ...),
+// and only when the last full sweep saw one (or a rule with an end was kept since). No git, no cache.
+function sweepFiles(dir, st) {
+  if (st.fileEnds !== true) return null;
+  const ended = conditions.sweep(dir, { kinds: conditions.FILE_KINDS });
+  st.fileEnds = !!ended.fileEnds;
+  return ended.length ? endedText(ended.map((e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; })) : null;
 }
 
 // An unfinished sweep (budget spent) is due at once; a finished one waits SWEEP_TTL_MS.
@@ -72,4 +82,4 @@ function saidEnded(dir, prompt) {
 // The sweep budget inside hooks that must answer in 150 ms (Node start-up alone is ~50 ms).
 const HOOK_BUDGET_MS = 40;
 
-module.exports = { sweep, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS, HOOK_BUDGET_MS };
+module.exports = { sweep, sweepFiles, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS, HOOK_BUDGET_MS };

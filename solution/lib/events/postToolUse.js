@@ -56,6 +56,8 @@ module.exports = function postToolUse(input, { dir }) {
     if (/(^|[\s/])nsit\s+(remember|edit|forget|move)\b/.test(cmd)) {
       const st = state.load(dir);
       const lesson = failures.lessonCheck(dir, st);
+      // A rule kept with a file end: the post-edit check (expiry.sweepFiles) is on from now.
+      if (/--ends[ =]['"]?file_/.test(cmd)) st.fileEnds = true;
       let backed = null;
       try { backed = /\bnsit\s+(remember|edit)\b/.test(cmd) ? backing.offers(dir, st, 2) : null; } catch { backed = null; }
       state.save(dir, st);
@@ -68,6 +70,7 @@ module.exports = function postToolUse(input, { dir }) {
     const parts = [];
     const planted = shell.writesInstructionFile(cmd) ? plantedSecrets(dir) : null;
     if (planted) parts.push(planted);
+    try { const fe = expiry.sweepFiles(dir, st); if (fe) parts.push(fe); } catch { /* never block */ }
     if (expiry.GIT_RE.test(cmd)) {
       const ended = expiry.sweep(dir, st, { budgetMs: expiry.HOOK_BUDGET_MS });
       if (ended) parts.push(ended);
@@ -80,8 +83,14 @@ module.exports = function postToolUse(input, { dir }) {
     state.save(dir, st);
     return parts.length ? ctx(parts.join('\n\n')) : null;
   }
-  // A code edit after a failure: the fix was in the code, not a step run before the command (failures.prePair).
-  if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && !/(^|\/)(CLAUDE(\.local)?\.md|\.claude\/.*\.md)$/.test(String(ti.file_path || ''))) failures.noteEdit(dir);
+  // A code edit: after a failure, the fix was in the code, not a step run before the command (failures.prePair);
+  // and a rule whose end is a file's content may have ended.
+  if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && !/(^|\/)(CLAUDE(\.local)?\.md|\.claude\/.*\.md)$/.test(String(ti.file_path || ''))) {
+    let fe = null;
+    try { const st = state.load(dir); st.lastEdit = Date.now(); fe = expiry.sweepFiles(dir, st); state.save(dir, st); } catch { /* never block */ }
+    if (fe) return ctx(fe);
+    return null;
+  }
   if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && /(^|\/)CLAUDE(\.local)?\.md$/.test(String(ti.file_path || ''))) {
     markRecorded(dir);
     return recheck(dir);
