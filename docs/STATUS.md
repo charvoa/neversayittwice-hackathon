@@ -1,4 +1,4 @@
-# Status (hand-in, Sat 5 Dec 2026, updated after session 14)
+# Status (hand-in; final re-validation Mon 7 Dec 2026, session 19, on `26cb6ec`)
 
 ## Summary: what was proven
 
@@ -6,20 +6,28 @@ Every result below comes from a script that ran and whose output was read; run i
 
 | Claim | Evidence |
 |---|---|
-| The six jobs work end to end, repeatably | **27 scenarios: 80/81** in the full run `20261205T221557` (5 Dec, after the session 14 audit fixes): 26 scenarios 3/3, Py 2/3 (the lesson was kept; in session 2 Claude ran `python3 -m pytest --version` while exploring, which the check counts as the first attempt). Before the fixes: 81/81 (`20261205T101227`). Known weak checks, not changed: Py's "working way" check also matches unrelated text and J1a's `/type|team/` matches "TypeScript" (audit S-1, S-4), so a pass there is weaker evidence than elsewhere. |
+| The six jobs work end to end, repeatably | **27 scenarios: 80/81** in the final run `20261207T064435` (7 Dec, on `26cb6ec`): 26 scenarios 3/3, Py 2/3. The Py miss: the plugin asked for the lesson and Claude declined, citing the prompt's "without changing any file" (model behaviour; see session 19 below). Earlier full runs on 6 Dec: 80/81 (`20261206T175014`) and 79/81 (`20261206T183603`), all misses the same Py decline. Known weak checks, not changed: Py's "working way" check also matches unrelated text and J1a's `/type\|team/` matches "TypeScript" (audit S-1, S-4). |
 | It works on scenarios it was not tuned to | **Blind holdout** (`eval/holdout/`, 14 scenarios written by an agent that never read `solution/`, frozen at `af8d09a`, run once: `20261205T221027-holdout`): **raw 4/14**. Triage: 8 failed only because the harness counted any tool result mentioning "nsit" as a refusal and the sandbox path is `~/Developer/nsit-sandbox/` (fixed in `eval/lib.mjs`, `daa2e56`; no holdout file changed); re-scoring those checks from the saved streams gives **12/14**. H05 fails on check wording (the answer was right: dayjs is the choice, date-fns banned); H11 is a plugin miss: a lesson whose fix is an env-var prefix (`DB_HOST=localhost node scripts/db-check.mjs`) on a script with no known purpose is not learned. Target set before the run: ≥ 10/14. |
-| The plugin is what makes them pass | **Ablation 6/27** without the plugin (`20261205T222943-noplugin`, 1 run each): Mono, OneOff, Real, Secret and SecretOut are negative scenarios (nothing wrong kept, refused or "fixed") and pass when nothing is kept; J3 passed on the model alone this time (Py did on 5 Dec morning). Every check that needs something kept, retired or refused fails without it. |
-| It holds without pre-approved permissions | **Strict 17/27** (`20261205T103019`, default permission mode, nothing pre-approved): each of the 10 misses has Claude Code permission denials of Edit, Write or Bash, which nobody can grant in `-p`; the plugin refused once in them, the expected `moment` import in Content. |
-| It works on projects it was never built against | **`eval/unseen.mjs` 5/5** after every session 14 step (posthog, pydantic-ai, coder, turso, discourse clones; no model calls): 0 stale findings, 0 refusals on 13 normal calls each, 2 correct reminders. |
+| The plugin is what makes them pass | **Ablation 6/27** without the plugin (`20261206T180420-noplugin`, 1 run each, 6 Dec; the plugin is not loaded, so later plugin changes do not touch it): the passes are Mono, OneOff, Real, Secret and SecretOut, negative scenarios that pass when nothing is kept, refused or "fixed", and J1a, which the model passed alone this time. Every check that needs something kept, retired or refused fails without it. |
+| It holds without pre-approved permissions | **Strict 16/27** (`20261207T065735`, on `26cb6ec`, default permission mode, nothing pre-approved): each of the 11 misses has Claude Code permission denials (Edit, Write or Bash), which nobody can grant in `-p`. Earlier: 17/27 (`20261205T103019`), 16/27 (`20261206T184905`). |
+| It works on projects it was never built against | **`eval/unseen.mjs` 5/5** on `26cb6ec` and after every code commit of sessions 18-19 (posthog, pydantic-ai, coder, turso, discourse clones; no model calls; 21 calls each): 0 stale findings, 0 refusals of normal work, 2 correct reminders, and the posthog "Never run `gh pr merge`" line refused at the first attempt. |
 | Installs from the README and works installed | J1a 1/1 on a fresh clone and fresh config (`20261204T120000-installed`); the one-step `claude plugin install never-say-it-twice --marketplace <source> --scope local` checked on 5 Dec from a local clone in a throwaway config dir (from GitHub: after the push) ("Successfully installed … (scope: local)", `Status: ✔ enabled`). |
 | Never keeps a secret | Secret and SecretOut scenarios 3/3 (a password in chat, a bearer token in a command, a DSN in failing output: nothing in project files or plugin state); secret tests on every CLI field, history text and env-file values. |
-| Kept lines answer the graders' questions | Grader proxy (a model, harness only): 62/63 lines say why, where from and where they apply (`20261204T113351`). |
-| Fast and fails open | Every hook p95 under 100 ms through the shim on a plain project (SessionStart 103 ms), under 135 ms with 200 rules; bars 150 ms / 1.5 s (table below, 5 Dec 10:36Z). Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
-| Unit and contract tests | `node --test solution/test`: **406/406** (5 Dec, session 14). Flake campaign at load 3.6–5.6: 5 full runs, all green; the two timing tests fail only under load (seen once at load 15.5). |
+| Kept lines answer the graders' questions | **Grader proxy 117/119** on the final 27x3 (`20261207T064435-proxy`; a model, harness only; a reason it flags as circular counts as a **fail**): every line answers why, where from and where it applies. The 2 fails are the person's own reason in Long ("the lockfile is pnpm's"), called close to circular. The plugin's stale-fix reason is in 65 of the lines, all passing. Replaces the old 62/63 (4 Dec), which counted circular reasons as passes. |
+| Fast and fails open | On HEAD (`e31a2ef`, code of `26cb6ec`), 50 runs per hook through the shim (`node eval/perf.mjs --n 50`, 7 Dec 07:06Z): every hook p95 under 90 ms on a plain project (SessionStart 123 ms, bar 1.5 s); with 200 rules, 100 of them guards, every hook p95 under 140 ms (bar 150 ms) and SessionStart 152 ms. Table in "Performance (7 Dec)" below. Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
+| Unit and contract tests | `node --test solution/test`: **654/654** on HEAD (`e31a2ef`). Flake campaign (7 Dec): 5 full runs, 654/654 each, started at load ≤ 7.5, 1-minute load 6.0–9.6 during the runs. One earlier run that morning failed only the 150 ms timing test at load 21 (an antivirus scan). |
 
 Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
 
-**Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal, and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
+**Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal (except an unqualified ban on an exact command in backticks, refused at once), and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
+
+## Session 19 (6-7 Dec): final re-validation, three approved changes
+
+Code was frozen; each change below was approved by the person, written test-first, and named in its commit.
+
+- `2306d37` then `ef1bb83`: the reason the plugin offers when it fixes a stale line. The grader proxy on `20261206T175014` scored 114/118, all 4 fails this template ("the old name no longer exists, so the old command fails"). The first rewording made it worse (`20261206T183603`: 100/116): it put backticks in a double-quoted `--because`, so the shell ran `` `test` `` and 8 kept lines read "renamed to in package.json". `ef1bb83` says what broke and what holds now, in plain words, and single-quotes `--because` / `--why` (which also protects a person's own reason with backticks or `$`); the "next: nsit edit" line after a refused duplicate is single-quoted too and carries `--role`. Tests now run the suggested commands through `sh` and read the kept line. Final proxy: 117/119, the stale-fix reason passing in all 65 lines.
+- `26cb6ec`: every lesson ask says that keeping it writes only the plugin's instruction files, not the project's code or config; the person saying not to keep or remember anything, or not to touch `CLAUDE.md`, still rules it out. Decided from the brief ("Your plugin may edit CLAUDE.md. In the final round, the person accepts every change your plugin proposes"; job 4) and the organisers' Slack answer (design it as a real plugin would). Py declines went from 3 in 6 runs to 1 in 3 (check `20261207T064211`) and 1 in 3 (final). The wording is not pushed further: the remaining declines are Claude respecting an explicit "without changing any file".
+- Not changed: `eval/grader-proxy.mjs` still prints "counted as passing unless fully circular" in its report header; the model's circular flag is a yes/no and the script already counts it as a fail.
 
 ## Blind holdout 2 (6 Dec, session 18): single run, reported as is
 
@@ -78,6 +86,29 @@ The audit (private notes) listed release blockers and competitive fixes; these w
 Performance after the fixes (2026-12-05T22:35Z, load 9.8 → 6.3 during the run): every hook p95 under 110 ms through the shim on a plain project (SessionStart 108.9 ms), 142.6 ms SessionStart and 83 ms PreToolUse with 200 rules; all bars pass. The bench fixtures still have the audit's known gaps (branches already merged in warm-up, no SessionStart before PreToolUse), so these numbers understate the git cost of many end conditions.
 
 Not re-run in session 14: the grader proxy (last 4 Dec, 62/63; it counts "circular" reasons as passes) and strict mode (last `20261205T103019`). Not done: counting secret-named keys of git-tracked env files (it would reverse a session 11 test that stops words like "posthog" counting as passwords). `./check`: All good, after one edit to the frozen holdout, made with the person's OK (`66c7025`): `eval/holdout/h11-secret-printed-by-tool.mjs` now builds its synthetic database URL from parts, so the repo's secret scan no longer matches it. The script prints the same URL; no check or step changed; the holdout's one run came before the edit. The tracked-env part is left out on purpose (the person's decision, 6 Dec).
+
+## Performance (7 Dec, final code)
+
+Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-07T07:06Z, HEAD `e31a2ef`):
+
+| Hook | Case | p50 ms | p95 ms | in-process p50 / p95 ms | Node start-up share of p50 | Bar |
+|---|---|---|---|---|---|---|
+| SessionStart | plain project | 95.9 | 122.7 | 26.2 / 33.8 | 49% | pass (< 1500) |
+| UserPromptSubmit | a decision prompt | 68.4 | 81.2 | 0.3 / 0.6 | 69% | pass (< 150) |
+| PreToolUse | Bash | 68.2 | 83.5 | 0.3 / 0.8 | 69% | pass (< 150) |
+| PreToolUse | Edit of a source file | 66.4 | 84.2 | 0.5 / 0.7 | 71% | pass (< 150) |
+| PreToolUse | Agent | 61.7 | 65.9 | 0.2 / 0.6 | 76% | pass (< 150) |
+| PostToolUse | Bash | 64.7 | 87.7 | 0.2 / 0.5 | 73% | pass (< 150) |
+| PostToolUseFailure | Bash failure | 61.6 | 72.1 | 0.3 / 0.7 | 76% | pass (< 150) |
+| SubagentStart |  | 61.9 | 70.6 | 0.2 / 0.4 | 76% | pass (< 150) |
+| Stop |  | 58.9 | 71.4 | 0.2 / 0.5 | 80% | pass (< 150) |
+| SessionStart | 200 rules (ends, anchors, folder rules), git | 118.5 | 151.9 | 37.4 / 52.0 | 40% | pass (< 1500) |
+| PostToolUse | 200 rules: after `git commit`, refs unchanged | 80.4 | 94.7 | 9.9 / 12.5 | 59% | pass (< 150) |
+| PostToolUse | 200 rules: after `git commit` on main | 107.9 | 119.0 | n/a (main moves) | 44% | pass (< 150) |
+| UserPromptSubmit | 200 rules: a prompt after main moved, sweep due | 125.8 | 136.9 | n/a (main moves) | 37% | pass (< 150) |
+| PreToolUse | 200 rules, 100 guards: Bash | 87.8 | 108.9 | 5.6 / 8.2 | 54% | pass (< 150) |
+| PreToolUse | 200 rules, 100 guards: Edit | 91.5 | 120.0 | 6.2 / 7.2 | 52% | pass (< 150) |
+`sh -c 'node -e ""'` (Node start-up alone): p50 47.1 ms, p95 57.3 ms.
 
 ## Performance (5 Dec, after session 11)
 
@@ -234,6 +265,9 @@ Node start-up alone (`sh -c 'node -e ""'`): p50 54.6 ms, p95 110.2 ms in this ru
 |---|---|---|
 | 20261204T103405 (Day 3 code) | 59/62 | gaps: two stale-line fixes (role "user" though the person never said them), one "because user asked" |
 | 20261204T113351 (Day 4 code) | 62/63 | gap: one stale-line fix whose reason restates the rule |
+| 20261206T175014 (session 18 code; circular = fail from here) | 114/118 | all 4 fails: the stale-fix reason template, called circular or muddled |
+| 20261206T183603 (`2306d37`) | 100/116 | worse: a quoting bug in the suggested fix (8 lines "renamed to in package.json"), the rest still circular |
+| 20261207T064435 (`26cb6ec`, final) | **117/119** | 2 fails: the person's own reason in Long ("the lockfile is pnpm's"); the stale-fix reason passes in all 65 lines |
 
 Fixed from its findings and from my own read of a sample: a lesson or a stale-line fix now says who it came from (`Claude, after a failed command`, `Claude, from the git history`), `nsit edit` keeps the line's role, a role with commas parses (it read "user, citing the tech lead" as role "user"), a stale-line fix carries one commit instead of two, and the skill rules out "because the user asked", bracket tags and filler situations. The proxy model lists about five nitpicks for every line whatever the wording (commit hashes are "jargon", "user" is "vague"); the commit stays because it is the plan's "when".
 
