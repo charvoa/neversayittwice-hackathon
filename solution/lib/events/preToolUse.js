@@ -119,6 +119,17 @@ function ruleGuard(input, dir) {
   return out;
 }
 
+// A kept "run it as `NAME=value cmd`" line and this command runs cmd without NAME (lib/envguard.js, session 22).
+function envGuard(input, dir) {
+  const st = state.load(dir);
+  let r = null;
+  try { r = require('../envguard').check(dir, st, input); } catch { r = null; }
+  if (!r) return null;
+  if (r.deny) return answer('deny', r.deny);
+  state.save(dir, st);
+  return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: r.remind } };
+}
+
 // Rules for the task this call does (a migration, a release, a commit): a reminder, once per session + agent.
 function taskReminder(input, dir) {
   const st = state.load(dir);
@@ -201,9 +212,14 @@ function handle(input, ctx) {
   if (tool === 'Bash') {
     const own = bash(ti, ctx, input.permission_mode);
     if (own) return own;
-    const g = ruleGuard(input, ctx.dir);
-    if (g && g.hookSpecificOutput.permissionDecision) return g;
-    return merge(g, taskReminder(input, ctx.dir));
+    // These three read the instruction files and write none: read them once (store.readOnly).
+    return require('../store').readOnly(() => {
+      const g = ruleGuard(input, ctx.dir);
+      if (g && g.hookSpecificOutput.permissionDecision) return g;
+      const e = envGuard(input, ctx.dir);
+      if (e && e.hookSpecificOutput.permissionDecision) return e;
+      return merge(merge(g, e), taskReminder(input, ctx.dir));
+    });
   }
   if (tool === 'Agent' || tool === 'Task') {
     const st = state.load(ctx.dir);

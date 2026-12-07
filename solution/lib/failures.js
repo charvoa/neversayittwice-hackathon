@@ -408,6 +408,8 @@ function envPair(dir, st, command, fam, now) {
   if (!f) return null;
   f.paired = true;
   if (declined(st, 'env:' + canon(fam))) return null;
+  // A kept line already says to run it this way (session 22: the Py lesson was asked for a second time).
+  try { if (require('./envguard').covered(dir, command, module.exports)) return null; } catch { /* ask as before */ }
   const added = env.filter(([n]) => !(f.env || []).includes(n));
   const withheld = [];
   const pairs = env.map(([n, v]) => {
@@ -454,4 +456,4 @@ function genStep(dir, command) {
   return g ? shownPrep(dir, g) : null;
 }
 
-module.exports = { genStep, noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+module.exports = { mainSegment, genStep, noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };

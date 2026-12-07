@@ -144,8 +144,18 @@ function fileEntries(dir, file) {
   return out;
 }
 
+// Inside readOnly(fn) every instruction file is read once (session 22): a PreToolUse Bash call asks for the entries
+// from the guard, the env-lesson check and the task reminder, and writes no instruction file. Copies are returned.
+let MEMO = null;
 function entries(dir) {
-  return instructionFiles(dir).sort().flatMap((f) => fileEntries(dir, f));
+  if (!MEMO) return instructionFiles(dir).sort().flatMap((f) => fileEntries(dir, f));
+  if (!MEMO.has(dir)) MEMO.set(dir, instructionFiles(dir).sort().flatMap((f) => fileEntries(dir, f)));
+  return MEMO.get(dir).slice();
+}
+function readOnly(fn) {
+  const prev = MEMO;
+  MEMO = new Map();
+  try { return fn(); } finally { MEMO = prev; }
 }
 
 // Atomic: a temp file next to the real one (through a symlink: next to its target), then rename. A reader or a
@@ -392,4 +402,4 @@ function moveNow(dir, ref, paths, newText, { date } = {}) {
   return { from: e.file, to: r.file, line: r.line };
 }
 
-module.exports = { LOCAL, withLock, setLine, WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
+module.exports = { readOnly, LOCAL, withLock, setLine, WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
