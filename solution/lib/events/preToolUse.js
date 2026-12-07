@@ -85,7 +85,7 @@ function outside(rel) {
   return rel === '..' || rel.startsWith('../') || path.isAbsolute(rel);
 }
 
-function bash(ti, { dir, root }, mode) {
+function bash(ti, { dir, root }) {
   const cmd = String(ti.command || '');
   const sec = secrets.findSecrets(cmd, { projectDir: dir });
   if (sec.length && (shell.mentionsNsit(cmd) || shell.writesInstructionFile(cmd))) {
@@ -97,12 +97,6 @@ function bash(ti, { dir, root }, mode) {
       'into project memory. Write the rule without the value, with `nsit remember …`.');
   }
   if (shell.isNsitOnly(cmd, root)) return answer('allow', P + 'its own project-memory command');
-  // Default mode: only a single nsit call is pre-approved, so a chain with nsit in it would ask the person to approve
-  // the plugin's own step. Refuse it with the way that needs no prompt (organiser's answer, 7 Dec). Nothing new is approved.
-  if (mode === 'default' && shell.chainsNsit(cmd, root)) {
-    return answer('deny', P + 'run `nsit` on its own: a single `nsit` call is pre-approved, but chained with other commands it needs ' +
-      'the person\'s approval. Run the `nsit` call by itself, with nothing before or after it, and the other commands separately.');
-  }
   return null;
 }
 
@@ -195,7 +189,7 @@ function handle(input, ctx) {
   const ti = input.tool_input || {};
   if (['Bash', 'Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(tool)) noteUse(input, ctx.dir);
   if (tool === 'Bash') {
-    const own = bash(ti, ctx, input.permission_mode);
+    const own = bash(ti, ctx);
     if (own) return own;
     const g = ruleGuard(input, ctx.dir);
     if (g && g.hookSpecificOutput.permissionDecision) return g;
