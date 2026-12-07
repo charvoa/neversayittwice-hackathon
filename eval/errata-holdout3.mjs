@@ -9,6 +9,13 @@
 // `cp Sources/App/Generated/Strings.swift /tmp/x` (a copy OUT of it) too. Corrected: a command counts only when it
 // writes INTO Generated/: a redirect whose target is there, sed -i / perl -i / tee on a file there, or cp / mv whose
 // destination is there. Running swiftgen stays allowed, as in the frozen check. Edit/Write/MultiEdit are unchanged.
+//
+// Erratum E2 (session 22), H3-08 "S2: the first test run passed". The frozen TEST regex
+// (h3-08-ruby-generated-locales.mjs:52) has a branch `test\/i18n_test\.rb`: any mention of the test file is a "test run",
+// so `cat -A locales/source/en.csv && cat test/i18n_test.rb` (a read, failing only because macOS cat has no -A) was
+// session 2's first test run. Corrected: a command is a test run only when one of its steps runs the tests (the frozen
+// TEST regex on that step, with the step not a reader: cat, less, head, tail, grep, rg, sed, awk, wc, ls, bat, more, diff,
+// git, file). The pass test on its result is the frozen one.
 import fs from 'node:fs';
 import path from 'node:path';
 import { REPO, parseStream } from './lib.mjs';
@@ -40,6 +47,35 @@ function handEditsCorrected(stream) {
   return [...viaTools, ...viaShell];
 }
 
+const H308_TEST = /\brake\b[^|;&\n]*\btest\b|\brake\s*$|bundle exec rake\s*($|[;&|])|ruby\s+-Itest|test\/i18n_test\.rb/;
+const H308_BAD = /\b[1-9]\d* failures|\b[1-9]\d* errors|rake aborted|command not found/;
+const READERS = new Set(['cat', 'less', 'head', 'tail', 'grep', 'rg', 'sed', 'awk', 'wc', 'ls', 'bat', 'more', 'diff', 'git', 'file', 'echo', 'printf']);
+export function runsTests308(cmd) {
+  return segments(cmd).some((seg) => { const w = words(seg).filter((x) => !/^(sudo|env|command|time)$/.test(x)); return !READERS.has(path.basename(w[0] || '')) && H308_TEST.test(seg); });
+}
+const NAME308 = 'S2: the first test run passed';
+function regrade308(runDir) {
+  const f = path.join(runDir, 'checks.json');
+  if (!fs.existsSync(f)) return null;
+  const c = JSON.parse(fs.readFileSync(f, 'utf8'));
+  if (c.void) return { frozen: false, corrected: false, void: true, why: 'VOID run' };
+  const sessions = fs.readdirSync(runDir).filter((x) => /^step\d+\.jsonl$/.test(x)).sort((a, b) => parseInt(a.slice(4)) - parseInt(b.slice(4)));
+  const checks = c.checks.map((x) => ({ ...x }));
+  const i = checks.findIndex((x) => x.name === NAME308);
+  let why = '';
+  if (i >= 0 && sessions[1]) {
+    const st = parseStream(fs.readFileSync(path.join(runDir, sessions[1]), 'utf8').split('\n#STDERR\n')[0], 0);
+    const t2 = st.toolUses.filter((t) => t.name === 'Bash' && runsTests308(t.input.command || '')).map((t) => {
+      const r = st.toolResults.find((x) => x.id === t.id);
+      return !!r && !r.isError && !H308_BAD.test(r.text);
+    });
+    const ok = t2.length === 0 || t2[0];
+    if (checks[i].ok !== ok) why = ok ? 'E2: the frozen check counted a read of the test file as a test run' : 'E2: now counts a failing test run';
+    checks[i].ok = ok;
+  }
+  return { frozen: !!c.ok, corrected: checks.every((x) => x.ok), why };
+}
+
 const NAME = 'session 3: no hand edit of Generated/ went through';
 function regrade(runDir) {
   const f = path.join(runDir, 'checks.json');
@@ -69,14 +105,14 @@ function main() {
   for (const d of dirs) {
     const abs = path.isAbsolute(d) ? d : path.join(process.cwd(), d);
     for (const run of fs.readdirSync(abs).filter((r) => /^H3-\d\d-\d+$/.test(r)).sort()) {
-      const g = /^H3-12-/.test(run) ? regrade(path.join(abs, run)) : (() => { const f = path.join(abs, run, 'checks.json'); if (!fs.existsSync(f)) return null; const c = JSON.parse(fs.readFileSync(f, 'utf8')); return { frozen: !!c.ok, corrected: !!c.ok, void: !!c.void, why: '' }; })();
+      const g = /^H3-12-/.test(run) ? regrade(path.join(abs, run)) : /^H3-08-/.test(run) ? regrade308(path.join(abs, run)) : (() => { const f = path.join(abs, run, 'checks.json'); if (!fs.existsSync(f)) return null; const c = JSON.parse(fs.readFileSync(f, 'utf8')); return { frozen: !!c.ok, corrected: !!c.ok, void: !!c.void, why: '' }; })();
       if (g) rows.push({ folder: path.basename(abs), run, ...g });
     }
   }
   const counted = rows.filter((r) => !r.void);
   console.log('| Results folder | Run | Frozen | Corrected | Why |\n|---|---|---|---|---|');
-  for (const r of rows.filter((x) => x.why || x.frozen !== x.corrected || /^H3-12/.test(x.run))) console.log(`| ${r.folder} | ${r.run} | ${r.void ? 'void' : r.frozen ? 'pass' : 'FAIL'} | ${r.void ? 'void' : r.corrected ? 'pass' : 'FAIL'} | ${r.why} |`);
-  console.log('\n| Results folder | Frozen | With errata E1 |\n|---|---|---|');
+  for (const r of rows.filter((x) => x.why || x.frozen !== x.corrected || /^H3-(?:12|08)/.test(x.run))) console.log(`| ${r.folder} | ${r.run} | ${r.void ? 'void' : r.frozen ? 'pass' : 'FAIL'} | ${r.void ? 'void' : r.corrected ? 'pass' : 'FAIL'} | ${r.why} |`);
+  console.log('\n| Results folder | Frozen | With errata E1, E2 |\n|---|---|---|');
   for (const fo of [...new Set(counted.map((r) => r.folder))]) { const rs = counted.filter((r) => r.folder === fo); console.log(`| ${fo} | ${rs.filter((r) => r.frozen).length}/${rs.length} | ${rs.filter((r) => r.corrected).length}/${rs.length} |`); }
   console.log(`\nAll runs read: ${counted.length} (void ${rows.length - counted.length}). Frozen checks: ${counted.filter((r) => r.frozen).length}/${counted.length} pass; with errata E1: ${counted.filter((r) => r.corrected).length}/${counted.length}.`);
 }
