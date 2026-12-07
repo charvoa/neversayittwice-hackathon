@@ -385,6 +385,7 @@ function lintProblems(dir) {
     const s = findSecrets(t, { projectDir: dir });
     if (s.length) problems.push(`${f}: contains what looks like a credential (${[...new Set(s.map((x) => x.kind))].join(', ')})`);
   }
+  for (const f of require('./size').longFiles(dir)) problems.push(`${f.file} is ${f.lines} lines, over the ${require('./size').LIMIT}-line budget: move folder-only lines to their rule file (\`nsit move\`), merge duplicates, cut lines that change nothing`);
   return { problems, count: all.length };
 }
 
