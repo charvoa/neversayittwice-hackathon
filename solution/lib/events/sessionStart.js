@@ -29,6 +29,8 @@ module.exports = function sessionStart(input, { dir }) {
   delete st.pending;
   // A new conversation (not --continue / --resume) cannot be answering a question from an old one.
   if (st.question && input.source !== 'resume' && input.source !== 'compact') delete st.question;
+  // "Do not change tracked files" was said in one conversation; a new one starts without it.
+  if (st.noTracked && input.source !== 'resume' && input.source !== 'compact') delete st.noTracked;
   // What was shown at the moment of use is gone after compaction, and means nothing in a new conversation.
   if (input.source === 'compact') moment.forget(st, { session: input.session_id });
   else if (input.source !== 'resume') moment.forget(st, { all: true });

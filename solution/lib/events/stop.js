@@ -15,7 +15,7 @@ module.exports = function stop(input, { dir }) {
   const p = st.pending;
   if (p && (p.kind === 'decision' || p.kind === 'lesson') && !p.recorded && !p.blocked) {
     p.blocked = true;
-    out = { decision: 'block', reason: p.kind === 'lesson' ? T.STOP_LESSON : T.STOP_BLOCK };
+    out = { decision: 'block', reason: p.kind === 'lesson' ? T.stopLesson(st) : T.stopBlock(st) };
   } else {
     // asked for a lesson, and the turn after it kept none: Claude declined it (a one-off, a broken script); never ask
     // again for the same failing form (fresh-eyes F7)

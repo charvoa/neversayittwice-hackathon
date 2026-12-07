@@ -8,7 +8,7 @@ const crypto = require('node:crypto');
 const SW = require('./shellwrites');
 const state = require('./state');
 const { findSecrets } = require('./secrets');
-const { P, LESSON_SCOPE } = require('./text');
+const { P, lessonScope } = require('./text');
 
 const SKIP = new Set(['cd', 'pushd', 'popd', 'export', 'set', 'source', '.', 'true', ':', 'echo', 'printf', 'unset', 'local']);
 const SUBCMD = new Set(['npm', 'pnpm', 'yarn', 'bun', 'git', 'cargo', 'go', 'docker', 'kubectl', 'make', 'prisma', 'pip', 'pip3', 'poetry',
@@ -302,7 +302,7 @@ function noteSuccess(dir, st, { command }) {
   return P + `\`${f.fam}\` failed here (${f.cls}) and \`${fam}\` then worked for the same job. Keep the lesson so it is not tried again: ` +
     `run nsit similar '${sq(fam)} not ${sq(f.fam)}', then nsit remember --rule 'Use \`${sq(fam)}\` to ${job}, not \`${sq(f.fam)}\`' ` +
     `--because '<why ${sq(f.fam)} fails here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command' --blocks '${sq(f.fam)}' ` +
-    `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.` + LESSON_SCOPE;
+    `(or nsit edit <ref> with the same --role and --blocks if a line already covers it). The plugin then shows the lesson before \`${sq(f.fam)}\` runs again.` + lessonScope(st);
 }
 
 // --- prerequisite lessons (holdout3 H3-07) -------------------------------------------------------------------
@@ -360,7 +360,7 @@ function prePair(dir, st, command, now) {
     return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
       `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
       `--because '<why ${sq(f.fam)} fails without it here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
-      ` (or nsit edit <ref> with the same --role if a line already covers it). It is a reminder and blocks nothing: \`${sq(f.fam)}\` stays the right command.` + LESSON_SCOPE;
+      ` (or nsit edit <ref> with the same --role if a line already covers it). It is a reminder and blocks nothing: \`${sq(f.fam)}\` stays the right command.` + lessonScope(st);
   }
   return null;
 }
@@ -395,7 +395,7 @@ function argPair(dir, st, command, fam, now) {
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with more arguments: \`${sq(shown)}\`. Keep how to run it here ` +
     `so the next session runs it that way first: run nsit similar '${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
     `--because '<why it fails without those arguments here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
-    ' (or nsit edit <ref> with the same --role if a line already covers it).' + LESSON_SCOPE;
+    ' (or nsit edit <ref> with the same --role if a line already covers it).' + lessonScope(st);
 }
 
 // The same command failed a moment ago and now works with a variable set in front of it: keep how to run it.
@@ -423,7 +423,7 @@ function envPair(dir, st, command, fam, now) {
     `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
     `--because '<why it fails without ${sq(names)}, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
     ` (or nsit edit <ref> with the same --role if a line already covers it).` +
-    (withheld.length ? ` Never write the value of ${withheld.join(', ')}: name the variable and where its value comes from.` : '') + LESSON_SCOPE;
+    (withheld.length ? ` Never write the value of ${withheld.join(', ')}: name the variable and where its value comes from.` : '') + lessonScope(st);
 }
 
 // After Claude kept something while a lesson is pending: does a kept line now catch the failing form? Once.

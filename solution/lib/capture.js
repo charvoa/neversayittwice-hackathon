@@ -56,4 +56,15 @@ function askedQuestion(message) {
   return /\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'));
 }
 
-module.exports = { isDecision, hasEnd, askedQuestion, DECISION_RE, UNTIL_RE };
+// The person forbids changing tracked files (session 21, H3-07): "without changing any tracked file", "leave tracked
+// files alone", "ne modifie pas les fichiers suivis". A question about tracked files, or a request to change one, is not it.
+const TRACKED = String.raw`(?:tracked|committed|versioned|checked[- ]in)\s+files?`;
+const NO_TRACKED_EN = new RegExp(String.raw`\b(?:do\s+not|don['’]?t|never|without|not)\s+(?:\w+\s+){0,2}?(?:chang|touch|modify|modifi|edit|alter|commit|writ)\w*\s+(?:to\s+)?(?:any|the|a|those|these|our|my)?\s*` + TRACKED +
+  String.raw`|\bleave\s+(?:the\s+|all\s+|any\s+)?` + TRACKED + String.raw`\s+(?:alone|untouched|as\s+(?:they\s+are|is))`, 'i');
+const NO_TRACKED_FR = /(?:\bne\b|\bn['’]|\bsans\b|\bpas\b|\baucun)[^.!?]{0,40}?\bfichiers?\s+(?:suivis?|versionn[ée]s?|commit[ée]s?)/i;
+function forbidsTracked(prompt) {
+  const t = String(prompt || '');
+  return NO_TRACKED_EN.test(t) || NO_TRACKED_FR.test(t);
+}
+
+module.exports = { forbidsTracked, isDecision, hasEnd, askedQuestion, DECISION_RE, UNTIL_RE };

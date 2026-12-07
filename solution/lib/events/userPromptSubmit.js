@@ -49,6 +49,11 @@ module.exports = function userPromptSubmit(input, { dir }) {
     st.pending = { kind: 'decision', at: now };
   }
   if (st.question) delete st.question;
+  // The person forbade changing tracked files: every ask this session offers --local (session 21, H3-07).
+  if (capture.forbidsTracked(prompt)) {
+    st.noTracked = { at: now, session: input.session_id || '' };
+    if (st.pending && st.pending.kind === 'decision' && st.pending.at === now) parts.push(T.LOCAL_SCOPE.trim());
+  }
   if (corr && !corr.lesson) parts.push(corr.text);
 
   const folder = moment.forPrompt(dir, st, input, prompt);

@@ -207,11 +207,12 @@ function withLock(dir, fn) {
   }
 }
 
-function addProjectLine(dir, line) { return withLock(dir, () => addProjectLineNow(dir, line)); }
-function addProjectLineNow(dir, line) {
-  const file = 'CLAUDE.md';
+function addProjectLine(dir, line, { local = false } = {}) { return withLock(dir, () => addProjectLineNow(dir, line, { local })); }
+function addProjectLineNow(dir, line, { local = false } = {}) {
+  const file = local ? LOCAL : 'CLAUDE.md';
+  if (local) refuseTrackedLocal(dir);
   let text = readText(dir, file);
-  if (text == null) text = '# Project instructions\n';
+  if (text == null) text = local ? '# Local instructions (this checkout only, not tracked by git)\n' : '# Project instructions\n';
   let rows = text.split('\n');
   if (rows[rows.length - 1] === '') rows.pop();
   let h = rows.findIndex((r) => r.trim() === SECTION);
@@ -229,7 +230,34 @@ function addProjectLineNow(dir, line) {
   if (at === h + 1) { rows.splice(at, 0, ''); at++; }
   rows.splice(at, 0, line);
   write(dir, file, rows.join('\n') + '\n');
+  if (local) excludeLocal(dir);
   return { file, line: at + 1 };
+}
+
+// --local (session 21, holdout3 H3-07): the person forbade changing tracked files. CLAUDE.local.md is loaded by Claude
+// Code with CLAUDE.md and, per its docs, kept out of git; nsit keeps it out through .git/info/exclude, which git does
+// not track either, so not even .gitignore changes. A CLAUDE.local.md someone committed is tracked: refused.
+const LOCAL = 'CLAUDE.local.md';
+function gitIn(dir, args) {
+  return require('node:child_process').spawnSync('git', args, { cwd: dir, encoding: 'utf8', timeout: 3000 });
+}
+function refuseTrackedLocal(dir) {
+  const r = gitIn(dir, ['ls-files', '--error-unmatch', '--', LOCAL]);
+  if (r.status === 0) throw new Error(`refused: ${LOCAL} is tracked in this repository, so --local would change a tracked file. Ask the user where to keep the line.`);
+}
+function excludeLocal(dir) {
+  try {
+    if (gitIn(dir, ['rev-parse', '--git-dir']).status !== 0) return; // not a git checkout: nothing to keep it out of
+    if (gitIn(dir, ['check-ignore', '-q', '--', LOCAL]).status === 0) return; // already ignored
+    const ex = String(gitIn(dir, ['rev-parse', '--git-path', 'info/exclude']).stdout || '').trim();
+    const prefix = String(gitIn(dir, ['rev-parse', '--show-prefix']).stdout || '').trim();
+    if (!ex) return;
+    const f = path.isAbsolute(ex) ? ex : path.join(dir, ex);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    let cur = '';
+    try { cur = fs.readFileSync(f, 'utf8'); } catch { cur = ''; }
+    fs.appendFileSync(f, (cur && !cur.endsWith('\n') ? '\n' : '') + '/' + prefix + LOCAL + '\n');
+  } catch { /* the line is kept; git may list the file as untracked */ }
 }
 
 function slugFor(paths) {
@@ -364,4 +392,4 @@ function moveNow(dir, ref, paths, newText, { date } = {}) {
   return { from: e.file, to: r.file, line: r.line };
 }
 
-module.exports = { withLock, setLine, WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };
+module.exports = { LOCAL, withLock, setLine, WITHHELD, move, CAP, SECTION, HISTORY, instructionFiles, entries, fileEntries, frontmatter, addProjectLine, addScopedLine, replace, forget, find, today, readText };

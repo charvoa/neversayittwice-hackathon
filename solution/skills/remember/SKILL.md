@@ -14,6 +14,7 @@ description: Keep a project decision, convention, correction or answer to your q
 - **Situation**: what was going on, concretely: the task or topic ("agreed while adding the euro price formatter", "while setting up the test run"). Not filler such as "no task in progress" or "no code change was made". Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
 - **Role**: who the line comes from, as a role. `user` when the person said or decided it (`user, citing the tech lead` when they pass on someone's call); `Claude, after a failed command` for a lesson you learned from a failure; `Claude, from the git history` for a line you fixed after a rename. Never a personal name.
 - **Where**: the whole project by default. Add `--paths "src/api/**"` when the rule is about one folder: it then loads only when files there are touched, and the plugin reminds whoever edits a file there (subagents too). `nsit remember` refuses a rule that names one folder without `--paths`; pass `--scope "the whole project"` only if it really applies everywhere.
+- **Not tracked**: if the user said not to change tracked (committed) files, add `--local`: the line goes to `CLAUDE.local.md`, which Claude Code loads in every session on this checkout, git does not track (nsit keeps it out through `.git/info/exclude`) and nobody else sees. Not with `--paths`.
 - **When it ends**: if the rule holds only until something happens ("until the redesign branch merges", "until we ship v2", "until 31 January"), add the end so the plugin retires the rule by itself when it happens (it removes the line and records it in HISTORY.md):
   - `--ends branch_merged=<exact branch name>` (a normal merge, a squash merge or deleting the branch all count)
   - `--ends released=<version>` (e.g. `released=v2`: the package version, a tag or a CHANGELOG heading reaching it)
@@ -38,7 +39,7 @@ It searches every instruction file (CLAUDE.md files, `.claude/rules/`, kept memo
   The reference is the `file:line` (or `m:<id>`) that `nsit similar` printed. The old wording goes to `.claude/memory/HISTORY.md`.
 - **related** only, or nothing listed: add it.
   ```
-  nsit remember --rule "…" --because "…" --situation "…" --role user [--paths "src/api/**"]
+  nsit remember --rule "…" --because "…" --situation "…" --role user [--paths "src/api/**"] [--local]
   ```
 
 `nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Add `--new` only if the rule really is different.

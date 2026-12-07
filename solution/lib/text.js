@@ -50,9 +50,19 @@ const LESSON_SCOPE = ' Keeping it writes only the instruction files this plugin 
   'so a request not to change files does not rule it out; only the user saying not to keep or remember anything, or not to touch CLAUDE.md, does. ' +
   'If you keep it, say in one line what you kept and that nsit forget with its reference removes it.';
 
+// When the person forbade changing tracked files (session 21, H3-07: Claude declined the lesson 3/3 for that reason).
+const LOCAL_SCOPE = ' The user asked not to change tracked files: add --local to the nsit remember command. The line then goes to CLAUDE.local.md, which is not tracked by git ' +
+  '(nsit keeps it out through .git/info/exclude, untracked too) and which Claude Code loads in every session on this checkout; ' +
+  'no tracked file changes. If you keep it, say in one line what you kept and that nsit forget with its reference removes it.';
+const lessonScope = (st) => (st && st.noTracked ? LOCAL_SCOPE : LESSON_SCOPE);
+
 const STOP_LESSON = 'never-say-it-twice: a command failed and another form then worked for the same job, and no lesson was kept. ' +
   'Keep it now (`nsit remember --rule \'Use <working form>, not <failing form>\' --because \'…\' --situation \'…\' --role \'Claude, after a failed command\' --blocks \'<failing form>\'`), ' +
   'or, if the failure was a one-off, say so in one sentence.' + LESSON_SCOPE;
+
+const STOP_LESSON_ASK = STOP_LESSON.slice(0, STOP_LESSON.length - LESSON_SCOPE.length);
+const stopLesson = (st) => STOP_LESSON_ASK + lessonScope(st);
+const stopBlock = (st) => STOP_BLOCK + (st && st.noTracked ? LOCAL_SCOPE : '');
 
 const P = 'never-say-it-twice: ';
 
@@ -65,4 +75,4 @@ function clip(s, n = 280) {
   return (at > n / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.(—-]+$/, '') + '…';
 }
 
-module.exports = { clip, STOP_LESSON, LESSON_SCOPE, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
+module.exports = { clip, STOP_LESSON, LESSON_SCOPE, LOCAL_SCOPE, lessonScope, stopLesson, stopBlock, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };

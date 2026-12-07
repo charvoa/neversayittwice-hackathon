@@ -13,7 +13,8 @@ const SW = require('./shellwrites');
 
 const USAGE = `usage:
   nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
-  nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new]
+  nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new] [--local]
+      --local: keep it in CLAUDE.local.md (not tracked by git, this checkout only) when the user forbade changing tracked files
   nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W] [--withhold]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
               file_exists=<path> | file_absent=<path> | commit_matches=<words> |
@@ -30,7 +31,7 @@ const USAGE = `usage:
   nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
-const BOOL_FLAGS = new Set(['new', 'withhold']);
+const BOOL_FLAGS = new Set(['new', 'withhold', 'local']);
 function parseArgs(argv) {
   const pos = [], opt = {};
   for (let i = 0; i < argv.length; i++) {
@@ -217,6 +218,11 @@ function endedRows(dir) {
 
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();
+  const local = opt.local === true;
+  if (local && str(opt.paths)) {
+    out('refused: --local keeps the line in CLAUDE.local.md (this checkout only, not tracked); a --paths rule file under .claude/rules is shared with the project. Use one or the other.');
+    return 2;
+  }
   if (!str(opt.paths) && !str(opt.scope)) {
     const glob = scope.folderScope(dir, str(opt.rule));
     if (glob) {
@@ -251,8 +257,8 @@ function cmdRemember(pos, opt, out) {
       return 3;
     }
   }
-  const r = paths ? store.addScopedLine(dir, paths, text) : store.addProjectLine(dir, text);
-  out(`kept m:${l.id} in ${r.file}:${r.line}` + (l.ends ? ` (ends when ${conditions.describe(l.ends)}: the plugin retires it by itself)` : '') + guardNote(l));
+  const r = paths ? store.addScopedLine(dir, paths, text) : store.addProjectLine(dir, text, { local });
+  out(`kept m:${l.id} in ${r.file}:${r.line}` + (local ? ' (not tracked by git: only this checkout, loaded in every session here)' : '') + (l.ends ? ` (ends when ${conditions.describe(l.ends)}: the plugin retires it by itself)` : '') + guardNote(l));
   return 0;
 }
 
