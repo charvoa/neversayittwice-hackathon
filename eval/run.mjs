@@ -57,6 +57,14 @@ async function runOne(scen, n) {
       ctx.streams.push(s);
     }
     ctx.lint = () => lint(dir);
+    // A session cut off by the account's usage limit says nothing about the plugin: void, not a fail (session 20,
+    // strict run 20261207T104603: 21 of 27 cut off and first misread as a regression).
+    const limited = ctx.streams.findIndex((st) => LIMIT_RE.test(st.result || ''));
+    if (limited >= 0) {
+      const checks = [{ name: 'VOID: usage limit', ok: false, detail: `step ${limited + 1} hit the account usage limit; re-run it` }];
+      fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok: false, void: true, checks, prompts: ctx.vars }, null, 2));
+      return { id: scen.id, n, ok: false, void: true, checks, dir };
+    }
     const checks = await scen.check(ctx);
     const ok = checks.every((c) => c.ok);
     fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok, checks, prompts: ctx.vars }, null, 2));
@@ -66,6 +74,7 @@ async function runOne(scen, n) {
   }
 }
 
+const LIMIT_RE = /hit your .{0,40}limit|usage limit reached/i;
 const queue = [];
 for (const s of chosen) for (let n = 1; n <= runs; n++) queue.push([s, n]);
 const results = [];
@@ -79,6 +88,8 @@ for (const s of chosen) {
   const fails = [...new Set(rs.flatMap((r) => r.checks.filter((c) => !c.ok).map((c) => c.name)))].join('; ');
   lines.push(`| ${s.id}: ${s.title} | ${pass}/${rs.length} | ${fails} |`);
 }
+const voids = results.filter((r) => r.void);
+if (voids.length) lines.push('', `**VOID: ${voids.length} of ${results.length} runs hit the account usage limit (${voids.map((r) => r.id + ' #' + r.n).join(', ')}). This run is not evidence: re-run them.**`);
 const report = lines.join('\n') + '\n';
 fs.writeFileSync(path.join(resDir, 'report.md'), report);
 console.log('\n' + report + `\nlogs: ${path.relative(REPO, resDir)}`);
