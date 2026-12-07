@@ -273,7 +273,7 @@ function stale(dir, max = Infinity) {
           : (now ? `the command this line gave before stopped working when ${pkgFile} renamed that script to ${now}`
             : `the command this line gave before stopped working when that script was removed from ${pkgFile}`))
         // Why the switch matters, not only that it is declared (the grader proxy read that as circular, 20261207T111117).
-        + (f.pm ? `, and ${pkgFile} pins ${f.pm} as the package manager` + (a.runner === 'bun' ? '' : `, not ${a.runner}, so the lockfile is ${f.pm}'s`) : '');
+        + (f.pm ? `, and ${pkgFile} pins ${f.pm} as the package manager` + (a.runner === 'bun' ? '' : `, not ${a.runner}: ${a.runner} does not read the ${f.pm} lockfile, so it would install other versions than the ones the project was tested with`) : '');
       out.push({ file: e.file, line: e.line, id: e.id, text: e.text, anchor: a, fix: { to, why: f.why, because: reason, situation: f.situation || 'fixed after the project changed', text: to == null ? null : withReplaced(e.text, a.raw, to) } });
       break; // one finding per line is enough to send Claude there
     }

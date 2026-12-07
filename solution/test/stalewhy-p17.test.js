@@ -43,7 +43,7 @@ test('the package manager switch is part of the reason', () => {
   // proxy (20261207T111117, 3 of its 6 misses). The clause now says why it matters: npm does not read pnpm's lockfile.
   // Session 21 (expectation change): "whose lockfile npm does not read" read as a USE of npm, so a later "never npm"
   // rule clashed with the plugin's own fixed line (27x1 Haiku Long-1). Now npm is named as ruled out.
-  assert.match(b, /renamed that script to test, and package\.json pins pnpm as the package manager, not npm, so the lockfile is pnpm['’]s/);
+  assert.match(b, /renamed that script to test, and package\.json pins pnpm as the package manager, not npm: npm does not read the pnpm lockfile, so it would install other versions than the ones the project was tested with/);
   const S = require('../lib/similarity');
   const fixed = '- Run unit tests with `pnpm run test`, because ' + b + '. (Claude, from the git history, 2026-12-07, fixed; applies to the whole project) <!-- m:abc123 -->';
   const c = S.compare('Use pnpm for every command, never npm', fixed);

@@ -196,9 +196,9 @@ function buildLine(opt, id, dir, keepEnds, keepGuard, keepRole, keepTask) {
   for (const k of ['rule', 'because', 'situation']) {
     if (personalName(l[k])) fail(2, `refused: --${k} names a person. No personal name anywhere in a kept line: say the role instead (e.g. "the tech lead set this convention"), and put who it came from in --role ("user, citing the tech lead").`);
   }
-  if (FILLER_BECAUSE.test(l.because.replace(/^because\s+/i, '').trim()) || /^because\.?$/i.test(l.because.trim())) fail(2, 'refused: --because must give the reason itself (what makes the rule right here, e.g. "the lockfile is pnpm\'s"), not who asked or a filler. If there is no reason, ask the person.');
+  if (FILLER_BECAUSE.test(l.because.replace(/^because\s+/i, '').trim()) || /^because\.?$/i.test(l.because.trim())) fail(2, 'refused: --because must give the reason itself (what makes the rule right here, e.g. "npm ignores pnpm\'s lockfile and installs untested versions"), not who asked or a filler. If there is no reason, ask the person.');
   const weak = weakReason(l.because, l.rule);
-  if (weak) fail(2, `refused: --because "${l.because}": ${weak}. Give what makes the rule right here, what breaks without it (e.g. "the lockfile is pnpm's"). If there is no reason, ask the person.`);
+  if (weak) fail(2, `refused: --because "${l.because}": ${weak}. Give what makes the rule right here, what breaks without it (e.g. "npm ignores pnpm's lockfile and installs untested versions"). If there is no reason, ask the person.`);
   if (FILLER_SITUATION.test(l.situation.trim())) fail(2, 'refused: --situation must say what was happening when this came up (e.g. "while adding the checkout API").');
   return { l, paths, text: lines.format(l) };
 }
