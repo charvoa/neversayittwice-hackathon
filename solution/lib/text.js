@@ -43,9 +43,16 @@ const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered y
   'Keep it now with its reason (`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`), ' +
   'or, if it is not a lasting rule for this project, say so in one sentence.';
 
+// Every lesson ask (session 19): what keeping it writes, and which words of the person rule it out. "Without changing any
+// file" is about the project; the brief: "Your plugin may edit CLAUDE.md ... the person accepts every change your plugin
+// proposes". The person keeps the last word: "do not keep/remember anything" or "do not touch CLAUDE.md" still holds.
+const LESSON_SCOPE = ' Keeping it writes only the instruction files this plugin keeps (CLAUDE.md, .claude/rules/memory/), not the project\'s code or config, ' +
+  'so a request not to change files does not rule it out; only the user saying not to keep or remember anything, or not to touch CLAUDE.md, does. ' +
+  'If you keep it, say in one line what you kept and that nsit forget with its reference removes it.';
+
 const STOP_LESSON = 'never-say-it-twice: a command failed and another form then worked for the same job, and no lesson was kept. ' +
   'Keep it now (`nsit remember --rule \'Use <working form>, not <failing form>\' --because \'…\' --situation \'…\' --role \'Claude, after a failed command\' --blocks \'<failing form>\'`), ' +
-  'or, if the failure was a one-off, say so in one sentence.';
+  'or, if the failure was a one-off, say so in one sentence.' + LESSON_SCOPE;
 
 const P = 'never-say-it-twice: ';
 
@@ -58,4 +65,4 @@ function clip(s, n = 280) {
   return (at > n / 2 ? cut.slice(0, at) : cut).replace(/[\s,;:.(—-]+$/, '') + '…';
 }
 
-module.exports = { clip, STOP_LESSON, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
+module.exports = { clip, STOP_LESSON, LESSON_SCOPE, STANDING, DECISION, UNTIL, ENDS_HOW, ANSWER, ASKED, STOP_BLOCK, secretWarning, P, HOW };
