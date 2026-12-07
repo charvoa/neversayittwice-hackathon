@@ -39,6 +39,21 @@ function isNsitOnly(cmd, root) {
   return !!ours && path.resolve(first) === ours;
 }
 
+// A chain (several commands) of which one runs nsit: `cat package.json; nsit similar …`. Strings and paths that only
+// mention nsit do not count.
+function chainsNsit(cmd, root) {
+  let segs;
+  try { segs = require('./shellwrites').segments(String(cmd || '')); } catch { return false; }
+  if (!Array.isArray(segs) || segs.length < 2) return false;
+  const ours = root ? path.join(root, 'bin', 'nsit') : null;
+  return segs.some((s) => {
+    const w = (s && s.words) || [];
+    let first = w[0];
+    if (first === 'node' && w.length > 1) first = w[1];
+    return first === 'nsit' || (!!ours && !!first && path.resolve(first) === ours);
+  });
+}
+
 function mentionsNsit(cmd) {
   return /(^|[\s/])nsit(\s|$)/.test(String(cmd || ''));
 }
@@ -60,4 +75,4 @@ function namesEnvFile(cmd) {
   return false;
 }
 
-module.exports = { words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
+module.exports = { chainsNsit, words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
