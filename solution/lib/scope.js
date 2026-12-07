@@ -93,6 +93,32 @@ function folderScope(dir, text) {
   return re.test(t) ? d + '/**' : null;
 }
 
+// A rule about writing a migration ("any CREATE INDEX in a Flyway migration…", "pour les migrations…") names no folder,
+// but a project with exactly one migration folder keeps them there (session 22, holdout3 H3-06 Haiku #1). Only when the
+// word sits after "in / for / to / when you write / add / les / chaque…", never "the migration from Zod to Valibot".
+const MIGRATION_TOPIC = /\b(?:in|for|to|into|within|inside|writ\w*|add\w*|creat\w*)\s+(?:(?:a|an|any|every|each|new|the|all|our|its|their|own|database|db|sql|schema|flyway|liquibase|alembic|django|rails|ecto|knex|prisma)\s+)*migrations?\b|\bmigrations?\s+(?:files?|scripts?)\b|\b(?:les|des|une|un|chaque|toute?s?|nouvelles?)\s+(?:nouvelles?\s+)?migrations?\b/i;
+const SKIP_DIRS = new Set(['node_modules', 'vendor', 'build', 'target', 'dist', 'out', 'deps', '_build', 'venv', 'Pods', 'DerivedData']);
+function topicScope(dir, text) {
+  const t = lines.withoutProv(String(text || '')).replace(/<!--[\s\S]*?-->/g, '');
+  if (!MIGRATION_TOPIC.test(t)) return null;
+  const found = [];
+  let seen = 0;
+  const walk = (rel, depth) => {
+    if (depth > 7 || found.length > 1 || seen > 20000) return;
+    let ents = [];
+    try { ents = fs.readdirSync(path.join(dir, rel), { withFileTypes: true }); } catch { return; }
+    for (const e of ents) {
+      seen++;
+      if (!e.isDirectory() || e.name.startsWith('.') || SKIP_DIRS.has(e.name)) continue;
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (/^(?:migrations?|migrate)$/i.test(e.name)) found.push(r);
+      else walk(r, depth + 1);
+    }
+  };
+  walk('', 0);
+  return found.length === 1 ? found[0] + '/**' : null;
+}
+
 function ruleKey(e) {
   return e.id || require('node:crypto').createHash('sha1').update(e.text).digest('hex').slice(0, 10);
 }
@@ -128,4 +154,4 @@ function misplaced(dir, max = 2) {
   return out;
 }
 
-module.exports = { globToRe, matches, pathsIn, rulesFor, ruleFiles, folderScope, rulesForFile, misplaced, ruleKey, brief };
+module.exports = { globToRe, matches, pathsIn, rulesFor, ruleFiles, folderScope, topicScope, rulesForFile, misplaced, ruleKey, brief };

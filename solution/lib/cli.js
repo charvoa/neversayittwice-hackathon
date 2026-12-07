@@ -243,9 +243,10 @@ function cmdRemember(pos, opt, out) {
     return 2;
   }
   if (!str(opt.paths) && !str(opt.scope)) {
-    const glob = scope.folderScope(dir, str(opt.rule));
+    const named = scope.folderScope(dir, str(opt.rule));
+    const glob = named || scope.topicScope(dir, str(opt.rule));
     if (glob) {
-      out(`not added: this rule names one folder (${glob.replace(/\/\*\*$/, '')}). If it only applies there, run the same command with --paths "${glob}" ` +
+      out(`not added: this rule ${named ? 'names one folder' : "is about this project's migrations, which all live in one folder"} (${glob.replace(/\/\*\*$/, '')}). If it only applies there, run the same command with --paths "${glob}" ` +
         '(it then loads only when files there are touched). If it really applies everywhere, run it again with --scope "the whole project".');
       return 3;
     }
