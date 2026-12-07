@@ -17,9 +17,15 @@ const FAMILIES = [
   ['tabs', 'spaces'],
   ['pip', 'poetry', 'uv', 'pipenv', 'conda'],
   ['redux', 'zustand', 'mobx', 'jotai', 'recoil'],
+  // Python formatters, linters, import sorters: ruff does all three, so it is in each (session 21, holdout3 H3-09).
+  ['ruff', 'black', 'autopep8', 'yapf'],
+  ['ruff', 'flake8', 'pylint', 'pyflakes', 'pycodestyle'],
+  ['ruff', 'isort'],
 ];
+// A tool may be in several families; two tools are alternatives when they share one (black and flake8 do not).
 const FAMILY_OF = new Map();
-FAMILIES.forEach((f, i) => f.forEach((t) => FAMILY_OF.set(t, i)));
+FAMILIES.forEach((f, i) => f.forEach((t) => FAMILY_OF.set(t, [...(FAMILY_OF.get(t) || []), i])));
+const sameFamily = (x, y) => { const a = FAMILY_OF.get(x), b = FAMILY_OF.get(y); return !!(a && b && a.some((i) => b.includes(i))); };
 
 const STOP = new Set(('a an the and or but of to in on at for with by from as is are be been was were it its this that these those we our you your ' +
   'use uses used using always never not no do does don\'t should must can will would from now then than when which who what all any every ' +
@@ -199,7 +205,7 @@ function contradiction(newText, oldText) {
   for (const t of bA) if (uB.has(t) && !uA.has(t) && !bB.has(t)) return { kind: 'contradiction', score: 1, why: `the new rule rules out ${t}, this line says to use it` };
   for (const t of bB) if (uA.has(t) && !uB.has(t) && !bA.has(t)) return { kind: 'contradiction', score: 1, why: `this line rules out ${t}, the new rule says to use it` };
   for (const x of A.pos) for (const y of B.pos) {
-    if (x !== y && FAMILY_OF.get(x) === FAMILY_OF.get(y) && !A.pos.has(y) && !B.pos.has(x)) {
+    if (x !== y && sameFamily(x, y) && !A.pos.has(y) && !B.pos.has(x)) {
       return { kind: 'contradiction', score: 0.9, why: `${x} (new) vs ${y} (this line)` };
     }
   }
@@ -234,9 +240,8 @@ function compare(newText, oldText, newEntry, oldEntry) {
 function covers(newText, oldText) {
   const A = tools(newText), B = tools(oldText);
   for (const t of A.neg) {
-    const fam = FAMILY_OF.get(t);
-    if (fam == null) continue;
-    for (const x of A.pos) if (FAMILY_OF.get(x) === fam && B.pos.has(x)) return { kind: 'duplicate', score: 0.8, why: `both settle the ${x} choice: make one line hold it` };
+    if (!FAMILY_OF.has(t)) continue;
+    for (const x of A.pos) if (sameFamily(x, t) && B.pos.has(x)) return { kind: 'duplicate', score: 0.8, why: `both settle the ${x} choice: make one line hold it` };
   }
   return null;
 }
