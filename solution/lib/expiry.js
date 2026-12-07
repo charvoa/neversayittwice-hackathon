@@ -24,7 +24,7 @@ function askText(asks, st) {
   if (!fresh.length) return null;
   for (const a of fresh) st.asked[a.id] = Date.now();
   return 'never-say-it-twice: the plugin kept these rules because their end cannot be proven; ask the person in one line whether each ' +
-    'still applies. If not, run `nsit forget m:<id> --why "<what they said>"`; if it does, leave it:\n' +
+    'still applies. If not, run `nsit forget m:<id> --why \'<what they said>\'`; if it does, leave it:\n' +
     fresh.map((a) => `- "${a.rule}" (m:${a.id}, ${a.file}): ${a.why}`).join('\n');
 }
 
@@ -75,7 +75,7 @@ function saidEnded(dir, prompt) {
   if (!hits.length) return null;
   return 'never-say-it-twice: the user says something happened that may end a kept rule:\n' +
     hits.map(({ e, ends }) => `- "${lines.visible(e.text).replace(/, because[\s\S]*$/, '')}" (in ${e.file}, ends when ${conditions.describe(ends)}): ` +
-      `retire it with \`nsit forget m:${e.id} --why "<what happened, in your words>"\``).join('\n') +
+      `retire it with \`nsit forget m:${e.id} --why \'<what happened, in your words>\'\``).join('\n') +
     '\nIf it really happened, run that now and tell the user in one line; if not, leave the rule.';
 }
 

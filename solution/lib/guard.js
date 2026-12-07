@@ -699,7 +699,7 @@ function correction(dir, st, prompt) {
   const hits = store.entries(dir).map((e) => matchersOf(e, dir)).filter((m) => agrees(prompt, m)).slice(0, 2);
   if (!hits.length && !STRONG_RE.test(String(prompt))) return null;
   if (!hits.length) return { lesson: true, text: P + 'this message corrects you. Keep the lesson with its reason so it is not repeated: what to do here (not what went wrong), ' +
-    'because <the user\'s reason>: `nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it). ' +
+    'because <the user\'s reason>: `nsit similar \'<rule>\'`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it). ' +
     'Add `--blocks \'<command>\'` when the lesson rules out a command, `--blocks-path \'<glob>\'` when it rules out editing some files.' };
   const out = [];
   for (const m of hits) {

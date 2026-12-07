@@ -310,7 +310,7 @@ function staleText(dir, max = 3) {
     if (rule) {
       r += ` Fix it in place: \`nsit edit ${ref} --rule ${sq(rule.replace(/[.\s]+$/, ''))} --because ${sq(keptReason(s.text) || s.fix.because)} ${who} --why ${sq('stale: ' + s.fix.why)}\``;
     } else {
-      r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why "…"\`.`;
+      r += ` Ask the user what replaced it, or remove the line with \`nsit forget ${ref} --why \'…\'\`.`;
     }
     return r;
   });

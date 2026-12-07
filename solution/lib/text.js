@@ -1,9 +1,9 @@
 'use strict';
 // Everything the hooks say to the model, in one place. Short, factual, with the exact command to run.
 
-const HOW = 'run `nsit similar "<rule>"`; if it lists a contradiction or duplicate, change that line in place with ' +
-  '`nsit edit <ref> --rule "…" --because "…" --situation "…" --role user --why "…"`, otherwise run ' +
-  '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>" --role user`';
+const HOW = 'run `nsit similar \'<rule>\'`; if it lists a contradiction or duplicate, change that line in place with ' +
+  '`nsit edit <ref> --rule \'…\' --because \'…\' --situation \'…\' --role user --why \'…\'`, otherwise run ' +
+  '`nsit remember --rule \'…\' --because \'<the user\'s reason>\' --situation \'<what was going on, in your words>\' --role user`';
 
 const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=<the date said, YYYY-MM-DD>` (it holds through that day), `file_exists=<path>`, ' +
   '`file_absent=<path>`, `commit_matches=<words>`, `file_contains=<path>:<text>` or `file_lacks=<path>:<text>` for "while pyproject.toml says >=3.9")';
@@ -12,7 +12,7 @@ const STANDING =
   'never-say-it-twice (project memory) is active in this project.\n' +
   '- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, ' +
   'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
-  '- Add `--paths "src/api/**"` only when the rule is about one folder; otherwise it applies to the whole project. ' +
+  '- Add `--paths \'src/api/**\'` only when the rule is about one folder; otherwise it applies to the whole project. ' +
   'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
   'The role is who it came from ("user", "user, citing the tech lead", "Claude, after a failed command"), never a name; the reason is never "the user asked". Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
   '- A rule that rules out a command, files, a package or a call ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/", "never import `moment`") is enforced: ' +
@@ -23,16 +23,16 @@ const STANDING =
   'It is the only way to change project memory: Write/Edit into .claude/ is refused. The remember skill has the details.';
 
 const DECISION = 'never-say-it-twice: this message states a decision or a convention. Before you finish, keep it with its reason: ' +
-  '`nsit similar "<rule>"`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it).';
+  '`nsit similar \'<rule>\'`, then `nsit remember …` (or `nsit edit <ref> …` if a line already covers it).';
 
 const UNTIL = 'never-say-it-twice: this message sets a rule that ends ("until …"). Keep it with its end condition so the plugin retires it by itself ' +
-  'when that happens: `nsit similar "<rule>"`, then `nsit remember … ' + ENDS_HOW + '`. Use the exact branch name or version.';
+  'when that happens: `nsit similar \'<rule>\'`, then `nsit remember … ' + ENDS_HOW + '`. Use the exact branch name or version.';
 
 const ANSWER = 'never-say-it-twice: this message answers the question you asked. If the answer settles a choice for this project, ' +
-  'keep it with its reason before you finish: `nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`.';
+  'keep it with its reason before you finish: `nsit similar \'<rule>\'`, then `nsit remember …` or `nsit edit <ref> …`.';
 
 const ASKED = 'never-say-it-twice: the user answered your question. If the answer settles a choice for this project, keep it with its reason: ' +
-  '`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`.';
+  '`nsit similar \'<rule>\'`, then `nsit remember …` or `nsit edit <ref> …`.';
 
 function secretWarning(kinds) {
   return `never-say-it-twice: this message contains a credential (${kinds.join(', ')}). Use it for the task if needed, but never write it ` +
@@ -40,7 +40,7 @@ function secretWarning(kinds) {
 }
 
 const STOP_BLOCK = 'never-say-it-twice: the user stated a decision or answered your question this turn, and nothing was kept. ' +
-  'Keep it now with its reason (`nsit similar "<rule>"`, then `nsit remember …` or `nsit edit <ref> …`), ' +
+  'Keep it now with its reason (`nsit similar \'<rule>\'`, then `nsit remember …` or `nsit edit <ref> …`), ' +
   'or, if it is not a lasting rule for this project, say so in one sentence.';
 
 // Every lesson ask (session 19): what keeping it writes, and which words of the person rule it out. "Without changing any

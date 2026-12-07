@@ -12,8 +12,8 @@ const scope = require('./scope');
 const SW = require('./shellwrites');
 
 const USAGE = `usage:
-  nsit similar "<rule text>"                      lines that say the same or the opposite (run this first)
-  nsit remember --rule R --because B --situation S --role R [--paths "src/api/**"] [--scope S] [--ends kind=value] [--new] [--local]
+  nsit similar \'<rule text>\'                      lines that say the same or the opposite (run this first)
+  nsit remember --rule R --because B --situation S --role R [--paths \'src/api/**\'] [--scope S] [--ends kind=value] [--new] [--local]
       --local: keep it in CLAUDE.local.md (not tracked by git, this checkout only) when the user forbade changing tracked files
   nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W] [--withhold]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
@@ -28,7 +28,7 @@ const USAGE = `usage:
   nsit forget <m:id | file:line> --why W [--withhold]
       --withhold: HISTORY.md records that a line changed, not its old wording (use it when the old line held a value
               that must not be copied anywhere, e.g. a credential the check did not catch)
-  nsit move <m:id | file:line> --paths "src/api/**"     a line that only applies to one folder goes to that folder's rule file
+  nsit move <m:id | file:line> --paths \'src/api/**\'     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
 const BOOL_FLAGS = new Set(['new', 'withhold', 'local']);
@@ -200,7 +200,7 @@ function cmdSimilar(pos, opt, out) {
   out('similar lines (a contradiction or duplicate must be edited in place, not added again):');
   for (const m of found) out(describe(m));
   const first = found.find((m) => m.kind !== 'related');
-  if (first) out(`\nnext: nsit edit ${first.file}:${first.line} --rule "..." --because "..." --situation "..." --why "..."`);
+  if (first) out(`\nnext: nsit edit ${first.file}:${first.line} --rule \'...\' --because \'...\' --situation \'...\' --why \'...\'`);
   return 0;
 }
 
@@ -241,7 +241,7 @@ function cmdRemember(pos, opt, out) {
       // a line without one needs.
       const q = (v) => "'" + String(v).replace(/'/g, '’') + "'";
       out(`\nnext: nsit edit ${hits[0].file}:${hits[0].line} --rule ${q(l.rule)} --because ${q(l.because)} --situation ${q(l.situation)}` +
-        (l.role ? ` --role ${q(l.role)}` : '') + ' --why "..."');
+        (l.role ? ` --role ${q(l.role)}` : '') + ' --why \'...\'');
       out('(only if it really is a different rule: run the same remember command again with --new)');
       return 3;
     }
@@ -369,7 +369,7 @@ function lintProblems(dir) {
     const miss = lines.missing(p);
     if (miss.length) problems.push(`${e.file}:${e.line} m:${e.id} is missing: ${miss.join(', ')}`);
     const weak = p.because && p.rule ? weakReason(p.because, p.rule) : null;
-    if (weak) problems.push(`${e.file}:${e.line} m:${e.id} has a weak reason (${weak}): ask the person why, then \`nsit edit ${e.id} --because "<reason>"\``);
+    if (weak) problems.push(`${e.file}:${e.line} m:${e.id} has a weak reason (${weak}): ask the person why, then \`nsit edit ${e.id} --because \'<reason>\'\``);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has no date`);
     else if (!realDate(p.date)) problems.push(`${e.file}:${e.line} m:${e.id} has an impossible date (${p.date})`);
     else if (p.date > tomorrow()) problems.push(`${e.file}:${e.line} m:${e.id} has a date in the future (${p.date})`);

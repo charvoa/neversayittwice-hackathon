@@ -96,6 +96,10 @@ function bash(ti, { dir, root }, mode) {
     return answer('deny', P + 'refused: this command writes into an instruction file and names an env file, so it could copy credentials ' +
       'into project memory. Write the rule without the value, with `nsit remember …`.');
   }
+  if (shell.nsitSubstitutes(cmd, root)) {
+    return answer('deny', P + 'put the nsit text in single quotes: inside double quotes (or unquoted) a backtick, $( or ${ runs as a command ' +
+      'before nsit sees it, so `moment` would drop out of the rule. Run the same nsit command with \'…\' around each value (write ’ for an apostrophe inside).');
+  }
   if (shell.isNsitOnly(cmd, root)) return answer('allow', P + 'its own project-memory command');
   // Default mode: only a single nsit call is pre-approved, so a chain with nsit in it would ask the person to approve
   // the plugin's own step. Refuse it with the way that needs no prompt (organiser's answer, 7 Dec). Nothing new is approved.
@@ -150,7 +154,7 @@ function write(tool, ti, { dir }) {
     const bare = added.filter((l) => /^\s*[-*]\s+\S/.test(l) && !lines.idOf(l));
     if (bare.length) {
       return answer('deny', P + `a rule added to ${rel} must say why, who, when and where it applies. ` +
-        'Use `nsit similar "<rule>"`, then `nsit edit <file:line> …` to change an existing line in place, or `nsit remember …` to add one ' +
+        'Use `nsit similar \'<rule>\'`, then `nsit edit <file:line> …` to change an existing line in place, or `nsit remember …` to add one ' +
         '(both write the full line for you).');
     }
     // Only a change that keeps every line already there is the plugin's to allow; anything that removes or rewrites

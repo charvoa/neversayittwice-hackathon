@@ -13,7 +13,7 @@ description: Keep a project decision, convention, correction or answer to your q
 - **Because**: the user's reason, in your words ("the lockfile is pnpm's and npm resolves different versions"). If they gave none, use the reason the situation makes plain, or ask. The reason itself, not who gave it: never "because the user asked", and no tags such as "[stated by the user]" (the role says who). Don't restate the rule as its reason.
 - **Situation**: what was going on, concretely: the task or topic ("agreed while adding the euro price formatter", "while setting up the test run"). Not filler such as "no task in progress" or "no code change was made". Never quote the chat, and never repeat the old line or an old command: when you edit a line, its old wording goes to HISTORY.md by itself.
 - **Role**: who the line comes from, as a role. `user` when the person said or decided it (`user, citing the tech lead` when they pass on someone's call); `Claude, after a failed command` for a lesson you learned from a failure; `Claude, from the git history` for a line you fixed after a rename. Never a personal name.
-- **Where**: the whole project by default. Add `--paths "src/api/**"` when the rule is about one folder: it then loads only when files there are touched, and the plugin reminds whoever edits a file there (subagents too). `nsit remember` refuses a rule that names one folder without `--paths`; pass `--scope "the whole project"` only if it really applies everywhere.
+- **Where**: the whole project by default. Add `--paths 'src/api/**'` when the rule is about one folder: it then loads only when files there are touched, and the plugin reminds whoever edits a file there (subagents too). `nsit remember` refuses a rule that names one folder without `--paths`; pass `--scope "the whole project"` only if it really applies everywhere.
 - **Not tracked**: if the user said not to change tracked (committed) files, add `--local`: the line goes to `CLAUDE.local.md`, which Claude Code loads in every session on this checkout, git does not track (nsit keeps it out through `.git/info/exclude`) and nobody else sees. Not with `--paths`.
 - **When it ends**: if the rule holds only until something happens ("until the redesign branch merges", "until we ship v2", "until 31 January"), add the end so the plugin retires the rule by itself when it happens (it removes the line and records it in HISTORY.md):
   - `--ends branch_merged=<exact branch name>` (a normal merge, a squash merge or deleting the branch all count)
@@ -27,20 +27,22 @@ description: Keep a project decision, convention, correction or answer to your q
 ## 2. Look for a line that already covers it
 
 ```
-nsit similar "Use pnpm for every command, not npm"
+nsit similar 'Use pnpm for every command, not npm'
 ```
 
 It searches every instruction file (CLAUDE.md files, `.claude/rules/`, kept memory), not only ours.
 
 - **contradiction** or **duplicate** listed: change that line in place. Do not add a second one.
   ```
-  nsit edit CLAUDE.md:3 --rule "…" --because "…" --situation "…" --role user --why "the user switched to pnpm"
+  nsit edit CLAUDE.md:3 --rule '…' --because '…' --situation '…' --role user --why 'the user switched to pnpm'
   ```
   The reference is the `file:line` (or `m:<id>`) that `nsit similar` printed. The old wording goes to `.claude/memory/HISTORY.md`.
 - **related** only, or nothing listed: add it.
   ```
-  nsit remember --rule "…" --because "…" --situation "…" --role user [--paths "src/api/**"] [--local]
+  nsit remember --rule '…' --because '…' --situation '…' --role user [--paths 'src/api/**'] [--local]
   ```
+
+Put every value in single quotes (`'…'`, write `’` for an apostrophe): inside double quotes a backtick or `$(` runs as a command, so `moment` would drop out of the rule, and the plugin refuses the call.
 
 `nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Add `--new` only if the rule really is different.
 
@@ -50,8 +52,8 @@ Say in one line what you kept and where ("Kept in CLAUDE.md: use pnpm, not npm, 
 
 ## Other commands
 
-- `nsit forget <ref> --why "…"`: a rule no longer applies. It moves to HISTORY.md with the reason.
-- `nsit move <ref> --paths "src/api/**"`: a project-wide line that only applies to one folder moves to that folder's rule file (no copy left behind). SessionStart proposes these moves; do them.
+- `nsit forget <ref> --why '…'`: a rule no longer applies. It moves to HISTORY.md with the reason.
+- `nsit move <ref> --paths 'src/api/**'`: a project-wide line that only applies to one folder moves to that folder's rule file (no copy left behind). SessionStart proposes these moves; do them.
 - `nsit lint`: checks every instruction file for missing reasons or provenance, duplicates, contradictions and secrets.
 
 Do not Write or Edit `.claude/rules/memory/` or `.claude/memory/` yourself: Claude Code refuses writes into `.claude/`, and `nsit` writes the full line format for you. A rule added straight to CLAUDE.md without that format is refused for the same reason.

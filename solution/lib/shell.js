@@ -28,6 +28,26 @@ function words(cmd) {
   return out;
 }
 
+// An nsit call whose text the shell would rewrite: a backtick, $( or ${ outside single quotes runs or expands before nsit
+// sees it (`nsit similar "never import `moment`"` keeps "never import " and runs `moment`). Session 21, strict run.
+function nsitSubstitutes(cmd, root) {
+  const t = String(cmd || '').trim();
+  const first = t.split(/\s+/);
+  const head = first[0] === 'node' ? first[1] : first[0];
+  const ours = root ? path.join(root, 'bin', 'nsit') : null;
+  if (!head || !(head === 'nsit' || (ours && path.resolve(head.replace(/^['"]|['"]$/g, '')) === ours))) return false;
+  let q = null;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q === "'") { if (c === "'") q = null; continue; }
+    if (c === '\\' && q !== "'") { i++; continue; }
+    if (c === '`' || (c === '$' && /[({]/.test(t[i + 1] || ''))) return true;
+    if (c === '"') q = q === '"' ? null : '"';
+    else if (c === "'" && !q) q = "'";
+  }
+  return false;
+}
+
 // True only for `nsit …`, `<plugin root>/bin/nsit …` or `node <plugin root>/bin/nsit …`, with nothing chained.
 function isNsitOnly(cmd, root) {
   const w = words(String(cmd || '').trim());
@@ -75,4 +95,4 @@ function namesEnvFile(cmd) {
   return false;
 }
 
-module.exports = { chainsNsit, words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
+module.exports = { nsitSubstitutes, chainsNsit, words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
