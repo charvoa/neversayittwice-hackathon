@@ -19,7 +19,7 @@ const STANDING =
   'put it in backticks, or add `--blocks`, `--blocks-path`, `--blocks-import` or `--blocks-code`. A refusal from never-say-it-twice stands: ' +
   'do not try another way around it; only the person can lift it.\n' +
   '- Never put a password, token or key in a kept rule; describe it instead ("the staging password, kept outside the repo").\n' +
-  '- `nsit` is on the PATH and pre-approved; run it as a single command, without asking for permission, then tell the user in one line what was kept. ' +
+  '- `nsit` is on the PATH and pre-approved; run `nsit` on its own, one call per command with nothing chained before or after it (a chain such as `cat x; nsit …` needs the person\'s approval), without asking for permission, then tell the user in one line what was kept. ' +
   'It is the only way to change project memory: Write/Edit into .claude/ is refused. The remember skill has the details.';
 
 const DECISION = 'never-say-it-twice: this message states a decision or a convention. Before you finish, keep it with its reason: ' +
