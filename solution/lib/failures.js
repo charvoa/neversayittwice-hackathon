@@ -40,7 +40,7 @@ const CLASSES = RULES.map((r) => r[0]).concat(['failed']);
 // as opposed to the code being wrong (a failing test is fixed in the code, not by another command).
 const FORM = new Set(['wrong package manager', 'missing script', 'command not found', 'missing dependency', 'permission denied', 'failed']);
 
-const MARKERS = /\[build failed\]|could not compile|cannot find symbol|BUILD FAILURE|BUILD FAILED|FAILURE: Build failed|^\[ERROR\]|npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
+const MARKERS = /^FAILED \((?:errors|failures)=\d+|\[build failed\]|could not compile|cannot find symbol|BUILD FAILURE|BUILD FAILED|FAILURE: Build failed|^\[ERROR\]|npm ERR!|ELIFECYCLE|ERR_PNPM_|command not found|^Error:|^\s*FAIL\b|# fail [1-9]|\b[1-9]\d* (failing|failed)\b|Traceback \(most recent call last\)|error TS\d+/m;
 
 function base(w) { return path.basename(String(w || '')); }
 const WORD = /^[a-z][\w:.+-]{0,30}$/i;
@@ -371,7 +371,9 @@ function argPair(dir, st, command, fam, now) {
   }
   f.paired = true;
   if (declined(st, 'args:' + canon(fam))) return null;
-  let shown = w.map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${sq(x).replace(/"/g, '')}"`)).join(' ');
+  // The variables the working command set are part of how to run it (27x3 Py #1, session 20).
+  const vars = envOf(command).map(([n, v]) => `${n}=${v}`);
+  let shown = [...vars, ...w].map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${sq(x).replace(/"/g, '')}"`)).join(' ');
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) return null;
   st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam) };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with more arguments: \`${sq(shown)}\`. Keep how to run it here ` +

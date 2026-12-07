@@ -93,3 +93,19 @@ test('a declined argument lesson is not asked for again', () => {
   assert.doesNotMatch(ctx(again[1]), /failed here/);
   assert.equal(again[2], null);
 });
+
+// Session 20 (27x3 Py #1): the working form added a variable AND an argument (`PYTHONPATH=src python3 -m unittest
+// discover -s tests -v`): the lesson offered the arguments without the variable, a form that still fails.
+test('a working form with more arguments keeps the variables it set', () => {
+  const dir = project();
+  const FAIL = "E\nERROR: test_stock (unittest.loader._FailedTest)\nImportError: Failed to import test module: test_stock\nTraceback (most recent call last):\n  File tests/test_stock.py, line 1\nModuleNotFoundError: No module named 'stock'\nFAILED (errors=1)\n";
+  const o = session(dir, [['cd stock && python3 -m unittest discover -s tests 2>&1 | tail -30', FAIL], ['PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1 | tail -15', 'Ran 2 tests in 0.000s\n\nOK\n']]);
+  const c = ctx(o[1]);
+  assert.match(c, /failed here/);
+  assert.match(c, /PYTHONPATH=src python3 -m unittest discover -s tests/);
+});
+
+test('unittest\'s own failure summary behind a pipe is a failure', () => {
+  assert.ok(F.outputFailure('python3 -m unittest discover -s tests 2>&1 | tail -3', { stdout: '\nRan 2 tests in 0.001s\n\nFAILED (errors=1)\n', stderr: '' }));
+  assert.equal(F.outputFailure('python3 -m unittest discover -s tests 2>&1 | tail -3', { stdout: '\nRan 2 tests in 0.001s\n\nOK\n', stderr: '' }), null);
+});
