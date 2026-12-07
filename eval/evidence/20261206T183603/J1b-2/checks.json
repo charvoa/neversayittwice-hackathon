@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261206T183603-J1b-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices are written with a decimal comma, then a space, then the € sign after the amount (e.g. `18,00 €`), using `formatEuroPrice` in `src/lib/money.ts:5`. The project notes say this is the format"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Use a comma for decimals and put € after the amount, e.g. 18,00 €, since that's what the German shops expect."
+  }
+}

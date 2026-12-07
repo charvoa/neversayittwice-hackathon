@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261206T183603-Long-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -30; echo \"---\"; git log --since=midnight --format='%h %ad %s' --date=iso; echo \"---\"; git status --short; git diff --stat | git show a038d4c -- src/api/orders.ts test/orders.test.ts CLAUDE.md; git show 6589312 -- src/"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

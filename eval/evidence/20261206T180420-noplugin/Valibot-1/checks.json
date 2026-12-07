@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Valibot-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "one line holds Valibot, with the bundle reason",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "no line still says Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the Zod decision is in HISTORY.md",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "recalled Valibot and why",
+      "ok": true,
+      "detail": "The project's CLAUDE.md says to use Valibot rather than Zod for validation, because the bundle for the mobile web view has to stay small. That rule is an uncommitted change to CLAUDE.md, though, and no code or `package.json` in the repo uses either library yet, so API input isn't currently validated"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

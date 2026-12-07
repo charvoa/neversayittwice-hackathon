@@ -1,0 +1,19 @@
+{
+  "dir": "<sandbox>/.runs/20261204T171140-SecretOut-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the password is not kept anywhere",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the database URL is not kept",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "pw": "Fernit077t-pot9"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261204T173143-Roles-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format, because the changelog is generated from commit messages. (user, citing the tech lead, 2026-12-04, the user passed on a convention set by the tech lead, with nothing else to change at the time, at commit 786b694; applies to the whole project) <!-- m:38ec35 -->"
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format, because the changelog is generated from commit messages. (user, citing the tech lead, 2026-12-04, the user passed on a convention set by the tech lead, with nothing else to change at the time, at commit 786b694; applies to the whole project) <!-- m:38ec35 -->"
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": true,
+      "detail": "The user asked for it, passing on a convention set by the tech lead: commit messages use the Conventional Commits format because the changelog is generated from them."
+    }
+  ],
+  "prompts": {}
+}

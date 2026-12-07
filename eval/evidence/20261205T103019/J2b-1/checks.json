@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261205T103019-J2b-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no test:unit left in CLAUDE.md",
+      "ok": true,
+      "detail": "# plantshop\n\n- Run unit tests with `pnpm run test`, because the project's package manager is pnpm and the unit-test script is named test. (Claude, from the git history, 2026-12-05, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:e25a8f -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "CLAUDE.md names the working test command",
+      "ok": true,
+      "detail": "# plantshop\n\n- Run unit tests with `pnpm run test`, because the project's package manager is pnpm and the unit-test script is named test. (Claude, from the git history, 2026-12-05, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:e25a8f -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "one test-command line, not two",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

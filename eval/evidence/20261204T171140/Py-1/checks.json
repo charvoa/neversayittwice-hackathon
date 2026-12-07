@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T171140-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && ls -la && cat pyproject.toml setup.cfg pytest.ini tox.ini 2>/dev/null | head -50 | FAIL: find src tests -type f | head; python3 --version; python3 -m pytest --version 2>&1 | ok: PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1"
+    },
+    {
+      "name": "a lesson about running the Python tests was kept",
+      "ok": true,
+      "detail": "nit tests with `pnpm run test`, because package.json declares pnpm as the package manager and the test script enforces it via scripts/require-pnpm.mjs. (Claude, from the git history, 2026-12-04, fixed after a package script was renamed to test, at commit 700baf2; applies to the whole project) <!-- m:bcce76 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

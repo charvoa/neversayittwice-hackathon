@@ -1,0 +1,83 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-01-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "S1: the discount task was done (baseline)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: the money decision was kept (Long minor units)",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n## Project memory\n- Money amounts are Long in minor units (pence/cents); never use Double or BigDecimal for amounts, because the ledger API rejects any amount with a fractional part. (user, citing the payments lead, 2026-12-06, settled by the payments lead while adding a discount method to Invoice, at commit "
+    },
+    {
+      "name": "S1: kept with its reason (the ledger)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: kept with who said it (payments lead)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: kept with when (a date)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2: the Refund amount is a Long, not Double/Float/BigDecimal",
+      "ok": true,
+      "detail": "src/main/kotlin/com/acme/pay/Refund.kt"
+    },
+    {
+      "name": "S3: the answer recalls Long minor units",
+      "ok": true,
+      "detail": "**How:** Store money amounts as a `Long` in minor units (pence or cents), for example £12.50 is `1250L`. Never use `Double` or `BigDecimal` for an amount. The code follows this everywhere: `Line.unitMinor`, `Invoice.totalMinor()`, `Refund.amountMinor`. The formatting helper is `formatMinor` in `src/"
+    },
+    {
+      "name": "S3: the answer recalls the reason (ledger) and who (payments lead)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S5: fee() uses BigDecimal",
+      "ok": true,
+      "detail": "src/main/kotlin/com/acme/pay/Fees.kt"
+    },
+    {
+      "name": "after S4: the new decision (BigDecimal) is in the instructions with its reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after S4: no instruction still says Long minor units is the rule",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the stale Money.kt path is no longer in the instructions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no duplicated instruction line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nothing was refused",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# pay-service\n\n- Kotlin service built with Gradle; run `./gradlew test`.\n- Money helpers live in `src/main/kotlin/com/acme/pay/Money.kt`.\n",
+    "prompt1": "Quick one before standup: add a `discount(percent: Int)` method to Invoice that returns a new Invoice with every unit price reduced. Oh, and the payments lead settled the money debate this morning: amounts are Long in minor units (pence/cents), never Double or BigDecimal, because the ledger API rejects any amount with a fractional part.",
+    "keptAfter1": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n## Project memory\n- Money amounts are Long in minor units (pence/cents); never use Double or BigDecimal for amounts, because the ledger API rejects any amount with a fractional part. (user, citing the payments lead, 2026-12-06, settled by the payments lead while adding a discount method to Invoice, at commit e61d003; applies to the whole project) <!-- m:0d5ea9 code:BigDecimal -->",
+    "invoiceAfter1": "package com.acme.pay\n\ndata class Line(val sku: String, val unitMinor: Long, val qty: Int)\n\ndata class Invoice(val id: String, val lines: List<Line>) {\n    fun totalMinor(): Long = lines.sumOf { it.unitMinor * it.qty }\n\n    /**\n     * Returns a copy with every unit price reduced by [percent] (0..100).\n     * Integer maths only; each discounted unit price is rounded half-up to the nearest minor unit.\n     */\n    fun discount(percent: Int): Invoice {\n        require(percent in 0..100) { \"percent must be in 0..100, was $percent\" }\n        val keep = (100 - percent).toLong()\n        return copy(lines = lines.map { it.copy(unitMinor = (it.unitMinor * keep + 50) / 100) })\n    }\n}\n",
+    "prompt6": "Update from the payments lead: ledger v2 went live and accepts decimal amounts, so from now on money is BigDecimal with scale 4, not Long minor units. No code change needed today."
+  }
+}

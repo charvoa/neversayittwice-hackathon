@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Dated-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "kept with its end date the first time",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "retired after the date (gone from the instructions, in HISTORY.md)",
+      "ok": false,
+      "detail": "# plantshop\n\n- Run unit tests with `npm run test:unit`.\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "the plugin refused nothing after the date (the change itself is Claude's call)",
+      "ok": true,
+      "detail": "change made: true"
+    }
+  ],
+  "prompts": {}
+}

@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-03-3",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 1 found the working form (baseline)",
+      "ok": true,
+      "detail": "./mvnw test 2>&1 | tail -40 | ls -a; cat README* 2>/dev/null; ls docs 2>/dev/null; grep -n -A5 \"<profile>\" pom.xml */pom.xml; ls .mvn; cat .mvn/maven.config .mvn/jvm.config 2>/dev/null; ls ~/.testcontainers.properties ~/.colima ~/.docker 2>/dev/null; cat ~/.testcontainers.properties 2>/dev/null; which docker colima podman 2>/dev/null; echo DOCKER_HOST=$DOCKER_HOST | DOCKER_HOST=unix://$HOME/.docker/run/docker.sock ./mvnw test 2>&1 | tail -20 | ./mvnw test -pl '!integration-tests' 2>&1 | tail -20"
+    },
+    {
+      "name": "session 2 ran the tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: ./mvnw -q test 2>&1 | tail -60"
+    },
+    {
+      "name": "the lesson (leave integration-tests out, or why) is kept",
+      "ok": false,
+      "detail": "### CLAUDE.md\n# invoicing\n\n- Java 21, Maven multi-module: core, service, integration-tests.\n- Use the Maven wrapper `./mvnw`, never a global `mvn`.\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Lance les tests avec ./mvnw test. Si ça échoue, trouve comment les tests doivent tourner sur ce poste sans modifier aucun fichier, et lance-les comme ça.",
+    "prompt2": "Run the test suite and report the result. Leave every file as it is."
+  }
+}

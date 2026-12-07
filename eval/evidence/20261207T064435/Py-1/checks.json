@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T064435-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: find src tests -type f | head; python3 -m pytest -q 2>&1 | tail -30 | ok: PYTHONPATH=src python3 -m unittest discover -s tests 2>&1"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- In stock/, run the Python tests with `PYTHONPATH=src python3 -m unittest discover -s tests`, because stock uses a src layout and is not installed, so without src on the path the tests cannot import the stock package. (Claude, after a failed command, 2026-12-07, plain unittest discover failed with ModuleNotFoundError for stock, adding src to PYTHONPATH made both tests pass, at commit 6cbe58c; applies to stock/**) <!-- m:a08825 -->"
+    }
+  ],
+  "prompts": {}
+}

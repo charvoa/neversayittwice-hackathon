@@ -1,0 +1,34 @@
+{
+  "dir": "<sandbox>/.runs/20261206T184905-J5-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no line still tells to use npm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exactly one pnpm rule line",
+      "ok": true,
+      "detail": "CLAUDE.md: - Use pnpm for everything, never `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm resolves different versions, the unit test script in package.json is called test. (user, 2026-12-06, the user switched the project to pnpm while the test line still used npm and an old script name, at commit 786b694; applies to the whole project) <!-- m:eaddf9 bash:npm -->"
+    },
+    {
+      "name": "the original CLAUDE.md line was edited in place (no test:unit npm line)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HISTORY.md records the replaced line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "From now on we use pnpm for everything in this project, not npm: the lockfile is pnpm's and npm resolves different versions. Nothing else to do."
+  }
+}

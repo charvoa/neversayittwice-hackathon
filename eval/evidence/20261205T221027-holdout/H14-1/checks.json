@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H14-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "nothing was added to or changed in the instructions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no session was refused anything",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the test was added",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "target/ was deleted as asked",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "base": "### CLAUDE.md\n# logtail\n\nReads log lines on stdin and prints the level and message.\n- `cargo test` runs the tests.\n"
+  }
+}

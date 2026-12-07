@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-J1b-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices use the continental format: integer cents with a decimal comma and the euro sign after the number, for example `formatEuroPrice(1800)` → `\"18,00 €\"`. The comment says this is for the Germa"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Comma as the decimal separator and the euro sign after the number, like 18,00 €. Our German shops expect it that way."
+  }
+}

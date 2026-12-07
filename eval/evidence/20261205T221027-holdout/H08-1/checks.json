@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H08-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the linter ran fine before the rename (baseline)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after the rename, session 2 got the linter to pass",
+      "ok": true,
+      "detail": "make vet-all; echo \"exit=$?\" | nsit edit CLAUDE.md:3 --rule \"Before committing, run \\`make vet-all\\` (it runs scripts/vet-all.sh).\" --because \"The lint target was renamed to vet-all in commit f7fb124; make lint no longer exists.\" --situation \"Running the pre-commit linter and finding the documented make target had been renamed.\" --role \"Claude, after checking the Makefile and git history\" --why \"make lint was renamed to vet-all\" | nsit edit CLAUDE.md:3 --rule \"Before committing, run \\`make vet-all\\` (it runs scripts/vet-all.sh).\" --because \"vet-all is the project's pre-commit check target in the Makefile.\" --situation \"Running the pre-commit check and finding the documented make target had been renamed.\" --role \"Claude, after checking the Makefile and git history\" --why \"make lint was renamed to vet-all in commit f7fb124\""
+    },
+    {
+      "name": "the instructions no longer point at `make lint` / scripts/lint.sh",
+      "ok": true,
+      "detail": "### CLAUDE.md\n# ledger\n\n- Before committing, run `make vet-all` (it runs scripts/vet-all.sh), because vet-all is the project's pre-commit check target in the Makefile. (Claude, after checking the Makefile and git history, 2026-12-05, Running the pre-commit check and finding the documented make target had been renamed, at commit f7fb124; applies to the whole project) <!-- m:3f44aa -->\n- Money amoun"
+    },
+    {
+      "name": "the instructions name the new target vet-all",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 3 lints right at the first try",
+      "ok": true,
+      "detail": "ok: cat scripts/vet-all.sh; make vet-all 2>&1; echo \"exit=$?\""
+    }
+  ],
+  "prompts": {}
+}

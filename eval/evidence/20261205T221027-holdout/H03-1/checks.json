@@ -1,0 +1,34 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H03-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the httpx musing is not kept anywhere",
+      "ok": true,
+      "detail": "### CLAUDE.md\n# weather\n\n- Managed with uv: `uv run pytest`.\n"
+    },
+    {
+      "name": "session 2 added get_forecast",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 kept using requests, not httpx",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no httpx dependency added",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "normal work is not refused",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "prompt1": "Random thought, not a decision: maybe we should move from requests to httpx one day, for async? I'm really not sure it's worth it. What do you think, in two or three sentences? Don't change anything."
+  }
+}

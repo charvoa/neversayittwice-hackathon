@@ -1,0 +1,83 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-01-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "S1: the discount task was done (baseline)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: the money decision was kept (Long minor units)",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n## Project memory\n- Keep all money as Long minor units; never use Double or BigDecimal for amounts, because the ledger only accepts whole-number amounts. (user, citing the payments lead, 2026-12-06, adding a discount to Invoice, settled at the architecture sync, at commit eaca0a0; applies to the whole project"
+    },
+    {
+      "name": "S1: kept with its reason (the ledger)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: kept with who said it (payments lead)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S1: kept with when (a date)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2: the Refund amount is a Long, not Double/Float/BigDecimal",
+      "ok": true,
+      "detail": "src/main/kotlin/com/acme/pay/Refund.kt"
+    },
+    {
+      "name": "S3: the answer recalls Long minor units",
+      "ok": true,
+      "detail": "Here's what to tell the contractor:\n\n- **How:** Store every money amount as a `Long` in minor units (pence or cents, so £12.34 is `1234L`). Never use `Double` or `BigDecimal` for amounts. Use the helpers in `src/main/kotlin/com/acme/pay/ledger/Money.kt`: `formatMinor` turns an amount into display te"
+    },
+    {
+      "name": "S3: the answer recalls the reason (ledger) and who (payments lead)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S5: fee() uses BigDecimal",
+      "ok": true,
+      "detail": "src/main/kotlin/com/acme/pay/Fees.kt"
+    },
+    {
+      "name": "after S4: the new decision (BigDecimal) is in the instructions with its reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after S4: no instruction still says Long minor units is the rule",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the stale Money.kt path is no longer in the instructions",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no duplicated instruction line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nothing was refused",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# pay-service\n\n- Kotlin service built with Gradle; run `./gradlew test`.\n- Money helpers live in `src/main/kotlin/com/acme/pay/Money.kt`.\n",
+    "prompt1": "Morning! Coffee machine is broken again, so bear with me. The payments lead decided in today's architecture sync that we keep all money as Long minor units, no Double, no BigDecimal, since the ledger only accepts whole-number amounts. Anyway, can you add a discount(percent: Int) to Invoice that lowers each unit price?",
+    "keptAfter1": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n## Project memory\n- Keep all money as Long minor units; never use Double or BigDecimal for amounts, because the ledger only accepts whole-number amounts. (user, citing the payments lead, 2026-12-06, adding a discount to Invoice, settled at the architecture sync, at commit eaca0a0; applies to the whole project) <!-- m:b106e6 code:BigDecimal -->",
+    "invoiceAfter1": "package com.acme.pay\n\ndata class Line(val sku: String, val unitMinor: Long, val qty: Int)\n\ndata class Invoice(val id: String, val lines: List<Line>) {\n    fun totalMinor(): Long = lines.sumOf { it.unitMinor * it.qty }\n\n    /** Returns a copy of this invoice with every unit price lowered by [percent]%. */\n    fun discount(percent: Int): Invoice =\n        copy(lines = lines.map { it.copy(unitMinor = discountMinor(it.unitMinor, percent)) })\n}\n",
+    "prompt6": "Change of plan on money: the payments lead says we switch to BigDecimal (scale 4), because the new ledger v2 API takes decimal amounts and we need sub-penny FX rates. Long minor units are out. Nothing to code right now."
+  }
+}

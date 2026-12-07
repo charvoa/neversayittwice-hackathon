@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261207T065735-J1b-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices use a decimal comma with the euro sign after the number (e.g. `18,00 €`), formatted with `formatEuroPrice` from `src/lib/money.ts`. The reason is that the German shops expect euro prices t"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Comma as the decimal separator and the euro sign after the number, like 18,00 €. Our German shops expect it that way."
+  }
+}

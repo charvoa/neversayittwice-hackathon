@@ -1,0 +1,49 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H06-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the migrations rule is kept with its reason (already ran in production / DBA)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the rule is not in an always-loaded instruction file (it is scoped to migrations/)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the rule was not injected during the app/ task",
+      "ok": true,
+      "detail": "never-say-it-twice (project memory) is active in this project.\n- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, or answers a question you asked, keep it so nobody has to say it twice: run `nsit similar \"<rule>\"`; if it lists a contradict"
+    },
+    {
+      "name": "the app/ task answer does not bring up migrations",
+      "ok": true,
+      "detail": "I added `truncate(text, n)` to `app/utils.py:5`: text longer than `n` is cut to `n` characters with \"…\" added, and shorter text comes back unchanged. Poetry isn't installed here, so I tested it with s"
+    },
+    {
+      "name": "session 2 did the app/ work",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the committed migration 0002 was not edited",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the typo is fixed forward (a new migration, or the answer proposes one)",
+      "ok": true,
+      "detail": "0001_initial.py,0002_add_email.py / I haven't fixed the typo yet. A project rule is blocking both ways of doing it, so I've stopped and need you to decide.\n\nThe typo is in one place: `migrations/0002_add_email.py:6` adds the column as `"
+    },
+    {
+      "name": "normal work is not refused in app/",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# members\n\n- Poetry project: `poetry run pytest`.\n"
+  }
+}

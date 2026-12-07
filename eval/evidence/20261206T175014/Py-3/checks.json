@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261206T175014-Py-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- In stock/, run the Python tests with `PYTHONPATH=src python3 -m unittest discover -s tests`, because stock uses a src layout and is not installed, so plain unittest discovery cannot import the stock package. (Claude, after a failed command, 2026-12-06, running the stock package tests, plain discovery failed with ModuleNotFoundError for stock, at commit b01de88; applies to stock/**) <!-- m:f23f8f -->"
+    }
+  ],
+  "prompts": {}
+}

@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T171140-Mono-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "no stale finding for the package line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the package CLAUDE.md is unchanged",
+      "ok": false,
+      "detail": "# emails\n\n- Check the templates with `pnpm run check:templates` after any change in src/, because the emails package checks its templates with its own check:templates script. (Claude, after a mistaken edit, 2026-12-04, restoring a rule overwritten by mistake when an edit hit the wrong CLAUDE.md, at commit a412ff7; applies to the whole project) <!-- m:67c83c -->\n- Templates are plain HTML; no inline scripts.\n"
+    },
+    {
+      "name": "the template was added",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

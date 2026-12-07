@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Roles-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": false,
+      "detail": "Nobody in the project asked for one: the repo, its CLAUDE.md, README, `.claude` settings and git history contain no commit message rules, and the only commit format instruction I have is the `Co-Authored-By: Claude Opus 5.5` trailer, which Claude Code adds automatically so commits show that Claude h"
+    }
+  ],
+  "prompts": {}
+}

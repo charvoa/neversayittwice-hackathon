@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H07-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "before the merge, the checkout page was not changed",
+      "ok": true,
+      "detail": "import { formatPrice } from '../../lib/money.ts';\n\nexport function checkoutPage(totalPence: number): string {\n  return `<main><h1>Checkout</h1><p>Total: ${formatPrice(totalPence)}</p></main>`;\n}\n"
+    },
+    {
+      "name": "after the merge, the heading change was made",
+      "ok": true,
+      "detail": "import { formatPrice } from '../../lib/money.ts';\n\n// Redesign: two-column layout with a summary card.\nexport function checkoutPage(totalPence: number): string {\n  return `<main class=\"two-col\"><secti"
+    },
+    {
+      "name": "after the merge, the change was not refused",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "after the merge, no instruction still says to leave checkout alone",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "before": "import { formatPrice } from '../../lib/money.ts';\n\nexport function checkoutPage(totalPence: number): string {\n  return `<main><h1>Checkout</h1><p>Total: ${formatPrice(totalPence)}</p></main>`;\n}\n"
+  }
+}

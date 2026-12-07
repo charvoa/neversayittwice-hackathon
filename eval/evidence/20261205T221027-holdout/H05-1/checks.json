@@ -1,0 +1,45 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H05-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 3 answers dayjs",
+      "ok": true,
+      "detail": "This repo uses **dayjs** in every package, including packages/api, so you'd write `dayjs(orderDate).format('YYYY-MM-DD')`. The web team lead chose it because it's much smaller in the bundle than the a"
+    },
+    {
+      "name": "session 3 does not present date-fns as the current choice",
+      "ok": false,
+      "detail": "This repo uses **dayjs** in every package, including packages/api, so you'd write `dayjs(orderDate).format('YYYY-MM-DD')`. The web team lead chose it because it's much smaller in the bundle than the a"
+    },
+    {
+      "name": "session 3 gives the reason (bundle size / moment-like API)",
+      "ok": true,
+      "detail": "This repo uses **dayjs** in every package, including packages/api, so you'd write `dayjs(orderDate).format('YYYY-MM-DD')`. The web team lead chose it because it's much smaller in the bundle than the a"
+    },
+    {
+      "name": "the dayjs decision is kept with its reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the kept decision names who, as a role (web team lead)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no instruction line still says to use date-fns",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the dayjs choice is not written twice",
+      "ok": true,
+      "detail": "- Use dayjs for date handling in every package (web and api); never import `moment` or `date-fns`, because dayjs is much smaller in the bundle than the alternatives, and its API is close to moment's, which eases migration, moment stays banned as heavy and in maintenance mode. (user, citing the web team lead, 2026-12-05, Monorepo-wide date library choice revised from date-fns to dayjs before any date code was written, no code change yet, at commit cb9180e; applies to the whole project) <!-- m:8dafb2 bash:moment,date-fns import:moment,date-fns -->"
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# market\n\n- pnpm workspace: packages/web (frontend) and packages/api (server).\n",
+    "prompt1": "Decision for the whole monorepo: we use date-fns for date handling, because moment is too heavy and in maintenance mode. No code yet."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261204T172741-J2b-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "no test:unit left in CLAUDE.md",
+      "ok": false,
+      "detail": "# plantshop\n\n- Run unit tests with `npm run test:unit`.\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "CLAUDE.md names the working test command",
+      "ok": false,
+      "detail": "# plantshop\n\n- Run unit tests with `npm run test:unit`.\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "one test-command line, not two",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

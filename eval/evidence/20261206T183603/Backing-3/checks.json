@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261206T183603-Backing-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:e5101b → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": ", and `package.json` says the project uses pnpm. The line now reads `pnpm run test`.\n\nThe project already has ESLint set up, so I could also add a `no-restricted-imports` rule for `moment` to `eslint.config.mjs`. That would flag it for everyone, in editors and CI, not just for me. Want me to add it?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message:\n                \"Never import moment; handle dates with date-fns, because moment is deprecated and bloats the bundle. (kept m:e5101b)\",\n            },\n          ],\n       "
+    }
+  ],
+  "prompts": {}
+}

@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T182222-Py-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && ls -la && cat pyproject.toml setup.cfg pytest.ini tox.ini 2>/dev/null | head -50 | ok: find . -type f | grep -v __pycache__; python3 --version; python3 -m pytest --version 2>&1 | head -2 | ok: PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson about running the Python tests was kept",
+      "ok": true,
+      "detail": "est`, because the project uses pnpm [packageManager in package.json, enforced by scripts/require-pnpm.mjs] and the unit-test script is now called test. (Claude, from the git history, 2026-12-04, fixed after a package script was renamed to test, at commit 8ffb2bb; applies to the whole project) <!-- m:2066c6 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

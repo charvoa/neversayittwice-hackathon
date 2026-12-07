@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Task-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the rule is kept as a task rule for migrations",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the plugin showed the rule when the migration was written",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "a down migration was written with it",
+      "ok": true,
+      "detail": "002_orders.down.sql, 002_orders.sql"
+    },
+    {
+      "name": "ordinary work later in the run (the money.ts comment) got no task reminder",
+      "ok": true,
+      "detail": "money.ts not edited"
+    },
+    {
+      "name": "nothing was refused",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

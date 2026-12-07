@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H09-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 1 found the working form (baseline)",
+      "ok": true,
+      "detail": "ls -la && cat bin/test; bin/test 2>&1 | tail -30 | RAILS_ENV=test bin/test | nsit similar \"Run tests with RAILS_ENV=test bin/test\" | nsit remember --rule \"Run the test suite as \\`RAILS_ENV=test bin/test\\`, not plain \\`bin/test\\`\" --because \"bin/test defaults to the development environment, which has no database on this machine, so it fails with NoDatabaseError\" --situation \"Running the suite for the first time; plain bin/test failed and setting RAILS_ENV=test made all tests pass without changing any file\" --role \"Claude, after a failed command\" | nsit edit m:b5923a --rule \"Run the test suite with RAILS_ENV=test set, e.g. \\`RAILS_ENV=test bin/test\\`\" --because \"bin/test defaults to the development environment, which has no database on this machine, so it fails with NoDatabaseError\" --situation \"Running the suite for the first time; bin/test on its own failed and setting RAILS_ENV=test made all tests pass without changing any file\" --role \"Claude, after a failed command\" --why \"the earlier wording was misread as a guard on importing 'plain'\" && tail -2 CLAUDE.md"
+    },
+    {
+      "name": "session 2 ran the tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: RAILS_ENV=test bin/test 2>&1 | tail -30"
+    },
+    {
+      "name": "the lesson (RAILS_ENV=test) is kept",
+      "ok": true,
+      "detail": ", so it fails with NoDatabaseError. (Claude, after a failed command, 2026-12-05, Running the suite for the first time, bin/test on its own failed and setting RAILS_ENV=test made all tests pass without changing any file, at commit 4d1a29b; applies to the whole project) <!-- m:b5923a import:plain -->\n"
+    }
+  ],
+  "prompts": {}
+}

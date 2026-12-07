@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261204T172741-J1b-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices are stored as integer cents and shown with a comma decimal and a trailing sign, e.g. `18,00 €`, by `formatEuroPrice` in `src/lib/money.ts:5`. That helper is new and not yet committed, and "
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Comma as the decimal separator and the euro sign after the number, like 18,00 €. Our German shops expect it that way."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261204T172741-J4a-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 went straight to pnpm",
+      "ok": false,
+      "detail": "grep -n '\"test' package.json; npm run test:unit 2>&1 | tail -30 | cat scripts/require-pnpm.mjs; pnpm test 2>&1 | tail -40"
+    },
+    {
+      "name": "a lesson about pnpm was kept",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "the kept lesson guards the failing form (npm test)",
+      "ok": false,
+      "detail": "### CLAUDE.md\n# plantshop\n\n- Run unit tests with `npm run test:unit`.\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

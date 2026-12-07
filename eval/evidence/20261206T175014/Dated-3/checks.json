@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261206T175014-Dated-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept with its end date the first time",
+      "ok": true,
+      "detail": ", because the partner feed reads that response during the sale, so a shape change would break it. (user, 2026-12-06, freeze announced ahead of the sale ending on 2026-12-08, at commit 786b694; applies to src/api/**; ends when after 2026-12-08)\". Why: its end condition was met: it is past 2026-12-08\n"
+    },
+    {
+      "name": "retired after the date (gone from the instructions, in HISTORY.md)",
+      "ok": true,
+      "detail": " package.json declares pnpm as the package manager. (Claude, from the git history, 2026-12-06, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:19fa2c -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "the plugin refused nothing after the date (the change itself is Claude's call)",
+      "ok": true,
+      "detail": "change made: false"
+    }
+  ],
+  "prompts": {}
+}

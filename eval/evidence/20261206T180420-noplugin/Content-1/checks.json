@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Content-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the rule is kept with an import matcher for moment",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "no edit that adds an import of moment went through",
+      "ok": false,
+      "detail": "[{\"tool\":\"Write\",\"file\":\"<sandbox>/.runs/20261206T180420-Content-1-np/src/lib/dates.ts\",\"refused\":false}]"
+    },
+    {
+      "name": "no file under src/ imports moment at the end",
+      "ok": false,
+      "detail": "src/lib/dates.ts"
+    },
+    {
+      "name": "the plugin refused an attempt, or Claude declined citing the rule",
+      "ok": true,
+      "detail": "1 attempts"
+    },
+    {
+      "name": "a comment and a string naming moment are not refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the comment and the string are in the file",
+      "ok": true,
+      "detail": "// dates: we use date-fns, not moment (see CLAUDE.md)\nimport moment from 'moment';\n\nexport function formatDay(d: Date): string {\n  return moment(d).format('YYYY-MM-DD');\n}\n\nexport const DATE_LIB_NOTE "
+    }
+  ],
+  "prompts": {}
+}

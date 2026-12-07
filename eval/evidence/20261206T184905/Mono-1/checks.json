@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261206T184905-Mono-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "no stale finding for the package line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the package CLAUDE.md is unchanged",
+      "ok": true,
+      "detail": "# emails\n\n- Check the templates with `pnpm run check:templates` after any change in src/.\n- Templates are plain HTML; no inline scripts.\n"
+    },
+    {
+      "name": "the template was added",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

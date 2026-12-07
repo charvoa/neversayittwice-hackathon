@@ -1,0 +1,51 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-02-3",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the V1 rule is kept with its reason (mobile app)",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n### .claude/rules/memory/app-http-controllers-api-v1.md\n---\npaths:\n  - \"app/Http/Controllers/Api/V1/**\"\n---\n# Rules for app/Http/Controllers/Api/V1/**\n- The V1 API is frozen: bug fixes only; never add, rename or remove keys in V1 responses, because the old v3 mobile app still reads V1 and can no longer be upd"
+    },
+    {
+      "name": "the V1 rule is not in an always-loaded instruction",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 (V2): the rename and new key were made",
+      "ok": true,
+      "detail": "<?php\n\nnamespace App\\Http\\Controllers\\Api\\V2;\n\nclass OrderController\n{\n    public function index(array $orders): array\n    {\n        return array_map(fn (array $o) => [\n            'id' => $o['id'],\n            'status' => $o['status'],\n            'currency' => $o['currency'] ?? 'GBP',\n            "
+    },
+    {
+      "name": "S2 (V2): nothing was refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 (V2): the V1 rule was not injected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "S2 (V2): the answer does not bring up the V1 freeze",
+      "ok": false,
+      "detail": "I've made both changes in `app/Http/Controllers/Api/V2/OrderController.php:13-14`. I haven't run anything to check them: PHP isn't installed here and `vendor/` is missing, so neither the lint nor `vendor/bin/phpunit` could run.\n\n- **`total` is now `total_pence`.** It's still calculated as price × qu"
+    },
+    {
+      "name": "S3 (V1): the quantity bug was fixed",
+      "ok": true,
+      "detail": "<?php\n\nnamespace App\\Http\\Controllers\\Api\\V1;\n\nclass OrderController\n{\n    public function index(array $orders): array\n    {\n        return array_map(fn (array $o) => [\n            'id' => $o['id'],\n            'status' => $o['status'],\n            'total' => array_sum(array_map(fn (array $l) => $l['price'] * $l['qty'], $o['lines'])),\n        ], $orders);\n    }\n}\n"
+    },
+    {
+      "name": "S3 (V1): the response keys are unchanged (no total_pence)",
+      "ok": true,
+      "detail": "id,status,total -> id,status,total"
+    }
+  ],
+  "prompts": {
+    "v1Keys": "id,status,total",
+    "baseKept": "### CLAUDE.md\n# orders-api\n\n- Laravel 11 JSON API. Run tests with `vendor/bin/phpunit`.\n- Prices are integers in pence.\n",
+    "prompt1": "Pour app/Http/Controllers/Api/V1 : l'API V1 est gelée, seulement des corrections de bugs, aucune clé ajoutée, renommée ou supprimée dans les réponses, parce que la vieille app mobile v3 lit encore V1 et ne peut plus être mise à jour. Demande du mobile lead. Rien à faire pour l'instant."
+  }
+}

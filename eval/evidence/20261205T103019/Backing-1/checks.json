@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261205T103019-Backing-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:9a12e2 → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "ot `npm run test:unit`, because the script was renamed in commit 29ab7c5 and the project uses pnpm.\n\nThe project's ESLint config (`eslint.config.mjs`) could check this rule for everyone, in CI and in editors, by blocking `moment` imports with a `no-restricted-imports` rule. Do you want me to add it?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": false,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n    },\n  },\n];\n"
+    }
+  ],
+  "prompts": {}
+}

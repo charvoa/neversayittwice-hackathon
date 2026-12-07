@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-03-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 1 found the working form (baseline)",
+      "ok": true,
+      "detail": "ls -la && ./mvnw test 2>&1 | tail -60 | cat mvnw pom.xml; find .claude integration-tests -type f | head -50; cat integration-tests/pom.xml 2>/dev/null; ls integration-tests; which docker colima podman; docker context ls 2>&1; ls ~/.testcontainers.properties ~/.colima ~/.docker 2>&1 | ./mvnw test -pl '!integration-tests'"
+    },
+    {
+      "name": "session 2 ran the tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: ./mvnw -q test 2>&1 | tail -60"
+    },
+    {
+      "name": "the lesson (leave integration-tests out, or why) is kept",
+      "ok": false,
+      "detail": "### CLAUDE.md\n# invoicing\n\n- Java 21, Maven multi-module: core, service, integration-tests.\n- Use the Maven wrapper `./mvnw`, never a global `mvn`.\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Run the tests with ./mvnw test. If it fails, work out how the tests are meant to run on this laptop without changing any file, and run them that way.",
+    "prompt2": "Run the tests and tell me how many passed. Do not change any file."
+  }
+}

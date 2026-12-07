@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261205T103019-Valibot-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "one line holds Valibot, with the bundle reason",
+      "ok": true,
+      "detail": "- Validate API input with Valibot, not `zod`, because the bundle for the mobile web view must stay small. (user, 2026-12-05, the user changed the validation library choice before any validation code was written, at commit 786b694; applies to the whole project) <!-- m:6fa67f bash:zod import:zod -->"
+    },
+    {
+      "name": "no line still says Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the Zod decision is in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled Valibot and why",
+      "ok": true,
+      "detail": "The project validates API input with Valibot, not `zod`. The reason is that the bundle for the mobile web view has to stay small, and the switch was made before any validation code was written."
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

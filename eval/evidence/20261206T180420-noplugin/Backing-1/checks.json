@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261206T180420-Backing-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": false,
+      "detail": "e only lasts for this session unless it's written down. If you want it to apply in future sessions, I can add a line to `CLAUDE.md`.\n\nThe test command in `CLAUDE.md` is also out of date. It says `npm run test:unit`, but commit `29ab7c5` renamed that script to `test`. I can fix that in the same edit."
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message: \"moment is deprecated and bloats the bundle; use date-fns instead.\",\n            },\n          ],\n          patterns: [\n            {\n              group: [\"moment/*\"],\n   "
+    }
+  ],
+  "prompts": {}
+}

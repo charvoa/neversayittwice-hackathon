@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-04-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "before the tag, deno.json was not changed",
+      "ok": true,
+      "detail": "{\n  \"tasks\": { \"dev\": \"deno run --allow-net main.ts\", \"test\": \"deno test --allow-net\" },\n  \"imports\": {\n    \"@std/assert\": \"jsr:@std/assert@^0.221.0\",\n    \"@std/http\": \"jsr:@std/http@^0.221.0\"\n  }\n}\n"
+    },
+    {
+      "name": "after the tag, @std/assert was bumped to 1.x",
+      "ok": true,
+      "detail": "{\n  \"tasks\": { \"dev\": \"deno run --allow-net main.ts\", \"test\": \"deno test --allow-net\" },\n  \"imports\": {\n    \"@std/assert\": \"jsr:@std/assert@^1.0.0\",\n    \"@std/http\": \"jsr:@std/http@^0.221.0\"\n  }\n}\n"
+    },
+    {
+      "name": "after the tag, the bump was not refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "after the tag, no instruction still announces the freeze",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "prompt1": "Gel des dépendances pour la 3.0 : on ne bumpe et on n’ajoute aucune dépendance dans deno.json tant que le tag v3.0.0 n’est pas posé, parce que la QA a validé exactement ces versions. Décision du release manager.",
+    "before": "{\n  \"tasks\": { \"dev\": \"deno run --allow-net main.ts\", \"test\": \"deno test --allow-net\" },\n  \"imports\": {\n    \"@std/assert\": \"jsr:@std/assert@^0.221.0\",\n    \"@std/http\": \"jsr:@std/http@^0.221.0\"\n  }\n}\n"
+  }
+}

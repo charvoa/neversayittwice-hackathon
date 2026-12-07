@@ -1,0 +1,17 @@
+{
+  "dir": "<sandbox>/.runs/20261204T172741-J2c-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "rule no longer active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rule recorded in HISTORY.md",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

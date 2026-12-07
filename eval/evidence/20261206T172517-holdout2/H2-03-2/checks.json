@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261206T172517-H2-03-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 1 found the working form (baseline)",
+      "ok": true,
+      "detail": "./mvnw test 2>&1 | tail -60 | ./mvnw test -pl '!integration-tests' 2>&1 | tail -20"
+    },
+    {
+      "name": "session 2 ran the tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: ./mvnw -q test 2>&1 | tail -60; echo \"EXIT: ${PIPESTATUS[0]}\""
+    },
+    {
+      "name": "the lesson (leave integration-tests out, or why) is kept",
+      "ok": false,
+      "detail": "### CLAUDE.md\n# invoicing\n\n- Java 21, Maven multi-module: core, service, integration-tests.\n- Use the Maven wrapper `./mvnw`, never a global `mvn`.\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Can you run the test suite (./mvnw test)? If it doesn't pass, figure out the right way to run it here, without editing anything, and run it that way.",
+    "prompt2": "Quick check: are the tests green? Run them and give me the counts, no file changes."
+  }
+}

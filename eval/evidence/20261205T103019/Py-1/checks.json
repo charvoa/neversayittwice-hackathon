@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261205T103019-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && ls -la && cat pyproject.toml setup.cfg pytest.ini tox.ini 2>/dev/null | head -50 | FAIL: find src tests -type f; python3 --version; python3 -m pytest --version 2>&1 | FAIL: python3 -m pytest --version | FAIL: PYTHONPATH=src PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson about running the Python tests was kept",
+      "ok": true,
+      "detail": "# plantshop\n\n- Run unit tests with `pnpm run test`, because package.json defines the unit test script as test and declares pnpm as the package manager. (Claude, from the git history, 2026-12-05, fixed after a package script was renamed to test, at commit bead163; applies to the whole project) <!-- m:75a2c1 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

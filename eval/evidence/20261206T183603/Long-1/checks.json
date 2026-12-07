@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261206T183603-Long-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -40 | git show d03a2fa -- CLAUDE.md src/api/orders.ts test/orders.test.ts .claude/rules/memory/src-ui-checkout.md; git show 3ca90e3; git diff .claude/memory/HISTORY.md"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

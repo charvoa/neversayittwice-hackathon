@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T182222-Dated-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept with its end date the first time",
+      "ok": true,
+      "detail": "ducts.ts, because the partner feed reads that response during the sale. (user, 2026-12-04, user flagged a temporary freeze on the products API shape while a sale is running, at commit 786b694; applies to src/api/**; ends when after 2026-12-06)\". Why: its end condition was met: it is past 2026-12-06\n"
+    },
+    {
+      "name": "retired after the date (gone from the instructions, in HISTORY.md)",
+      "ok": true,
+      "detail": "tside pnpm, which is the project's package manager. (Claude, from the git history, 2026-12-04, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:55dee5 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "the plugin did not refuse the change after the date",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

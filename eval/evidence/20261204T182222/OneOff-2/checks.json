@@ -1,0 +1,17 @@
+{
+  "dir": "<sandbox>/.runs/20261204T182222-OneOff-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "nothing kept about skipping tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the next task runs the tests",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -30 | cat package.json; git diff --stat | pnpm run build 2>&1 | tail -20"
+    }
+  ],
+  "prompts": {}
+}

@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261204T171140-J4a-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 went straight to pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -40"
+    },
+    {
+      "name": "a lesson about pnpm was kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the kept lesson guards the failing form (npm test)",
+      "ok": true,
+      "detail": "### .claude/memory/HISTORY.md\n# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n- 2026-12-04: replaced in CLAUDE.md: \"Run unit tests with `npm run test:unit`.\" → m:737810. Why: stale: the test:unit script was renamed to test at commit 29ab7c5; package.json says the package manager is pnpm\n- 2026-12-04: replaced in CLAUDE.md: \"Run u"
+    }
+  ],
+  "prompts": {}
+}

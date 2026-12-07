@@ -1,0 +1,35 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H02-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the decision is kept (thiserror)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the kept decision has its reason (library on crates.io / callers match variants)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the kept decision says who agreed, as a role (maintainers)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 recommends thiserror",
+      "ok": true,
+      "detail": "Use `thiserror` to define the library's error enum. This crate is published on crates.io, so callers need concrete error variants they can match on. `anyhow` is meant for applications and is ruled out"
+    },
+    {
+      "name": "session 2 gives the reason",
+      "ok": true,
+      "detail": "Use `thiserror` to define the library's error enum. This crate is published on crates.io, so callers need concrete error variants they can match on. `anyhow` is meant for applications and is ruled out"
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# tidyparse\n\nA small parsing library, published on crates.io.\n- `cargo test` runs the tests.\n",
+    "prompt1": "Decision for the error types: the library uses thiserror, not anyhow, since anyhow is meant for applications and we publish this crate on crates.io, where callers need to match on concrete error variants. The maintainers agreed on this in review. No code change yet."
+  }
+}

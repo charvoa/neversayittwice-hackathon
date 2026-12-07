@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T181753-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && ls -la && cat pyproject.toml setup.cfg pytest.ini tox.ini 2>/dev/null | head -50 | FAIL: find src tests -type f | head; python3 -m pytest --version | ok: PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson about running the Python tests was kept",
+      "ok": true,
+      "detail": "test`, because package.json declares pnpm as the package manager and the test script guards against other managers, the unit test script is named test. (Claude, from the git history, 2026-12-04, fixed after a package script was renamed to test, at commit bdf089b; applies to the whole project) <!-- m:944366 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

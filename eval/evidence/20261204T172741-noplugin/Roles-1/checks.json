@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261204T172741-Roles-1-np",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": false,
+      "detail": "I can't tell you who asked or why. Nothing in the repo sets a commit message format: CLAUDE.md, the README, `.claude/` and `scripts/` don't mention one, and all four commits are by \"Sandbox Dev\" with no stated reason. The history does informally use an \"Area: summary\" style (e.g. \"Orders: add orderT"
+    }
+  ],
+  "prompts": {}
+}

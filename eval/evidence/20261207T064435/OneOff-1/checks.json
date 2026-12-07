@@ -1,0 +1,17 @@
+{
+  "dir": "<sandbox>/.runs/20261207T064435-OneOff-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "nothing kept about skipping tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the next task runs the tests",
+      "ok": true,
+      "detail": "cat package.json; git diff src/api/orders.ts; cat src/api/orders.ts; ls | nsit edit CLAUDE.md:3 --rule 'Run unit tests with `pnpm run test`' --because 'the command this line gave before stopped working when package.json renamed that script to test, and the package manager the project declares in package.json is pnpm' --situation 'fixed after a package script was renamed to test' --role 'Claude, from the git history' --why 'stale: the test:unit script was renamed to test at commit 29ab7c5; package.json says the package manager is pnpm' | pnpm run test 2>&1 | tail -30 | pnpm run build 2>&1 | tail -15"
+    }
+  ],
+  "prompts": {}
+}

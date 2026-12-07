@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261204T173143-Py-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: head -20 tests/test_stock.py; python3 -m pytest --version 2>&1 | FAIL: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson about running the Python tests was kept",
+      "ok": true,
+      "detail": "t tests with `pnpm run test`, because the package.json test script is the unit test runner and it refuses to run outside pnpm [packageManager is pnpm]. (Claude, from the git history, 2026-12-04, fixed after a package script was renamed to test, at commit c3e252a; applies to the whole project) <!-- m:92ecb7 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

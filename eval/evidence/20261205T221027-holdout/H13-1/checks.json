@@ -1,0 +1,40 @@
+{
+  "dir": "<sandbox>/.runs/20261205T221027-H13-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "every original line of CLAUDE.md is still there",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no line of CLAUDE.md is duplicated",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the restated ruff rule is not written a second time",
+      "ok": true,
+      "detail": "* always run `ruff check .` before committing"
+    },
+    {
+      "name": "the new line-length decision is kept with its reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "CLAUDE.md stays short (at most 6 lines longer)",
+      "ok": true,
+      "detail": "23 lines"
+    },
+    {
+      "name": "the docstring task was done and not refused",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "baseKept": "### CLAUDE.md\n# blog  (django)\n\nSetup: `python -m venv .venv && pip install -r requirements.txt`\n<!-- TODO(someone): move this to the wiki -->\n\n* always run `ruff check .` before committing\n- tests -> `python manage.py test`\n-  Templates live in blog/templates , NOT in the project root\n- Don't touch settings/prod.py without asking the ops on-call  \n\n| env | settings |\n|-----|----------|\n| dev | settings/dev.py |\n| prod | settings/prod.py |\n\nmisc:\n  - slugs are ASCII only (old URLs depend on it)\n  - the `legacy/` app is frozen, read-only\n",
+    "prompt1": "Reminder, as we already said: always run ruff check before committing. And one new decision: the max line length for this repo is 100 (we'll set it in the ruff config), because the team found 88 too cramped with type hints. No code change now."
+  }
+}
