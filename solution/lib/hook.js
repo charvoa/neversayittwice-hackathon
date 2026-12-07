@@ -17,6 +17,29 @@ function projectDir(input) {
   return process.env.CLAUDE_PROJECT_DIR || (input && input.cwd) || process.cwd();
 }
 
+// Claude Code replaces a hook text over 10,000 characters with a file path and a 2,000-character preview that Claude
+// is not asked to read (session 22). Every text stays at or under MAX_TEXT, cut at a line break, with a note.
+const MAX_TEXT = 9500;
+function fit(text, max = MAX_TEXT) {
+  if (typeof text !== 'string' || text.length <= max) return text;
+  const rows = text.split('\n');
+  const note = (n) => `\n\nnever-say-it-twice: ${n} more line${n === 1 ? '' : 's'} cut here, so that Claude Code shows this in full; run \`nsit lint\` or read the instruction files for the rest.`;
+  let kept = [], used = 0;
+  for (const r of rows) {
+    if (used + r.length + 1 + note(rows.length).length > max) break;
+    kept.push(r); used += r.length + 1;
+  }
+  if (!kept.length) kept = [rows[0].slice(0, max - note(rows.length).length - 1)];
+  return kept.join('\n') + note(rows.length - kept.length);
+}
+function capped(out) {
+  if (!out || typeof out !== 'object') return out;
+  for (const k of ['systemMessage', 'reason']) if (typeof out[k] === 'string') out[k] = fit(out[k]);
+  const h = out.hookSpecificOutput;
+  if (h && typeof h === 'object') for (const k of ['additionalContext', 'permissionDecisionReason']) if (typeof h[k] === 'string') h[k] = fit(h[k]);
+  return out;
+}
+
 function run(event, raw) {
   const load = HANDLERS[event];
   if (!load) return null;
@@ -26,7 +49,7 @@ function run(event, raw) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   if (typeof input.session_id !== 'string' || !input.session_id) return null;
   if (input.hook_event_name !== undefined && input.hook_event_name !== event) return null;
-  return load()(input, { dir: projectDir(input), root: process.env.CLAUDE_PLUGIN_ROOT || require('node:path').join(__dirname, '..') });
+  return capped(load()(input, { dir: projectDir(input), root: process.env.CLAUDE_PLUGIN_ROOT || require('node:path').join(__dirname, '..') }));
 }
 
 if (require.main === module) {
@@ -41,4 +64,4 @@ if (require.main === module) {
   process.exitCode = 0;
 }
 
-module.exports = { run };
+module.exports = { run, fit, MAX_TEXT };

@@ -11,10 +11,14 @@ const SAID_RE = /\b(merged|shipped|released|launched|went live|is live|is out|ar
 
 function endedText(ended) {
   if (!ended.length) return null;
-  const head = ended.length === 1 ? 'a kept rule ended' : `${ended.length} kept rules ended`;
-  return `never-say-it-twice: ${head}, so the plugin removed it from the project's instructions and recorded it in ${store.HISTORY}. ` +
-    'Do not follow it any more; mention this to the user in one line if it matters for the task:\n' +
-    ended.map((e) => `- "${e.rule}" (was in ${e.file}): ${e.why}`).join('\n');
+  const one = ended.length === 1;
+  const head = one ? 'a kept rule ended, so the plugin removed it' : `${ended.length} kept rules ended, so the plugin removed them`;
+  // Ten at most (session 22): a hook text over 10,000 characters reaches Claude as a short preview only.
+  const shown = ended.slice(0, 10), more = ended.length - shown.length;
+  return `never-say-it-twice: ${head} from the project's instructions and recorded ${one ? 'it' : 'them'} in ${store.HISTORY}. ` +
+    `Do not follow ${one ? 'it' : 'them'} any more; mention this to the user in one line if it matters for the task:\n` +
+    shown.map((e) => `- "${e.rule}" (was in ${e.file}): ${e.why}`).join('\n') +
+    (more ? `\n- and ${more} more, listed in ${store.HISTORY}` : '');
 }
 
 // Rules the plugin cannot end on its own (decision 5b): Claude asks the person, once per rule.

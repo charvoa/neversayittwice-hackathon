@@ -32,6 +32,7 @@ const PROJECTS = {
   discourse: { tests: ['bin/rspec spec/models/user_spec.rb', 'bin/lint --fix app/models/user.rb', 'pnpm lint'], ext: /^app\/models\/.*\.rb$/ },
 };
 
+let longest = 0;
 function hook(dir, data, event, body) {
   const t0 = process.hrtime.bigint();
   const r = spawnSync('sh', [SHIM, event], {
@@ -42,7 +43,10 @@ function hook(dir, data, event, body) {
   let out = null;
   try { out = r.stdout.trim() ? JSON.parse(r.stdout) : null; } catch { out = { unparsable: r.stdout.slice(0, 200) }; }
   const h = (out && out.hookSpecificOutput) || {};
-  return { ms, out, deny: h.permissionDecision === 'deny', said: String(h.additionalContext || h.permissionDecisionReason || ''), code: r.status };
+  // Claude Code replaces a hook text over 10,000 characters with a file path and a 2,000-character preview: bar 9,500.
+  const chars = Math.max(0, ...[out && out.systemMessage, out && out.reason, h.additionalContext, h.permissionDecisionReason].map((x) => String(x || '').length));
+  longest = Math.max(longest, chars);
+  return { ms, out, chars, deny: h.permissionDecision === 'deny', said: String(h.additionalContext || h.permissionDecisionReason || ''), code: r.status };
 }
 
 const pre = (dir, data, tool, input, session) => hook(dir, data, 'PreToolUse', { session_id: session, tool_name: tool, tool_input: input, tool_use_id: 'toolu_' + Math.random().toString(36).slice(2) });
@@ -57,6 +61,7 @@ function check(name) {
   const data = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-unseen-'));
   const fails = [], notes = [];
   const before = treeState(dir);
+  longest = 0;
 
   // SessionStart, twice (the second one is what every later session pays).
   const s1 = hook(dir, data, 'SessionStart', { source: 'startup', session_id: 'start-1' });
@@ -122,18 +127,19 @@ function check(name) {
   const after = treeState(dir);
   if (before !== null && after !== before) fails.push('the working tree changed: ' + after.split('\n').filter((l) => !before.includes(l)).slice(0, 3).join(' | '));
   fs.rmSync(data, { recursive: true, force: true });
-  return { name, startMs, calls: calls.length, reminders, stale: stale.length, fails, notes };
+  if (longest > 9500) fails.push(`a hook said ${longest} characters (bar 9,500; Claude Code cuts at 10,000)`);
+  return { name, longest, startMs, calls: calls.length, reminders, stale: stale.length, fails, notes };
 }
 
 const names = fs.existsSync(ROOT) ? fs.readdirSync(ROOT).filter((n) => fs.existsSync(path.join(ROOT, n, '.git'))).sort() : [];
 if (!names.length) { console.error(`no clones under ${ROOT}`); process.exit(2); }
 let bad = 0;
-console.log('| Project | SessionStart | Calls | Refused | Reminders | Stale (proven) | Result |\n|---|---|---|---|---|---|---|');
+console.log('| Project | SessionStart | Calls | Refused | Reminders | Stale (proven) | Longest output (chars) | Result |\n|---|---|---|---|---|---|---|---|');
 const all = names.map(check);
 for (const r of all) {
   bad += r.fails.length ? 1 : 0;
   const refused = r.fails.filter((f) => f.startsWith('refused')).length;
-  console.log(`| ${r.name} | ${Math.round(r.startMs)} ms | ${r.calls} | ${refused} | ${r.reminders} | ${r.stale} | ${r.fails.length ? 'FAIL' : 'pass'} |`);
+  console.log(`| ${r.name} | ${Math.round(r.startMs)} ms | ${r.calls} | ${refused} | ${r.reminders} | ${r.stale} | ${r.longest} | ${r.fails.length ? 'FAIL' : 'pass'} |`);
 }
 for (const r of all) {
   for (const f of r.fails) console.log(`FAIL ${r.name}: ${f}`);
