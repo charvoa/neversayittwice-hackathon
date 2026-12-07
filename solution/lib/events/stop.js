@@ -16,6 +16,11 @@ module.exports = function stop(input, { dir }) {
   if (p && (p.kind === 'decision' || p.kind === 'lesson') && !p.recorded && !p.blocked) {
     p.blocked = true;
     out = { decision: 'block', reason: p.kind === 'lesson' ? T.stopLesson(st) : T.stopBlock(st) };
+    // A build-step ask pending as well goes in the same block: the next Stop has stop_hook_active and would drop it
+    // (session 22, holdout3 H3-08-3).
+    let gen = null;
+    try { gen = require('../generated').stopAsk(st); } catch { gen = null; }
+    if (gen) out.reason += '\n\nAlso: ' + gen;
   } else {
     // asked for a lesson, and the turn after it kept none: Claude declined it (a one-off, a broken script); never ask
     // again for the same failing form (fresh-eyes F7)

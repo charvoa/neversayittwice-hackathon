@@ -1,4 +1,5 @@
 'use strict';
+const path = require('node:path');
 // After a tool: note that a decision was kept, re-check kept lines for repeats/contradictions, and turn an
 // AskUserQuestion answer into a "keep it" nudge.
 const state = require('../state');
@@ -91,7 +92,18 @@ module.exports = function postToolUse(input, { dir }) {
       : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id });
     if (t) parts.push(t);
     // A build step that rewrote tracked outputs Claude did not edit: asked once at Stop (session 21, H3-08).
-    if (!cls) { try { generated.noteBuild(dir, st, cmd); } catch { /* never block */ } }
+    if (!cls) {
+      // Files the command itself wrote (`sed -i … en.csv && rake i18n:build`) are Claude's edits too (session 22,
+      // holdout3 H3-08), stamped a while back so outputs written later in the same chain still count as after them.
+      try {
+        const at = Date.now() - 120 * 1000;
+        for (const t of require('../shellwrites').writeTargets(cmd)) {
+          if (!t || t === '/dev/null' || /^\/(?:tmp|dev|private\/tmp)\//.test(t)) continue;
+          generated.noteEdit(dir, st, path.isAbsolute(t) ? t : path.join(dir, t), at);
+        }
+      } catch { /* never block */ }
+      try { generated.noteBuild(dir, st, cmd); } catch { /* never block */ }
+    }
     state.save(dir, st);
     return parts.length ? ctx(parts.join('\n\n')) : null;
   }

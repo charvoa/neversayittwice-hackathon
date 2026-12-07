@@ -108,3 +108,32 @@ test('the ask never blocks a tool: the generator and the next edit both go throu
   const p = pre({ tool_name: 'Edit', tool_input: { file_path: path.join(dir, CSV), old_string: 'Basket', new_string: 'Bag' }, session_id: 's1' }, { dir });
   assert.ok(!p || !/deny|block/.test(JSON.stringify(p)), JSON.stringify(p));
 });
+
+// Session 22, holdout3 H3-08 (default model, 2 of 3): Claude edited the CSV with `sed -i` in Bash, chained with the
+// build, so no source edit was noted and nothing was asked. Files a Bash command really writes now count as Claude's edits.
+test('a Bash `sed -i` edit of the source, chained with the build, gets the same ask at Stop', () => {
+  const dir = repo();
+  sessionStart({ source: 'startup', session_id: 's1' }, { dir });
+  fs.writeFileSync(path.join(dir, CSV), 'key,value\ncart.title,Basket\n'); // what sed -i does
+  later();
+  fs.writeFileSync(path.join(dir, YML), 'en:\n  "cart.title": "Basket"\n'); // what the generator does
+  bash(dir, `sed -i '' 's/^cart.title,Cart$/cart.title,Basket/' ${CSV} && bundle exec rake i18n:build && bundle exec rake test`, 'wrote config/locales/en.yml');
+  const r = reason(stop({ session_id: 's1', last_assistant_message: 'Done.' }, { dir }));
+  assert.match(r, /config\/locales\/en\.yml/);
+  assert.match(r, /locales\/source\/en\.csv/);
+  assert.match(r, /built from/);
+});
+
+// Session 22, holdout3 H3-08-3: the prompt read as a decision too, so Stop gave the decision block and the generator ask,
+// in the else branch, was never shown (the next Stop has stop_hook_active). Both now go in the one block.
+test('when Stop blocks for an unkept decision, the generator ask is in the same block', () => {
+  const dir = repo();
+  sessionStart({ source: 'startup', session_id: 's1' }, { dir });
+  require('../lib/events/userPromptSubmit')({ session_id: 's1', prompt: 'From now on the checkout button says "Pay now". Change it.' }, { dir });
+  edit(dir, CSV, 'key,value\ncart.title,Basket\n');
+  later();
+  fs.writeFileSync(path.join(dir, YML), 'en:\n  "cart.title": "Basket"\n');
+  bash(dir, 'bundle exec rake i18n:build');
+  const r = reason(stop({ session_id: 's1', last_assistant_message: 'Done.' }, { dir }));
+  assert.match(r, /built from/, r);
+});
