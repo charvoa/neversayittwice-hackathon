@@ -235,6 +235,17 @@ function endedRows(dir) {
   return out.slice(-200);
 }
 
+// The end the words give ("until v2 ships" -> released=2, "until the redesign branch is merged" -> branch_merged=redesign
+// when that branch exists), for the refusal to name (session 22, Haiku J2c #2 dropped the rule after a refusal without it).
+function endsSaid(dir, text) {
+  const v = text.match(/\buntil\s+(?:we\s+)?(?:ship|release|publish)\s+v?(\d+(?:\.\d+)*)\b|\buntil\s+v?(\d+(?:\.\d+)*)\s+(?:ships|is\s+(?:out|released|shipped))\b/i);
+  if (v) return `released=${v[1] || v[2]}`;
+  const b = text.match(/\buntil\s+(?:the\s+)?([\w./-]+)\s+branch\s+(?:is\s+|gets\s+)?merged\b|\buntil\s+(?:branch\s+)?([\w./-]+)\s+(?:is\s+)?merged\b/i);
+  const name = b && (b[1] || b[2]);
+  if (!name) return null;
+  try { return conditions.validate(dir, { kind: 'branch_merged', value: name }).ok ? `branch_merged=${name}` : null; } catch { return null; }
+}
+
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();
   const local = opt.local === true;
@@ -253,7 +264,9 @@ function cmdRemember(pos, opt, out) {
   }
   // The words say the rule ends ("until v2 ships") and no --ends says when: it would never retire (session 22, Haiku J2c).
   if (!str(opt.ends) && [str(opt.rule), str(opt.situation)].some((t) => require('./capture').hasEnd(t))) {
+    const said = endsSaid(dir, [str(opt.rule), str(opt.situation)].join('\n'));
     out('not added: this rule says it ends ("until …") but has no --ends, so it would never retire. Run the same command with ' +
+      (said ? `--ends ${said} (what the words say), or another of ` : '') +
       require('./text').ENDS_HOW + '. Use the exact branch name or version. If it never ends on its own, add --ends none.');
     return 2;
   }

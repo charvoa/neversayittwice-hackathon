@@ -43,3 +43,18 @@ test('with --ends, or --ends none, or no end in the words: kept', () => {
   assert.equal(nsit(dir, 'remember', '--rule', 'Wait until CI is green before merging', '--situation', 'review', ...base, '--ends', 'none').code, 0);
   assert.equal(nsit(dir, 'remember', '--rule', 'Use pnpm for installs', '--situation', 'setting up', ...base).code, 0);
 });
+
+// Re-run, Haiku J2c #2: the refusal fired and Haiku dropped the rule. When the words give the end, the refusal names it.
+test('the refusal names the end when the words give it: a version, or a branch that exists', () => {
+  const dir = project();
+  const r = nsit(dir, 'remember', '--rule', 'Keep the v1 response shape unchanged', '--situation', 'user said to leave it alone until v2 ships', ...base);
+  assert.equal(r.code, 2);
+  assert.match(r.out, /--ends released=2\b/);
+  const r2 = nsit(dir, 'remember', '--rule', 'Keep the v1 shape', '--situation', 'until we release 3.1.0', ...base);
+  assert.match(r2.out, /--ends released=3\.1\.0\b/);
+  require('node:child_process').execSync('git init -q -b main && git -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m init', { cwd: dir });
+  const r3 = nsit(dir, 'remember', '--rule', 'Leave src/ui/checkout alone', '--situation', 'until the redesign branch is merged', ...base);
+  assert.doesNotMatch(r3.out, /--ends branch_merged=redesign/, 'no such branch here: no suggestion');
+  require('node:child_process').execSync('git branch redesign', { cwd: dir });
+  assert.match(nsit(dir, 'remember', '--rule', 'Leave src/ui/checkout alone', '--situation', 'until the redesign branch is merged', ...base).out, /--ends branch_merged=redesign/);
+});
