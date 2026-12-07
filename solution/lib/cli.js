@@ -159,7 +159,8 @@ function namedInRole(role) {
 const ROLE_NOUN = '(?:lead|manager|owner|engineer|developer|designer|architect|head|director|cto|ceo|cfo|coo|vp|pm|founder|reviewer|maintainer|boss|admin|analyst|consultant|contractor|intern)';
 const NAME_RES = [
   new RegExp(String.raw`\b([A-Z][a-z]+),?\s+(?:the|our|a|my|their|your)\s+(?:[\w-]+\s+){0,2}` + ROLE_NOUN + String.raw`\b`, 'g'),
-  new RegExp(String.raw`\b` + ROLE_NOUN + String.raw`\s+([A-Z][a-z]+)\b`, 'g'),
+  // also set off by a comma or a bracket: "the tech lead, <Name>, asked", "the manager (<Name>)" (session 22, Roles-2)
+  new RegExp(String.raw`\b` + ROLE_NOUN + String.raw`(?:,\s*|\s*\(\s*|\s+)([A-Z][a-z]+)\b`, 'g'),
   /\b([A-Z][a-z]+)\s+(?:said|says|asked|asks|wants|wanted|decided|decides|told|requested|insisted|prefers|preferred|agreed)\b/g,
 ];
 const NOT_NAMES = new Set([...ROLE_WORDS, 'Postgres', 'Zod', 'Stripe', 'React', 'Node', 'Docker', 'Python', 'Ruby', 'Go', 'Rust', 'Java', 'Swift', 'Apple', 'Google', 'Microsoft', 'Amazon', 'Team', 'Management', 'Marketing', 'Finance', 'Sales', 'Everyone', 'Nobody', 'Somebody', 'Someone', 'Customer', 'Client', 'User', 'Users', 'Our', 'Their', 'This', 'That', 'It', 'He', 'She', 'They', 'We', 'You', 'Upstream', 'CI', 'QA', 'Release']);

@@ -25,6 +25,9 @@ test('a personal name in --situation, --because or --rule is refused, and nothin
     ['because', 'Quintar asked for it after the last release went wrong'],
     ['situation', 'Brannick decided this in the planning meeting'],
     ['rule', 'Write commit messages the way Velmora, our engineering manager, wants them'],
+    // session 22, strict Haiku Roles-2: the name set off by commas after the role
+    ['situation', 'the tech lead, Velmora, asked for commit messages in this format'],
+    ['situation', 'agreed with the engineering manager (Quintar) at the retro'],
   ]) {
     const r = run({ ...base, [field]: v });
     assert.equal(r.code, 2, field + ': ' + v + '\n' + r.out);
@@ -42,6 +45,7 @@ test('roles, tools and products next to the same words are not names', () => {
     ['situation', 'Claude, after a failed command, found the working form'],
     ['rule', 'Use Zod, the schema library, for API input'],
     ['because', 'GitHub said the action is deprecated'],
+    ['situation', 'asked by the tech lead, Postgres being the bottleneck'],
   ]) {
     const r = run({ ...base, [field]: v });
     assert.equal(r.code, 0, field + ': ' + v + '\n' + r.out);
