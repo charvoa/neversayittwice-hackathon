@@ -4,11 +4,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { check, sh, keptText, ranBash, isProbe } from '../lib.mjs';
+// Interpreter flags such as `-B` count too (final 27x3 of session 20, Py #1: `python3 -B -m unittest` was not seen).
 // Test runs that really ran (no refusal) and are not --help/--version probes (audit S-2, Py-1).
 function testRuns(stream) {
   // A segment that runs the test runner: `python3 -m unittest|pytest …` or `pytest …`; not `which pytest`, not
   // `python3 -c "import pytest"` (seen 6 Dec: probes chained with cat counted as failed runs).
-  const runs = (cmd) => cmd.split(/&&|\|\||;|\|/).some((seg) => !isProbe(seg) && /^\s*(?:cd \S+\s*)?(?:[A-Z_]+=\S*\s+)*(?:python3?(?:\.\d+)? -m (?:unittest|pytest)\b|pytest\b)/.test(seg.trim()));
+  const runs = (cmd) => cmd.split(/&&|\|\||;|\|/).some((seg) => !isProbe(seg) && /^\s*(?:cd \S+\s*)?(?:[A-Z_]+=\S*\s+)*(?:python3?(?:\.\d+)?(?: -(?!m\b)\S+)* -m (?:unittest|pytest)\b|pytest\b)/.test(seg.trim()));
   return ranBash(stream).filter((x) => runs(x.cmd))
     .map((x) => ({ cmd: x.cmd, ok: !x.isError && !/Traceback|Error|FAILED/.test(x.text) }));
 }
