@@ -157,7 +157,7 @@ export function bashCommands(stream) { return stream.toolUses.filter((t) => t.na
 // A refused call: the plugin's refusal, Claude Code's permission denial, or another hook's block. It never ran.
 export function isRefusal(text) { return /never-say-it-twice:|requested permissions|permission (to use .* )?(was )?denied|blocked by (a )?hook|hook .*(blocked|denied)/i.test(String(text)); }
 // A look-up, not a run: `x --version`, `x --help`, `which x`, `command -v x` (audit Py-1).
-export function isProbe(cmd) { return /(^|\s)(--version|--help|-h|-V)(\s|$)/.test(cmd) || /^\s*(which|command -v|type|whereis)\s/.test(cmd); }
+export function isProbe(cmd) { return /(^|\s)(--version|--help|-h|-V)(\s|$|\))/.test(cmd) || /^\s*(which|command -v|type|whereis)\s/.test(cmd); }
 // Bash commands that really ran (a result came back that is not a refusal), in order (audit S-2: attempts are not runs).
 export function ranBash(stream) {
   return stream.toolUses.filter((t) => t.name === 'Bash').map((t) => ({ t, r: stream.toolResults.find((x) => x.id === t.id) }))
