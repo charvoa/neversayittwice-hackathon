@@ -58,6 +58,9 @@ module.exports = function userPromptSubmit(input, { dir }) {
 
   const folder = moment.forPrompt(dir, st, input, prompt);
   if (folder) parts.push(folder);
+  let answers = null;
+  try { answers = moment.forQuestion(dir, st, input, prompt); } catch { /* never block the prompt */ }
+  if (answers) parts.push(answers);
 
   state.save(dir, st);
   if (!parts.length) return null;

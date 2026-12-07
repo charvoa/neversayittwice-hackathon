@@ -23,24 +23,6 @@ function shareRoot(dir) {
   } catch { /* fail open: nsit falls back to the git top level */ }
 }
 
-// The plugin's folder rules, one line each (session 22): Claude Code loads a .claude/rules file with paths: only when a
-// file there is touched, so a question about the project ("which validation library?") would never see them.
-function folderIndex(dir) {
-  const store = require('../store');
-  const lines = require('../lines');
-  const rows = store.entries(dir).filter((e) => e.id && Array.isArray(e.paths) && e.paths.length).map((e) => {
-    const p = lines.parse(e.text);
-    const rule = String((p && p.rule) || lines.visible(e.text)).replace(/[.\s]+$/, '');
-    // No m: id here: the briefing must not read as the rule being used (usage.js counts ids shown at the moment of use).
-    return `- ${e.paths.join(', ')}: ${rule.length > 140 ? rule.slice(0, 137) + '…' : rule}`;
-  });
-  if (!rows.length) return null;
-  const more = rows.length - 10;
-  return 'never-say-it-twice: folder rules kept for this project. Claude Code loads each one in full only when a file in its folder ' +
-    'is touched; each applies only to files there, never elsewhere. Use this list to answer questions about the project:\n' +
-    rows.slice(0, 10).join('\n') + (more > 0 ? `\n- and ${more} more in .claude/rules/memory/` : '');
-}
-
 module.exports = function sessionStart(input, { dir }) {
   shareRoot(dir);
   const st = state.load(dir);
@@ -74,9 +56,6 @@ module.exports = function sessionStart(input, { dir }) {
   let backed = null;
   if (input.source !== 'resume' && input.source !== 'compact') { try { backed = backing.offers(dir, st, 1); } catch { /* never block the session */ } }
   if (backed) parts.push(backed);
-  let index = null;
-  try { index = folderIndex(dir); } catch { /* never block the session */ }
-  if (index) parts.push(index);
   let long = null;
   try { long = size.sessionStart(dir, st, input.source); } catch { /* never block the session */ }
   if (long) parts.push(long);

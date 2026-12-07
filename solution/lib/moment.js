@@ -94,4 +94,37 @@ function forPrompt(dir, st, input, prompt) {
   return 'never-say-it-twice: folder rules for the files this message names; follow them there:\n' + list(fresh);
 }
 
-module.exports = { forPrompt, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };
+// A question about the project ("which validation library do we use?") and a folder rule that shares its words: show
+// the rule with its folder (session 22, strict Sonnet Valibot-1 and J1b-2). A folder rule loads only when a file there
+// is touched, so it never answered such a question; listing every one at session start put them in sessions working
+// elsewhere (holdout h06, h2-02, h3-05, h3-06). Only questions, only matching rules, no m: id (shown is not used).
+const QUESTION = /\?|^\s*(?:which|what|how|where|why|who|when|do we|does|is there|are there|quel(?:le)?s?|comment|pourquoi|o[uù]|est-ce)\b/i;
+const GENERIC = new Set(['this', 'that', 'these', 'those', 'what', 'which', 'where', 'when', 'does', 'project', 'answer', 'sentence',
+  'sentences', 'files', 'file', 'edit', 'edits', 'change', 'changes', 'code', 'here', 'there', 'with', 'from', 'about', 'again',
+  'please', 'tell', 'should', 'would', 'could', 'have', 'they', 'them', 'your', 'ours', 'only', 'just', 'some', 'many', 'much',
+  'used', 'uses', 'using', 'make', 'need', 'want', 'like', 'know', 'mean', 'today', 'also', 'into', 'than', 'then', 'there']);
+const stems = (t) => new Set(String(t).replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-zà-ÿ0-9€]+/)
+  .filter((w) => w.length >= 4 && !GENERIC.has(w)).map((w) => w.slice(0, 5)));
+function forQuestion(dir, st, input, prompt) {
+  const text = String(prompt || '');
+  if (!QUESTION.test(text) || scope.pathsIn(text).length) return null;
+  const asked = stems(text);
+  if (!asked.size) return null;
+  const lines = require('./lines');
+  const rules = [];
+  for (const f of scope.ruleFiles(dir)) {
+    for (const e of require('./store').fileEntries(dir, f)) {
+      if (!e.id || !Array.isArray(e.paths) || !e.paths.length) continue;
+      const p = lines.parse(e.text);
+      const rule = String((p && p.rule) || lines.visible(e.text)).replace(/[.\s]+$/, '');
+      if (![...stems(rule)].some((w) => asked.has(w))) continue;
+      rules.push({ key: 'q:' + scope.ruleKey(e), row: `- ${e.paths.join(', ')}: ${rule.length > 160 ? rule.slice(0, 157) + '…' : rule}` });
+    }
+  }
+  const fresh = take(st, 'q:' + String((input && input.session_id) || ''), rules);
+  if (!fresh.length) return null;
+  return 'never-say-it-twice: kept folder rules that may answer this question. Each applies only to files in its folder, never ' +
+    'elsewhere; its file in .claude/rules/memory/ gives the reason:\n' + fresh.map((r) => r.row).join('\n');
+}
+
+module.exports = { forPrompt, forQuestion, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };
