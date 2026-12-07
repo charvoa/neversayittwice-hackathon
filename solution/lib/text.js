@@ -5,7 +5,7 @@ const HOW = 'run `nsit similar "<rule>"`; if it lists a contradiction or duplica
   '`nsit edit <ref> --rule "…" --because "…" --situation "…" --role user --why "…"`, otherwise run ' +
   '`nsit remember --rule "…" --because "<the user\'s reason>" --situation "<what was going on, in your words>" --role user`';
 
-const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=YYYY-MM-DD`, `file_exists=<path>`, ' +
+const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=<the date said, YYYY-MM-DD>` (it holds through that day), `file_exists=<path>`, ' +
   '`file_absent=<path>`, `commit_matches=<words>`, `file_contains=<path>:<text>` or `file_lacks=<path>:<text>` for "while pyproject.toml says >=3.9")';
 
 const STANDING =
