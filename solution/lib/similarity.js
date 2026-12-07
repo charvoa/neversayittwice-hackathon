@@ -50,6 +50,7 @@ function content(text) {
 }
 
 const NEG_RE = /(?:\bnot|\binstead of|\brather than|\bnever(?: use| run)?|\bno|\bdon't use|\bdo not use|\bavoid|\bpas)\s+(`[^`]+`|[a-z0-9@.\-_]+)/g;
+const TRAIL_RE = /((?:`[^`]+`|[a-z0-9@.\-_]+)(?:\s*(?:,|\band\b|&|\bor\b)\s*(?:`[^`]+`|[a-z0-9@.\-_]+))*)\s+(?:(?:are|is|were|was|have been|has been|got)\s+)?(?:no longer (?:used|needed)|not used(?: any ?more)?|removed|gone|dropped|replaced|deprecated|retired)\b/g;
 // What a rule rules out: single words ("not npm"), or a whole backticked command ("never run `prisma migrate reset`"),
 // which rules out that command only, not every use of the tool.
 function negated(text) {
@@ -60,6 +61,15 @@ function negated(text) {
   while ((m = NEG_RE.exec(s))) {
     const v = m[1].replace(/^`|`$/g, '').trim().replace(/[.,]+$/, '');
     if (/\s/.test(v)) { phrases.add(v); heads.add(v.split(/\s+/)[0]); } else if (v) out.add(v);
+  }
+  // Trailing negation (session 22, holdout3 H3-09): "black and flake8 are no longer used", "flake8 was removed",
+  // "black, flake8 dropped". Only words that name a known tool family count, so "it is used by CI" rules nothing out.
+  TRAIL_RE.lastIndex = 0;
+  while ((m = TRAIL_RE.exec(s))) {
+    for (const w of m[1].split(/\s*(?:,|\band\b|&|\bor\b)\s*/)) {
+      const v = w.replace(/^`|`$/g, '').trim();
+      if (v && FAMILY_OF.has(v)) out.add(v);
+    }
   }
   return Object.assign(out, { phrases, heads });
 }
