@@ -251,6 +251,12 @@ function cmdRemember(pos, opt, out) {
       return 3;
     }
   }
+  // The words say the rule ends ("until v2 ships") and no --ends says when: it would never retire (session 22, Haiku J2c).
+  if (!str(opt.ends) && [str(opt.rule), str(opt.situation)].some((t) => require('./capture').hasEnd(t))) {
+    out('not added: this rule says it ends ("until …") but has no --ends, so it would never retire. Run the same command with ' +
+      require('./text').ENDS_HOW + '. Use the exact branch name or version. If it never ends on its own, add --ends none.');
+    return 2;
+  }
   const { text, paths, l } = buildLine(opt, lines.newId(), dir);
   {
     const all = rank(l.rule + ', because ' + l.because, store.entries(dir), paths ? { file: '.claude/rules/memory/new.md', paths } : null).filter((m) => m.kind !== 'related');
