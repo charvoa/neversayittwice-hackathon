@@ -324,7 +324,8 @@ function prepLike(seg) {
 }
 function shownPrep(dir, seg) {
   const t = segText(seg);
-  return t.length > 80 || findSecrets(t, { projectDir: dir }).length ? null : t;
+  // A step behind a shell variable (`-f $T/sqlc.yaml`, a temp copy) means nothing next session (holdout3 re-run, H3-07 #1).
+  return t.length > 80 || /\$/.test(t) || findSecrets(t, { projectDir: dir }).length ? null : t;
 }
 // A success that is only a prep step, kept for a moment: a later success of the failed command can pair with it.
 function notePrep(dir, st, command, now) {
@@ -356,7 +357,7 @@ function prePair(dir, st, command, now) {
     return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
       `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
       `--because '<why ${sq(f.fam)} fails without it here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
-      ' (or nsit edit <ref> with the same --role if a line already covers it).' + LESSON_SCOPE;
+      ` (or nsit edit <ref> with the same --role if a line already covers it). It is a reminder and blocks nothing: \`${sq(f.fam)}\` stays the right command.` + LESSON_SCOPE;
   }
   return null;
 }

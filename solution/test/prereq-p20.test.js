@@ -124,3 +124,17 @@ test('A: a write into the project between failure and success still means the fi
     ['make gen && go test ./...', GO_OK]]);
   assert.doesNotMatch(ctx(o[2]), /failed here/);
 });
+
+// Same re-run, H3-07 #1 and #2: the suggested step named a temp path (`-f $T/sqlc.yaml`), useless next session, and
+// Claude read the lesson as blocking `go test`. A step behind a shell variable is not offered; the ask says it blocks nothing.
+test('A: a prerequisite that names a shell variable is not offered as the lesson', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL], ['./.tools/sqlc generate -f $T/sqlc.yaml', 'ok\n'], ['go test ./...', GO_OK]]);
+  assert.doesNotMatch(ctx(o[2]), /\$T/);
+});
+
+test('A: the prerequisite ask says the lesson blocks nothing', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL], ['make gen && go test ./...', GO_OK]]);
+  assert.match(ctx(o[1]), /blocks nothing/);
+});
