@@ -100,7 +100,11 @@ function bash(ti, { dir, root }, mode) {
     return answer('deny', P + 'put the nsit text in single quotes: inside double quotes (or unquoted) a backtick, $( or ${ runs as a command ' +
       'before nsit sees it, so `moment` would drop out of the rule. Run the same nsit command with \'…\' around each value (write ’ for an apostrophe inside).');
   }
-  if (shell.isNsitOnly(cmd, root)) return answer('allow', P + 'its own project-memory command');
+  if (shell.nsitUnclosed(cmd, root)) {
+    return answer('deny', P + 'a quote in this nsit command is never closed: an apostrophe inside \'…\' ends the quote (pnpm\'s). ' +
+      'Run the same command with ’ for each apostrophe inside the text (pnpm’s), or reword it (the pnpm lockfile).');
+  }
+  if (shell.isNsitOnly(cmd, root) || shell.isCdThenNsit(cmd, root)) return answer('allow', P + 'its own project-memory command');
   // Default mode: only a single nsit call is pre-approved, so a chain with nsit in it would ask the person to approve
   // the plugin's own step. Refuse it with the way that needs no prompt (organiser's answer, 7 Dec). Nothing new is approved.
   if (mode === 'default' && shell.chainsNsit(cmd, root)) {

@@ -59,6 +59,37 @@ function isNsitOnly(cmd, root) {
   return !!ours && path.resolve(first) === ours;
 }
 
+// `cd <plain path> && <one nsit call>` (session 22, strict Haiku): the cd changes nothing on disk. The path is one
+// plain word or single-quoted, with no $ ` ( ) ; & | < > or backslash, so it can run nothing. Returns the nsit part.
+const CD_THEN = /^\s*cd\s+([^\s;&|<>`$()'"\\]+|'[^'\n]*')\s*&&\s*([\s\S]+)$/;
+function afterCd(cmd) {
+  const m = CD_THEN.exec(String(cmd || ''));
+  return m ? m[2] : null;
+}
+function isCdThenNsit(cmd, root) {
+  const rest = afterCd(cmd);
+  return rest !== null && isNsitOnly(rest, root);
+}
+
+// An nsit call (alone or after cd) whose single or double quote is never closed: an apostrophe inside '…' closes it
+// ("the lockfile is pnpm's"). The shell would not run it as written, and nothing approves it.
+function nsitUnclosed(cmd, root) {
+  const t = (afterCd(cmd) ?? String(cmd || '')).trim();
+  const head = t.split(/\s+/);
+  const first = head[0] === 'node' ? head[1] : head[0];
+  const ours = root ? path.join(root, 'bin', 'nsit') : null;
+  if (!first || !(first === 'nsit' || (ours && path.resolve(first.replace(/^['"]|['"]$/g, '')) === ours))) return false;
+  let q = null;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (q === "'") { if (c === "'") q = null; continue; }
+    if (c === '\\') { i++; continue; }
+    if (c === '"') q = q === '"' ? null : '"';
+    else if (c === "'" && !q) q = "'";
+  }
+  return q !== null;
+}
+
 // A chain (several commands) of which one runs nsit: `cat package.json; nsit similar …`. Strings and paths that only
 // mention nsit do not count.
 function chainsNsit(cmd, root) {
@@ -95,4 +126,4 @@ function namesEnvFile(cmd) {
   return false;
 }
 
-module.exports = { nsitSubstitutes, chainsNsit, words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
+module.exports = { isCdThenNsit, nsitUnclosed, nsitSubstitutes, chainsNsit, words, isNsitOnly, mentionsNsit, writesInstructionFile, namesEnvFile };
