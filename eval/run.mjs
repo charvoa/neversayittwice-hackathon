@@ -61,7 +61,7 @@ async function runOne(scen, n) {
     // strict run 20261207T104603: 21 of 27 cut off and first misread as a regression).
     const limited = ctx.streams.findIndex((st) => LIMIT_RE.test(st.result || ''));
     if (limited >= 0) {
-      const checks = [{ name: 'VOID: usage limit', ok: false, detail: `step ${limited + 1} hit the account usage limit; re-run it` }];
+      const checks = [{ name: 'VOID: usage limit or not signed in', ok: false, detail: `step ${limited + 1} never ran on the model (usage limit or not signed in); re-run it` }];
       fs.writeFileSync(path.join(logDir, 'checks.json'), JSON.stringify({ dir, ok: false, void: true, checks, prompts: ctx.vars }, null, 2));
       return { id: scen.id, n, ok: false, void: true, checks, dir };
     }
@@ -74,7 +74,8 @@ async function runOne(scen, n) {
   }
 }
 
-const LIMIT_RE = /hit your .{0,40}limit|usage limit reached/i;
+// Also a session that never reached the model because the config dir is signed out (installed runs, 7 Dec).
+const LIMIT_RE = /hit your .{0,40}limit|usage limit reached|Not logged in/i;
 const queue = [];
 for (const s of chosen) for (let n = 1; n <= runs; n++) queue.push([s, n]);
 const results = [];
@@ -89,7 +90,7 @@ for (const s of chosen) {
   lines.push(`| ${s.id}: ${s.title} | ${pass}/${rs.length} | ${fails} |`);
 }
 const voids = results.filter((r) => r.void);
-if (voids.length) lines.push('', `**VOID: ${voids.length} of ${results.length} runs hit the account usage limit (${voids.map((r) => r.id + ' #' + r.n).join(', ')}). This run is not evidence: re-run them.**`);
+if (voids.length) lines.push('', `**VOID: ${voids.length} of ${results.length} runs never reached the model (usage limit or not signed in: ${voids.map((r) => r.id + ' #' + r.n).join(', ')}). This run is not evidence: re-run them.**`);
 const report = lines.join('\n') + '\n';
 fs.writeFileSync(path.join(resDir, 'report.md'), report);
 console.log('\n' + report + `\nlogs: ${path.relative(REPO, resDir)}`);
