@@ -234,6 +234,7 @@ function sq(s) { return String(s).replace(/'/g, ''); }
 
 // A failure: journal it, remember it for pairing, and propose a CLAUDE.md line when the same family failed in 2 sessions.
 function noteFailure(dir, st, { command, error, cls: known, session }) {
+  try { notePrepTry(dir, st, command, Date.now()); } catch { /* a hint for pairing only */ }
   const fam = family(command, dir);
   if (!fam) return null;
   const pur = purpose(command);
@@ -337,6 +338,25 @@ function notePrep(dir, st, command, now) {
   const shown = shownPrep(dir, segs[0]);
   if (shown) st.prep = { cmd: shown, at: now };
 }
+// A codegen step tried inside a command that failed later on (`T=$(mktemp -d) && … && sqlc generate -f $T/x.yaml && ls
+// $T/out`): its output may be there all the same, so it can pair like a prep success (session 22, H3-07 #3). Shown
+// without arguments behind a shell variable, and the option naming them (`sqlc generate -f $T/sqlc.yaml` -> `sqlc generate`).
+function notePrepTry(dir, st, command, now) {
+  let segs = [];
+  try { segs = SW.segments(command); } catch { return; }
+  for (const g of segs) {
+    const w = g.words;
+    if (!w.length || !(CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || ''))))) continue;
+    if (w.slice(1).some((x) => /^(?:version|--version|-v|-V|help|--help|-h)$/.test(x))) continue; // a probe, not a step
+    const keep = [];
+    for (let i = 0; i < w.length; i++) {
+      if (/\$/.test(w[i])) { if (keep.length > 1 && /^-/.test(keep[keep.length - 1])) keep.pop(); continue; }
+      keep.push(w[i]);
+    }
+    const shown = shownPrep(dir, { words: keep });
+    if (shown) { st.prepTry = { cmd: shown, at: now }; return; }
+  }
+}
 function noteEdit(dir) {
   try { const st = state.load(dir); st.lastEdit = Date.now(); state.save(dir, st); } catch { /* a cache */ }
 }
@@ -365,6 +385,7 @@ function prePair(dir, st, command, now) {
     const before = segs.slice(0, i).filter(prepLike);
     if (before.length) pre = shownPrep(dir, before[0]);
     else if (st.prep && st.prep.at >= f.at && now - st.prep.at < 30 * 60 * 1000) pre = st.prep.cmd;
+    else if (st.prepTry && st.prepTry.at >= f.at && now - st.prepTry.at < 30 * 60 * 1000) pre = st.prepTry.cmd;
     if (!pre) continue;
     f.paired = true;
     const dkey = 'pre:' + canon(f.fam);
