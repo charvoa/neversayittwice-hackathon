@@ -2,14 +2,29 @@
 # never-say-it-twice hook entry: `nsit-hook <Event>` with the hook JSON on stdin.
 # Fails open: whatever goes wrong, exit 0 with no output, so the user's session never breaks.
 here=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
-if ! command -v node >/dev/null 2>&1; then
-  # No Node: the hooks are off, but Claude still gets the core instruction once, so decisions are kept by hand.
-  if [ "$1" = "SessionStart" ]; then
+
+# No usable Node (missing, or older than 18): the hooks are off, but Claude still gets the core
+# instruction once, so decisions are kept by hand. $1 of off: what was found, already JSON-safe.
+off() {
+  if [ "$event" = "SessionStart" ]; then
+    printf '{"systemMessage":"never-say-it-twice: Node.js 18 or later is needed and %s, so its hooks are off (project memory is kept by hand). Install Node.js 18 or later (see the plugin README) and restart Claude Code.",' "$1"
     cat <<'JSON'
-{"systemMessage":"never-say-it-twice: Node.js 18 or later is not installed, so its hooks are off (project memory is kept by hand). Install Node.js (see the plugin README) and restart Claude Code.","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"never-say-it-twice is installed but Node.js is missing, so its checks are off. Keep project memory by hand: when the user settles something in passing (a decision, a convention, a correction, what works after a failed command), add one line to CLAUDE.md under a ## Project memory heading: the rule, because <the reason>. (<who, as a role such as user>, <date>, <the situation, paraphrased>; applies to <where>). If a line in any CLAUDE.md or .claude/rules file already says the same or the opposite, edit that line instead of adding one. When a rule names its own end (until a branch merges, until a release) and that end has come, remove the line. Never write a secret (password, key, token, .env value) into any file. Do not keep one-off instructions. Follow every project rule, including the ones you kept."}}
+"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"never-say-it-twice is installed but no usable Node.js (18 or later) was found, so its checks are off. Keep project memory by hand: when the user settles something in passing (a decision, a convention, a correction, what works after a failed command), add one line to CLAUDE.md under a ## Project memory heading: the rule, because <the reason>. (<who, as a role such as user>, <date>, <the situation, paraphrased>; applies to <where>). If a line in any CLAUDE.md or .claude/rules file already says the same or the opposite, edit that line instead of adding one. When a rule names its own end (until a branch merges, until a release) and that end has come, remove the line. Never write a secret (password, key, token, .env value) into any file. Do not keep one-off instructions. Follow every project rule, including the ones you kept."}}
 JSON
   fi
   exit 0
+}
+event=$1
+
+if ! command -v node >/dev/null 2>&1; then
+  off "it is not installed"
 fi
-node "$here/../lib/hook.js" "$1" 2>/dev/null
+# Only digits and dots are kept from the version, so it is safe inside the JSON above.
+version=$(node --version 2>/dev/null | head -n 1 | tr -cd '0-9.')
+major=${version%%.*}
+case $major in
+  ''|*[!0-9]*) ;;  # unreadable version: run it anyway (fail open)
+  *) if [ "$major" -lt 18 ]; then off "the one found is v$version"; fi ;;
+esac
+node "$here/../lib/hook.js" "$event" 2>/dev/null
 exit 0

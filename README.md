@@ -28,7 +28,7 @@ Project memory for Claude Code. When you settle something once ("we use pnpm, no
 Requirements:
 
 - Claude Code.
-- **Node.js 18 or later** (the plugin checks only that `node` exists, not its version). The hooks and the `nsit` command are plain Node scripts using only built-in modules: there is no `npm install`. If Node is missing (Claude Code itself does not need it), the plugin says so once and falls back to an instruction-only mode: at session start Claude is told to keep decisions in `CLAUDE.md` by hand, with the reason, who, when and where, editing an existing line instead of adding one, and never writing a secret. Guards, ends, stale checks and lessons are off until Node is installed. Checked in a real session with Node removed from PATH.
+- **Node.js 18 or later**. The hooks and the `nsit` command are plain Node scripts using only built-in modules: there is no `npm install`. If Node is missing or older than 18 (Claude Code itself does not need it), the plugin says so once, naming the version it found, and falls back to an instruction-only mode: at session start Claude is told to keep decisions in `CLAUDE.md` by hand, with the reason, who, when and where, editing an existing line instead of adding one, and never writing a secret. Guards, ends, stale checks and lessons are off until Node is installed. Checked in a real session with Node removed from PATH.
 - macOS or Linux (the hooks start through `sh`). Windows was not tested.
 - Git is optional. With git, kept lines record their commit and git-based ends and renames work; without git, everything else works (tested on an empty folder with no git).
 

@@ -175,6 +175,47 @@ test('without Node on PATH every event exits 0; only SessionStart says so', (t) 
   }
 });
 
+// A fake `node` that prints a version for --version and leaves a marker when asked to run a script.
+function fakeNode(version) {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-fakenode-'));
+  const marker = path.join(bin, 'ran');
+  fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo '${version}'; exit 0; fi\ntouch '${marker}'\nexit 0\n`);
+  fs.chmodSync(path.join(bin, 'node'), 0o755);
+  return { PATH: `${bin}:/usr/bin:/bin`, marker };
+}
+
+test('Node older than 18 on PATH: hooks stay off, SessionStart names the version found, nothing runs on it', () => {
+  const e = project();
+  const f = fakeNode('v16.20.2');
+  for (const [ev, name] of CASES) {
+    const r = spawnSync('/bin/sh', [SHIM, ev], { input: input(name, e), encoding: 'utf8', env: { PATH: f.PATH, CLAUDE_PROJECT_DIR: e.dir } });
+    assert.equal(r.status, 0, ev);
+    assert.equal(r.stderr, '', ev);
+    if (ev === 'SessionStart') {
+      const o = JSON.parse(r.stdout);
+      assert.match(o.systemMessage, /Node\.js 18 or later/);
+      assert.match(o.systemMessage, /v16\.20\.2/);
+      const c = o.hookSpecificOutput.additionalContext;
+      assert.match(c, /CLAUDE\.md/);
+      assert.match(c, /because/);
+      assert.match(c, /secret/);
+    }
+    else assert.equal(r.stdout, '', ev);
+  }
+  assert.equal(fs.existsSync(f.marker), false, 'the old node must not be run');
+});
+
+test('Node 18+ on PATH, or a version the shim cannot read: the hook runs on it (fails open)', () => {
+  const e = project();
+  for (const v of ['v18.0.0', 'v22.11.0', 'weird']) {
+    const f = fakeNode(v);
+    const r = spawnSync('/bin/sh', [SHIM, 'SessionStart'], { input: input('session-start', e), encoding: 'utf8', env: { PATH: f.PATH, CLAUDE_PROJECT_DIR: e.dir } });
+    assert.equal(r.status, 0, v);
+    assert.equal(r.stdout, '', v);
+    assert.equal(fs.existsSync(f.marker), true, v);
+  }
+});
+
 test('installed under a folder whose package.json says "type": "module": nsit and the hooks still run', () => {
   const parent = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-esm-'));
   fs.writeFileSync(path.join(parent, 'package.json'), JSON.stringify({ name: 'x', type: 'module' }));
