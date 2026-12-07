@@ -98,13 +98,15 @@ function sha(dir, ref, m) {
 function ancestor(dir, a, b) {
   return ok(dir, ['merge-base', '--is-ancestor', a, b]);
 }
-// Every change the branch made is already on main: a squash or rebase merge.
-function contentMerged(dir, tip, main, known) {
-  const base = known !== undefined ? known : git.run(dir, ['merge-base', main, tip]);
-  if (!base) return false;
-  const files = (git.run(dir, ['diff', '--name-only', base, tip]) || '').split('\n').filter(Boolean);
-  if (!files.length) return false;
-  return ok(dir, ['diff', '--quiet', main, tip, '--', ...files]);
+// Is the branch's work on main? 'merged' (its tip is on main), 'squash' (every change it made since the fork point is
+// already on main: a squash or rebase merge) or false. `main...tip` is the diff from the fork point in one call (it
+// was a merge-base, then a diff: session 21, perf); an empty one is either merged or a branch with no net change.
+function onMain(dir, tip, main) {
+  const out = git.run(dir, ['diff', '--name-only', `${main}...${tip}`]);
+  if (out === null) return false; // no fork point (unrelated histories) or no such commit
+  const files = out.split('\n').filter(Boolean);
+  if (!files.length) return ancestor(dir, tip, main) ? 'merged' : false;
+  return ok(dir, ['diff', '--quiet', main, tip, '--', ...files]) ? 'squash' : false;
 }
 function wordsRe(words) {
   return String(words).split(/[_\s]+/).filter(Boolean).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[ _/-]');
@@ -261,16 +263,16 @@ function branchMerged(dir, ends, since, m) {
     // A branch with no work of its own (still at the commit it was made from) is not merged (audit B-7).
     const idle = tip && ((ends.fresh && ends.tip && tip.startsWith(ends.tip)) || (!ends.tip && tip === sha(dir, main, m)));
     if (idle) return { met: false, why: '' };
-    // One merge-base answers both: the tip itself (merged), or the fork point the squash check needs.
-    const base = tip ? git.run(dir, ['merge-base', main, tip]) : null;
-    if (tip && base === tip) return { met: true, why: `the ${ends.value} branch was merged into ${main}` };
-    if (tip && contentMerged(dir, tip, main, base)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}` };
+    const how = tip ? onMain(dir, tip, main) : false;
+    if (how === 'merged') return { met: true, why: `the ${ends.value} branch was merged into ${main}` };
+    if (how === 'squash') return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}` };
     return { met: false, why: '' };
   }
   const old = ends.tip && sha(dir, ends.tip);
   if (old && !ends.fresh) {
-    if (ancestor(dir, old, main)) return { met: true, why: `the ${ends.value} branch was merged into ${main}, then deleted` };
-    if (contentMerged(dir, old, main)) return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}, then deleted` };
+    const how = onMain(dir, old, main);
+    if (how === 'merged') return { met: true, why: `the ${ends.value} branch was merged into ${main}, then deleted` };
+    if (how === 'squash') return { met: true, why: `the ${ends.value} branch was squash-merged into ${main}, then deleted` };
   }
   const c = mergeCommit(dir, ends.value, since, main);
   if (c) return { met: true, why: `the ${ends.value} branch is gone and commit ${c} on ${main} merges it` };
