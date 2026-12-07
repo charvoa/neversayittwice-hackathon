@@ -115,10 +115,13 @@ test('a subagent sent to src/ui gets the summary and no API rule; one sent to sr
   assert.doesNotMatch(again, /TypeError/, 'already given to that subagent at its start');
 });
 
-test('the SessionStart briefing never holds scoped rule text', () => {
+// Expectation changed in session 22 (person's choice): the briefing lists each kept folder rule's rule part, on one line
+// that starts with its folder; never its reason, never as a project-wide line.
+test('the SessionStart briefing holds a folder rule only as an index line with its folder, never its reason', () => {
   const dir = project();
   const c = ctx(hook('SessionStart', fixture('session-start', dir), dir, dataDir()));
-  assert.doesNotMatch(c, /TypeError|plain objects|own file/);
+  for (const l of c.split('\n').filter((x) => /TypeError|plain objects|own file/.test(x))) assert.match(l, /^- src\/[\w/]+\*\*: /, l);
+  assert.doesNotMatch(c, /raw form data/);
 });
 
 test('the person\'s own folder line is not proposed for a move; nsit move still does it on request, with no copy left', () => {

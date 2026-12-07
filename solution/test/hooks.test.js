@@ -273,7 +273,9 @@ test('SessionStart with 200 rules (end conditions, anchors, folder rules) in a g
   t.diagnostic(`SessionStart 200 rules: in-process first (cold) ${m.first.toFixed(0)} ms, most git calls in a run ${m.git}, through the shim ${r.ms.toFixed(0)} ms`);
   assert.ok(m.first < 1000, `SessionStart in-process (cold) ${m.first.toFixed(0)} ms`);
   assert.ok(m.git <= 40, `SessionStart made ${m.git} git calls at 200 rules`);
-  assert.doesNotMatch(ctx(r), /Folder rule \d+/, 'never scoped text in the briefing');
+  // session 22: folder rules appear only as index lines with their folder, ten at most
+  const idx = ctx(r).split('\n').filter((x) => /Folder rule \d+/.test(x));
+  assert.ok(idx.length <= 10 && idx.every((x) => /^- src\/api\/\*\*: Folder rule \d+/.test(x)), 'folder rules only as index lines');
   assert.equal((fs.readFileSync(path.join(e.dir, 'CLAUDE.md'), 'utf8').match(/<!-- m:t\d+/g) || []).length, 100, 'no rule was swept away');
 });
 
