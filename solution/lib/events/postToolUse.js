@@ -10,6 +10,7 @@ const failures = require('../failures');
 const backing = require('../backing');
 const shell = require('../shell');
 const { findSecrets } = require('../secrets');
+const generated = require('../generated');
 
 function ctx(text) {
   return { hookSpecificOutput: { hookEventName: 'PostToolUse', additionalContext: text } };
@@ -80,6 +81,8 @@ module.exports = function postToolUse(input, { dir }) {
     const t = cls ? failures.noteFailure(dir, st, { command: cmd, cls, session: input.session_id })
       : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id });
     if (t) parts.push(t);
+    // A build step that rewrote tracked outputs Claude did not edit: asked once at Stop (session 21, H3-08).
+    if (!cls) { try { generated.noteBuild(dir, st, cmd); } catch { /* never block */ } }
     state.save(dir, st);
     return parts.length ? ctx(parts.join('\n\n')) : null;
   }
@@ -87,7 +90,7 @@ module.exports = function postToolUse(input, { dir }) {
   // and a rule whose end is a file's content may have ended.
   if ((tool === 'Write' || tool === 'Edit' || tool === 'MultiEdit') && !/(^|\/)(CLAUDE(\.local)?\.md|\.claude\/.*\.md)$/.test(String(ti.file_path || ''))) {
     let fe = null;
-    try { const st = state.load(dir); st.lastEdit = Date.now(); fe = expiry.sweepFiles(dir, st); state.save(dir, st); } catch { /* never block */ }
+    try { const st = state.load(dir); st.lastEdit = Date.now(); generated.noteEdit(dir, st, ti.file_path); fe = expiry.sweepFiles(dir, st); state.save(dir, st); } catch { /* never block */ }
     if (fe) return ctx(fe);
     return null;
   }

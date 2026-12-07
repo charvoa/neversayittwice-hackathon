@@ -24,6 +24,10 @@ module.exports = function stop(input, { dir }) {
       st.declined = [...(Array.isArray(st.declined) ? st.declined : []).filter((k) => k !== key), key].slice(-30);
     }
     delete st.pending;
+    // Nothing else asked this turn: a build step rewrote outputs Claude did not edit (session 21, H3-08).
+    let gen = null;
+    try { gen = require('../generated').stopAsk(st); } catch { gen = null; }
+    if (gen) out = { decision: 'block', reason: gen };
   }
   // A block is "once" only if the state that says so is kept: when it cannot be written (read-only data folder),
   // never block, or every turn would block (audit F-3).

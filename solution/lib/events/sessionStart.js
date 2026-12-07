@@ -31,6 +31,8 @@ module.exports = function sessionStart(input, { dir }) {
   if (st.question && input.source !== 'resume' && input.source !== 'compact') delete st.question;
   // "Do not change tracked files" was said in one conversation; a new one starts without it.
   if (st.noTracked && input.source !== 'resume' && input.source !== 'compact') delete st.noTracked;
+  // Which files Claude edited is about one conversation; which generators were asked about is kept.
+  if (input.source !== 'resume' && input.source !== 'compact') { delete st.edits; delete st.genAsk; }
   // What was shown at the moment of use is gone after compaction, and means nothing in a new conversation.
   if (input.source === 'compact') moment.forget(st, { session: input.session_id });
   else if (input.source !== 'resume') moment.forget(st, { all: true });

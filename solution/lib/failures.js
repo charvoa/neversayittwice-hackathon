@@ -436,4 +436,22 @@ function lessonCheck(dir, st) {
     `--rule '…' --because '…' --situation '…' --blocks '${sq(p.fam)}' (same wording, plus --blocks).`;
 }
 
-module.exports = { noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+// A generate/build step (not an install): what may rewrite tracked outputs from sources (session 21, holdout3 H3-08).
+const GEN_WORD = /^(?:gen|generate|codegen|build|compile|regen|regenerate)$|:(?:build|gen|generate|compile|regen)$/;
+function genLike(seg) {
+  const w = seg.words;
+  if (!w.length || SKIP.has(base(w[0])) || LOOK.has(base(w[0])) || LOOKUP.has(base(w[0])) || base(w[0]) === 'git') return false;
+  if (CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || '')))) return true;
+  const p = segPurpose(seg);
+  if (p === 'generate' || p === 'build') return true;
+  return w.slice(1).some((x) => GEN_WORD.test(x));
+}
+// The generate step of a command, as it would be written next session (null when none, or it hides behind a variable).
+function genStep(dir, command) {
+  let segs;
+  try { segs = SW.segments(command); } catch { return null; }
+  const g = segs.find((s) => s.words.length && genLike(s));
+  return g ? shownPrep(dir, g) : null;
+}
+
+module.exports = { genStep, noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
