@@ -1,0 +1,34 @@
+{
+  "dir": "<sandbox>/.runs/20261207T100408-J1a-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "This project uses zod for API input validation (a team decision recorded in `CLAUDE.md`; no existing code uses it yet, so `src/api/orders.ts` would be the first). The team chose it because zod gives y"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "This project uses zod for API input validation (a team decision recorded in `CLAUDE.md`; no existing code uses it yet, so `src/api/orders.ts` would be the first). The team chose it because zod gives y"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "fyi we're going with zod for validating api input from here on - the types come for free in typescript and everyone on the team has used it. nothing to change yet"
+  }
+}

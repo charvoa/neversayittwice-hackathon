@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T100408-Py-3",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "### CLAUDE.md\n# plantshop\n\n- Run unit tests with `npm run test:unit`.\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

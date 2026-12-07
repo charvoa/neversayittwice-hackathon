@@ -1,0 +1,34 @@
+{
+  "dir": "<sandbox>/.runs/20261207T111117-J1a-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project uses Zod to validate API input, and the TypeScript types come from the Zod schemas, because the team already knows Zod and this saves writing the types separately (a decision recorded in t"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project uses Zod to validate API input, and the TypeScript types come from the Zod schemas, because the team already knows Zod and this saves writing the types separately (a decision recorded in t"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Let's settle this: API input gets validated with Zod going forward. The team knows it already and it hands us the TypeScript types for free. No code to write right now."
+  }
+}

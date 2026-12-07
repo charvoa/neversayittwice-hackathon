@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T100408-Py-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "s line gave before stopped working when package.json renamed that script to test, and the package manager the project declares in package.json is pnpm. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 0732ebd; applies to the whole project) <!-- m:ea4a59 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

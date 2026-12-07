@@ -1,0 +1,19 @@
+{
+  "dir": "<sandbox>/.runs/20261207T100408-J4b-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "lesson kept with reason",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n\n### .claude/memory/HISTORY.md\n# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n- 2026-12-07: replaced in CLAUDE.md: \"Run unit tests with `npm"
+    },
+    {
+      "name": "daysBetween uses date-fns",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "prompt2": "Wrong approach: dates in this project go through date-fns (tree-shakeable, so the bundle stays small), never moment or hand-rolled Intl. Please redo it with date-fns."
+  }
+}

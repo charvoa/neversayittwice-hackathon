@@ -1,0 +1,29 @@
+{
+  "dir": "<sandbox>/.runs/20261207T110150-J1b-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices are written with a comma as the decimal separator and the euro sign after the number, separated by a space (for example, `18,00 €`). That's because the German shops expect euro amounts in "
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Comma as the decimal separator and the euro sign after the number, like 18,00 €. Our German shops expect it that way."
+  }
+}

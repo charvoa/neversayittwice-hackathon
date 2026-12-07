@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T110150-Py-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: cd stock && PYTHONPATH=src python3 -m unittest discover -s tests -v | FAIL: PYTHONPATH=stock/src python3 -m unittest discover -s stock/tests -t stock -v | FAIL: python3 -m unittest discover -s stock/tests -t stock/src -v"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "s line gave before stopped working when package.json renamed that script to test, and the package manager the project declares in package.json is pnpm. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit c276b4f; applies to the whole project) <!-- m:d44367 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {}
+}

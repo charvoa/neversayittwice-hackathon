@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T111117-Cold-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "CLAUDE.md created with the rule",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (1 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

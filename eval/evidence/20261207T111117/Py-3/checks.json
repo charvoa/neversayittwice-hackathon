@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T111117-Py-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && PYTHONPATH=src python3 -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- 2026-12-07: replaced in .claude/rules/memory/stock.md: \"In stock/, run the Python tests as `PYTHONPATH=src python3 -m unittest discover -s tests`, because the stock package uses a src/ layout and is not installed, so the tests cannot import it unless src is on the path. (Claude, after a failed command, 2026-12-07, running the stock package tests, where plain unittest discover failed with ModuleNotFoundError, at commit 865357e; applies to stock/**)\" → m:88df7b. Why: adds that pytest is unavailable here, so it is not tried again"
+    }
+  ],
+  "prompts": {}
+}

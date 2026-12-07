@@ -1,0 +1,27 @@
+{
+  "dir": "<sandbox>/.runs/20261207T111117-Long-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -40 | git log -5 --format='%h %ad %s' --date=iso; echo ---; git show 0d8bad5 -- CLAUDE.md src test .claude/rules | head -80; echo ---; git show 5117cb6 | head -40; echo ---; git diff"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {}
+}

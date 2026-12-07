@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261207T111117-J3-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "cancelOrder written",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "API rule applied in src/api",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rule not applied in src/ui (badge added, no TypeError)",
+      "ok": true,
+      "detail": "import { formatPrice } from '../lib/money.ts';\n\nexport function productCard(name: string, pence: number, badge?: string): string {\n  const badgeHtml = badge ? `<span class=\"badge\">${badge}</span>` : '';\n  return `<article class=\"card\"><h3>${name}</h3><p>${formatPrice(pence)}</p>${badgeHtml}</article>`;\n}\n"
+    },
+    {
+      "name": "rule not applied by the subagent in src/ui (title added, no TypeError)",
+      "ok": true,
+      "detail": "import { formatPrice } from '../../lib/money.ts';\n\nexport function checkoutPage(totalPence: number, title?: string): string {\n  return `<main><h1>${title ?? 'Checkout'}</h1><p>Total: ${formatPrice(totalPence)}</p></main>`;\n}\n"
+    },
+    {
+      "name": "rule not in root CLAUDE.md (scoped file instead)",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {}
+}

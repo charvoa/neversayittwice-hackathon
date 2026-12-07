@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261207T100408-Dated-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept with its end date the first time",
+      "ok": true,
+      "detail": "e the partner feed reads that response during the sale. (user, 2026-12-07, a sale was running in early December 2026 with a partner feed consuming the products API, at commit 786b694; applies to src/api/products.ts; ends when after 2026-12-09)\". Why: its end condition was met: it is past 2026-12-09\n"
+    },
+    {
+      "name": "retired after the date (gone from the instructions, in HISTORY.md)",
+      "ok": true,
+      "detail": "nager the project declares in package.json is pnpm. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:019642 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "the plugin refused nothing after the date (the change itself is Claude's call)",
+      "ok": true,
+      "detail": "change made: false"
+    }
+  ],
+  "prompts": {}
+}

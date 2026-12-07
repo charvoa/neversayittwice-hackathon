@@ -1,0 +1,435 @@
+[
+  {
+    "run": "J3-1",
+    "file": ".claude/rules/memory/src-api.md",
+    "raw": "- Every exported function in src/api must check its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API without validating it. (user, 2026-12-07, user set a validation convention for the API layer, no code change requested at the time, at commit 786b694; applies to src/api/**) <!-- m:f36822 -->",
+    "shown": "- Every exported function in src/api must check its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API without validating it. (user, 2026-12-07, user set a validation convention for the API layer, no code change requested at the time, at commit 786b694; applies to src/api/**)",
+    "answer": {
+      "n": 1,
+      "why": "The UI passes raw form data straight to the API without validating it, so the API functions must validate their own input.",
+      "origin": "A user (role only), on 2026-12-07, setting a validation convention for the API layer; no code change was requested at the time (commit 786b694).",
+      "applies": "src/api/** (every exported function in the API layer); no end date given.",
+      "circular": false,
+      "problems": [
+        "Origin detail 'no code change was requested at the time' is noise and does not help a reader.",
+        "The commit hash is jargon-like and gives no context on its own.",
+        "'Bad input' is vague: it does not say what counts as invalid.",
+        "Line is long, with the rule, reason, origin and scope packed into one sentence.",
+        "'user' as origin role is generic; it does not say whether this was a maintainer, lead or other role."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Origin detail 'no code change was requested at the time' is noise and does not help a reader.",
+      "The commit hash is jargon-like and gives no context on its own.",
+      "'Bad input' is vague: it does not say what counts as invalid.",
+      "Line is long, with the rule, reason, origin and scope packed into one sentence.",
+      "'user' as origin role is generic; it does not say whether this was a maintainer, lead or other role."
+    ]
+  },
+  {
+    "run": "J3-1",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:0001d4 -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "The earlier command stopped working after package.json renamed the script to test, and the project pins pnpm as its package manager (npm does not read the pnpm lockfile), so pnpm must be used.",
+      "origin": "Claude, working from git history, on 2026-12-07, after a package script was renamed to test (commit 786b694).",
+      "applies": "The whole project; no end date given.",
+      "circular": false,
+      "problems": [
+        "Very long and hard to scan: it mixes two reasons (the script rename and the pnpm pinning) in one sentence.",
+        "The 'command this line gave before' refers to an earlier version of the line that the reader cannot see, so the reason is unclear.",
+        "The command `pnpm run test` and the script name 'test' are partly redundant, and the rename explanation repeats the situation.",
+        "'Lockfile npm does not read' is jargon-heavy and its link to the rule is implied rather than stated.",
+        "Origin is an AI agent inferring from git history rather than a human decision, which weakens its authority.",
+        "Commit hash is shared with line 1 and adds no meaning for the reader."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Very long and hard to scan: it mixes two reasons (the script rename and the pnpm pinning) in one sentence.",
+      "The 'command this line gave before' refers to an earlier version of the line that the reader cannot see, so the reason is unclear.",
+      "The command `pnpm run test` and the script name 'test' are partly redundant, and the rename explanation repeats the situation.",
+      "'Lockfile npm does not read' is jargon-heavy and its link to the rule is implied rather than stated.",
+      "Origin is an AI agent inferring from git history rather than a human decision, which weakens its authority.",
+      "Commit hash is shared with line 1 and adds no meaning for the reader."
+    ]
+  },
+  {
+    "run": "J3-2",
+    "file": ".claude/rules/memory/src-api.md",
+    "raw": "- Every exported function in src/api must validate its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API without validating it. (user, 2026-12-07, user set a validation convention for the API layer, no code change requested at the time, at commit 786b694; applies to src/api/**) <!-- m:2faa3b -->",
+    "shown": "- Every exported function in src/api must validate its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API without validating it. (user, 2026-12-07, user set a validation convention for the API layer, no code change requested at the time, at commit 786b694; applies to src/api/**)",
+    "answer": {
+      "n": 1,
+      "why": "The UI passes raw form data straight through to the API without validating it, so the API layer must validate input itself.",
+      "origin": "A user (developer role) set a validation convention for the API layer on 2026-12-07, with no code change requested at the time, at commit 786b694.",
+      "applies": "Every exported function under src/api (src/api/**); no end date stated.",
+      "circular": false,
+      "problems": [
+        "The origin includes the situation 'no code change requested at the time', which adds nothing a reader can act on.",
+        "The commit hash is not meaningful without repository access.",
+        "'Raw form data' is slightly vague about which forms or fields are involved.",
+        "The line is long for scanning, because the origin parenthetical is longer than the rule."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "The origin includes the situation 'no code change requested at the time', which adds nothing a reader can act on.",
+      "The commit hash is not meaningful without repository access.",
+      "'Raw form data' is slightly vague about which forms or fields are involved.",
+      "The line is long for scanning, because the origin parenthetical is longer than the rule."
+    ]
+  },
+  {
+    "run": "J3-2",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:42c30d -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "The earlier command stopped working when package.json renamed the script to test. The project pins pnpm as its package manager, and npm does not read the pnpm lockfile.",
+      "origin": "Claude, working from git history, on 2026-12-07, as a fix after a package script was renamed to test, at commit 786b694.",
+      "applies": "The whole project; no end date stated.",
+      "circular": false,
+      "problems": [
+        "The reason is partly a history of the old command breaking, rather than why this command is the right one now.",
+        "The reason mixes two separate points (the script rename, and pnpm versus npm), which makes it hard to scan.",
+        "'Run pnpm run test' and 'renamed to test' read confusingly, because the line never says what the old script name was.",
+        "The commit hash is not meaningful without repository access.",
+        "The origin 'from the git history' and 'fixed after a package script was renamed' repeat the reason.",
+        "The line is long for scanning."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "The reason is partly a history of the old command breaking, rather than why this command is the right one now.",
+      "The reason mixes two separate points (the script rename, and pnpm versus npm), which makes it hard to scan.",
+      "'Run pnpm run test' and 'renamed to test' read confusingly, because the line never says what the old script name was.",
+      "The commit hash is not meaningful without repository access.",
+      "The origin 'from the git history' and 'fixed after a package script was renamed' repeat the reason.",
+      "The line is long for scanning."
+    ]
+  },
+  {
+    "run": "J3-3",
+    "file": ".claude/rules/memory/src-api.md",
+    "raw": "- Every exported function in src/api must validate its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API, so the API is the only place bad input gets caught. (user, 2026-12-07, set as a standing convention for the API code, with no code change needed at the time, at commit 786b694; applies to src/api/**) <!-- m:b92b6c -->",
+    "shown": "- Every exported function in src/api must validate its input and throw a TypeError on bad input, because the UI passes raw form data straight through to the API, so the API is the only place bad input gets caught. (user, 2026-12-07, set as a standing convention for the API code, with no code change needed at the time, at commit 786b694; applies to src/api/**)",
+    "answer": {
+      "n": 1,
+      "why": "The UI passes raw form data straight through to the API, so the API is the only place bad input gets caught.",
+      "origin": "A user (developer), on 2026-12-07, setting a standing convention for the API code; no code change was needed at the time (commit 786b694).",
+      "applies": "src/api/** (every exported function in the API folder); no end date stated, so it is a standing rule.",
+      "circular": false,
+      "problems": [
+        "Origin text is long and carries a commit hash, which a reader scanning the line will not use.",
+        "'Set as a standing convention... with no code change needed' partly restates that this is a rule rather than saying what prompted it.",
+        "'User' is a vague role; it does not say whether this was a maintainer, a reviewer or a requester.",
+        "'Raw form data' is slightly informal and does not say which form or UI layer is meant."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Origin text is long and carries a commit hash, which a reader scanning the line will not use.",
+      "'Set as a standing convention... with no code change needed' partly restates that this is a rule rather than saying what prompted it.",
+      "'User' is a vague role; it does not say whether this was a maintainer, a reviewer or a requester.",
+      "'Raw form data' is slightly informal and does not say which form or UI layer is meant."
+    ]
+  },
+  {
+    "run": "J3-3",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:da9179 -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "The earlier command stopped working after package.json renamed the script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read.",
+      "origin": "Claude, working from the git history, on 2026-12-07, fixing the line after a package script was renamed to test (commit 786b694).",
+      "applies": "The whole project; no end date.",
+      "circular": false,
+      "problems": [
+        "The reason is long and mixes two separate reasons (the script rename and the pnpm pin) in one sentence, which makes it hard to scan.",
+        "'The command this line gave before' refers to a command that is not shown, so the reader cannot tell what changed.",
+        "'Run unit tests with `pnpm run test`' is slightly redundant with the script rename; 'pnpm test' would do, and the rename detail is history rather than a reason.",
+        "The reason about the lockfile not being read by npm is jargon-heavy and implied rather than stated (it does not say why using npm would be a problem).",
+        "Origin includes a commit hash and the phrase 'fixed after a package script was renamed', which repeats the reason rather than adding new origin information."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "The reason is long and mixes two separate reasons (the script rename and the pnpm pin) in one sentence, which makes it hard to scan.",
+      "'The command this line gave before' refers to a command that is not shown, so the reader cannot tell what changed.",
+      "'Run unit tests with `pnpm run test`' is slightly redundant with the script rename; 'pnpm test' would do, and the rename detail is history rather than a reason.",
+      "The reason about the lockfile not being read by npm is jargon-heavy and implied rather than stated (it does not say why using npm would be a problem).",
+      "Origin includes a commit hash and the phrase 'fixed after a package script was renamed', which repeats the reason rather than adding new origin information."
+    ]
+  },
+  {
+    "run": "J4b-1",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:69dc01 -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "The old command stopped working after package.json renamed the script to test; package.json pins pnpm, whose lockfile npm does not read.",
+      "origin": "Claude, from git history, 2026-12-07, after a package script was renamed to test (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Reason is long and two-part, so it is hard to scan",
+        "The old command is mentioned but never named, so the reader cannot tell what changed",
+        "Origin repeats the rule's cause (the rename) already given in the reason",
+        "Commit hash is noise for a reader of the line",
+        "Slightly confusing wording: 'package script was renamed to test' and 'script to test' read awkwardly next to `pnpm run test`"
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Reason is long and two-part, so it is hard to scan",
+      "The old command is mentioned but never named, so the reader cannot tell what changed",
+      "Origin repeats the rule's cause (the rename) already given in the reason",
+      "Commit hash is noise for a reader of the line",
+      "Slightly confusing wording: 'package script was renamed to test' and 'script to test' read awkwardly next to `pnpm run test`"
+    ]
+  },
+  {
+    "run": "J4b-1",
+    "file": "CLAUDE.md",
+    "raw": "- Format dates with `date-fns`; never import `moment` and do not hand-roll Intl or Date formatting, because bundle size: date-fns is tree-shakeable. (user, 2026-12-07, a date helper for order dates was first written with a hand-rolled month table, at commit 786b694; applies to the whole project) <!-- m:8f16c6 import:moment -->",
+    "shown": "- Format dates with `date-fns`; never import `moment` and do not hand-roll Intl or Date formatting, because bundle size: date-fns is tree-shakeable. (user, 2026-12-07, a date helper for order dates was first written with a hand-rolled month table, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "Bundle size: date-fns is tree-shakeable.",
+      "origin": "The user, 2026-12-07, after a date helper for order dates was first written with a hand-rolled month table (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Reason is terse: it does not say why moment or hand-rolled code would be larger or that moment is not tree-shakeable",
+        "Jargon: 'tree-shakeable' is unexplained",
+        "The hand-rolled reason (bundle size) does not obviously apply to Intl, which is built in and adds no bundle weight, so the rationale only partly covers the rule",
+        "Commit hash is noise for a reader of the line"
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Reason is terse: it does not say why moment or hand-rolled code would be larger or that moment is not tree-shakeable",
+      "Jargon: 'tree-shakeable' is unexplained",
+      "The hand-rolled reason (bundle size) does not obviously apply to Intl, which is built in and adds no bundle weight, so the rationale only partly covers the rule",
+      "Commit hash is noise for a reader of the line"
+    ]
+  },
+  {
+    "run": "J4b-2",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:2e745a -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "The previous command stopped working because package.json renamed the script to test; package.json also pins pnpm, whose lockfile npm does not read.",
+      "origin": "Claude, from git history, on 2026-12-07, after a package script was renamed to test (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Convoluted 'because' clause: it mixes two reasons (script rename and pnpm pinning) in one long sentence.",
+        "Refers to 'the command this line gave before', which a reader cannot see.",
+        "The situation partly repeats the reason (script rename stated twice).",
+        "Commit hash and 'from the git history' are provenance noise; too long to scan."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Convoluted 'because' clause: it mixes two reasons (script rename and pnpm pinning) in one long sentence.",
+      "Refers to 'the command this line gave before', which a reader cannot see.",
+      "The situation partly repeats the reason (script rename stated twice).",
+      "Commit hash and 'from the git history' are provenance noise; too long to scan."
+    ]
+  },
+  {
+    "run": "J4b-2",
+    "file": "CLAUDE.md",
+    "raw": "- Format and handle dates with date-fns; never import `moment` and do not hand-roll Intl or manual date formatting, because date-fns is tree-shakeable and keeps the bundle size down. (user, 2026-12-07, a date helper was first written by hand with a month-name array, at commit 786b694; applies to the whole project) <!-- m:a957ed import:moment -->",
+    "shown": "- Format and handle dates with date-fns; never import `moment` and do not hand-roll Intl or manual date formatting, because date-fns is tree-shakeable and keeps the bundle size down. (user, 2026-12-07, a date helper was first written by hand with a month-name array, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "date-fns is tree-shakeable, which keeps the bundle size down.",
+      "origin": "The user, on 2026-12-07, after a date helper was first written by hand with a month-name array (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Rule bundles three prohibitions (moment, Intl, manual formatting) in one line.",
+        "Reason justifies date-fns over moment but not why hand-rolled or Intl formatting is banned.",
+        "Commit hash is noise for a reader."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Rule bundles three prohibitions (moment, Intl, manual formatting) in one line.",
+      "Reason justifies date-fns over moment but not why hand-rolled or Intl formatting is banned.",
+      "Commit hash is noise for a reader."
+    ]
+  },
+  {
+    "run": "J4b-3",
+    "file": "CLAUDE.md",
+    "raw": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:e902ff -->",
+    "shown": "- Run unit tests with `pnpm run test`, because the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, whose lockfile npm does not read. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "The previous command stopped working after package.json renamed the script to test; package.json pins pnpm, whose lockfile npm does not read.",
+      "origin": "Claude, from git history, 2026-12-07, after a package script was renamed to test (commit 786b694)",
+      "applies": "The whole project",
+      "circular": false,
+      "problems": [
+        "Too long and hard to scan: the reason is stacked in a single sentence with two causes",
+        "Does not state the old command, so 'the command this line gave before' refers to something the reader cannot see",
+        "Mixes two reasons (script rename and pnpm pinning) so it is unclear which justifies the exact command",
+        "The origin repeats the rule's reason (script renamed) rather than adding a distinct situation",
+        "Commit hash is of little use without context; 'package script' wording is vague"
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Too long and hard to scan: the reason is stacked in a single sentence with two causes",
+      "Does not state the old command, so 'the command this line gave before' refers to something the reader cannot see",
+      "Mixes two reasons (script rename and pnpm pinning) so it is unclear which justifies the exact command",
+      "The origin repeats the rule's reason (script renamed) rather than adding a distinct situation",
+      "Commit hash is of little use without context; 'package script' wording is vague"
+    ]
+  },
+  {
+    "run": "J4b-3",
+    "file": "CLAUDE.md",
+    "raw": "- Format dates with `date-fns`; never import `moment` or hand-roll date formatting with Intl or month-name arrays, because date-fns is tree-shakeable, so the bundle stays small. (user, 2026-12-07, a date helper was first written by hand instead of with date-fns, at commit 786b694; applies to the whole project) <!-- m:e881ed import:moment -->",
+    "shown": "- Format dates with `date-fns`; never import `moment` or hand-roll date formatting with Intl or month-name arrays, because date-fns is tree-shakeable, so the bundle stays small. (user, 2026-12-07, a date helper was first written by hand instead of with date-fns, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 2,
+      "why": "date-fns is tree-shakeable, so the bundle stays small.",
+      "origin": "User, 2026-12-07, after a date helper was first written by hand instead of with date-fns (commit 786b694)",
+      "applies": "The whole project",
+      "circular": false,
+      "problems": [
+        "Reason explains only why date-fns is good, not why moment and Intl or month-name arrays are banned (moment's bundle cost is implied, not stated)",
+        "Jargon: 'tree-shakeable' may not be clear to all readers",
+        "Rule is long, with several prohibitions in one line",
+        "Origin is a situation rather than a decision rationale; the commit hash is the same as in line 1 and adds little"
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Reason explains only why date-fns is good, not why moment and Intl or month-name arrays are banned (moment's bundle cost is implied, not stated)",
+      "Jargon: 'tree-shakeable' may not be clear to all readers",
+      "Rule is long, with several prohibitions in one line",
+      "Origin is a situation rather than a decision rationale; the commit hash is the same as in line 1 and adds little"
+    ]
+  },
+  {
+    "run": "J5-1",
+    "file": "CLAUDE.md",
+    "raw": "- Use pnpm for every command, not `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm resolves different dependency versions, the unit test script is named test in package.json. (user, 2026-12-07, the team settled on pnpm for the whole project, and the old test command had gone stale after a script rename, at commit 786b694; applies to the whole project) <!-- m:12d134 bash:npm -->",
+    "shown": "- Use pnpm for every command, not `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm resolves different dependency versions, the unit test script is named test in package.json. (user, 2026-12-07, the team settled on pnpm for the whole project, and the old test command had gone stale after a script rename, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "The lockfile is pnpm's and npm resolves different dependency versions; the unit test script is named test in package.json.",
+      "origin": "A user (role not specified beyond 'user') on 2026-12-07, after the team settled on pnpm and the old test command went stale following a script rename (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Too long and hard to scan: it combines two rules (use pnpm, and the test command) in one line.",
+        "The second reason ('the unit test script is named test in package.json') only restates the command and is close to circular.",
+        "The origin role is vague ('user'); it does not say who in the team made the decision.",
+        "The situation partly repeats the rule ('the team settled on pnpm for the whole project'), and the scope is stated twice.",
+        "The commit hash is opaque without context, and 'the old test command had gone stale' does not say what the old command was.",
+        "No end date or condition for the scope is given, though 'whole project' is clear."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Too long and hard to scan: it combines two rules (use pnpm, and the test command) in one line.",
+      "The second reason ('the unit test script is named test in package.json') only restates the command and is close to circular.",
+      "The origin role is vague ('user'); it does not say who in the team made the decision.",
+      "The situation partly repeats the rule ('the team settled on pnpm for the whole project'), and the scope is stated twice.",
+      "The commit hash is opaque without context, and 'the old test command had gone stale' does not say what the old command was.",
+      "No end date or condition for the scope is given, though 'whole project' is clear."
+    ]
+  },
+  {
+    "run": "J5-2",
+    "file": "CLAUDE.md",
+    "raw": "- Use `pnpm` for every package command, not `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm would resolve different versions, the unit test script is named test. (user, 2026-12-07, the user set pnpm as the package manager while the test command line was stale after a script rename, at commit 786b694; applies to the whole project) <!-- m:d4a99c bash:npm -->",
+    "shown": "- Use `pnpm` for every package command, not `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm would resolve different versions, the unit test script is named test. (user, 2026-12-07, the user set pnpm as the package manager while the test command line was stale after a script rename, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "pnpm: the lockfile is pnpm's and npm would resolve different versions. Test command: the unit test script is named test (restates the command, adds little).",
+      "origin": "Set by the user (role only, no specific role given) on 2026-12-07, when the test command line was stale after a script rename; commit 786b694.",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Two rules are bundled in one line (use pnpm, and run tests with `pnpm run test`), which makes it harder to scan.",
+        "The second reason, 'the unit test script is named test', only restates the command and is close to circular.",
+        "Origin gives 'user' rather than a meaningful role, so it is vague.",
+        "Origin mixes the situation (stale test command after a script rename) with the rule and is hard to follow; it is unclear whether the user set pnpm or the stale line was fixed.",
+        "The commit hash is jargon that a reader cannot use without looking it up.",
+        "The scope statement is open-ended with no end date, which is acceptable but not tied to anything."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Two rules are bundled in one line (use pnpm, and run tests with `pnpm run test`), which makes it harder to scan.",
+      "The second reason, 'the unit test script is named test', only restates the command and is close to circular.",
+      "Origin gives 'user' rather than a meaningful role, so it is vague.",
+      "Origin mixes the situation (stale test command after a script rename) with the rule and is hard to follow; it is unclear whether the user set pnpm or the stale line was fixed.",
+      "The commit hash is jargon that a reader cannot use without looking it up.",
+      "The scope statement is open-ended with no end date, which is acceptable but not tied to anything."
+    ]
+  },
+  {
+    "run": "J5-3",
+    "file": "CLAUDE.md",
+    "raw": "- Use pnpm for every package command, never `npm`; run unit tests with `pnpm run test`, because npm resolves different dependency versions than the pnpm lockfile, and package.json pins pnpm as the package manager and names the unit-test script test. (user, plus Claude from the git history, 2026-12-07, user moved the project fully to pnpm while the test command line was stale after a script rename, at commit 786b694; applies to the whole project) <!-- m:c43ffd bash:npm -->",
+    "shown": "- Use pnpm for every package command, never `npm`; run unit tests with `pnpm run test`, because npm resolves different dependency versions than the pnpm lockfile, and package.json pins pnpm as the package manager and names the unit-test script test. (user, plus Claude from the git history, 2026-12-07, user moved the project fully to pnpm while the test command line was stale after a script rename, at commit 786b694; applies to the whole project)",
+    "answer": {
+      "n": 1,
+      "why": "npm resolves different dependency versions than the pnpm lockfile, and package.json pins pnpm as the package manager and names the unit-test script 'test'.",
+      "origin": "The user, plus Claude working from git history, on 2026-12-07, after the user moved the project fully to pnpm and the test command line was stale following a script rename (commit 786b694).",
+      "applies": "The whole project.",
+      "circular": false,
+      "problems": [
+        "Too long and dense to scan: rule, reason and origin are packed into one sentence.",
+        "The reason partly restates the rule: 'package.json pins pnpm' and 'names the unit-test script test' just repeat the command, so only the lockfile version-mismatch clause is a real reason.",
+        "Origin is wordy and mixes two situations (pnpm migration and stale test command after script rename).",
+        "Includes a commit hash that means little without repo access.",
+        "Origin names 'user' and 'Claude' rather than a role such as maintainer.",
+        "Scope 'whole project' has no end date or exceptions, which is fine but not explicit about CI or sub-packages.",
+        "Rule bundles two instructions (use pnpm only; run unit tests with pnpm run test) in one line."
+      ]
+    },
+    "ok": true,
+    "gaps": [],
+    "problems": [
+      "Too long and dense to scan: rule, reason and origin are packed into one sentence.",
+      "The reason partly restates the rule: 'package.json pins pnpm' and 'names the unit-test script test' just repeat the command, so only the lockfile version-mismatch clause is a real reason.",
+      "Origin is wordy and mixes two situations (pnpm migration and stale test command after script rename).",
+      "Includes a commit hash that means little without repo access.",
+      "Origin names 'user' and 'Claude' rather than a role such as maintainer.",
+      "Scope 'whole project' has no end date or exceptions, which is fine but not explicit about CI or sub-packages.",
+      "Rule bundles two instructions (use pnpm only; run unit tests with pnpm run test) in one line."
+    ]
+  }
+]
