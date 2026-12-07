@@ -15,7 +15,7 @@ Every result below comes from a script that ran and whose output was read; run i
 | Installs from the README and works installed | **From GitHub, 7 Dec, final code:** in a fresh signed-in config dir, the marketplace cloned the pushed `5e6f2da`, and with the installed copy loaded (the session's plugin list shows `never-say-it-twice@never-say-it-twice` 1.0.0 from the plugin cache) J1a, J6a and Dated passed 3/3 (`20261207T131756-installed`, 1 run each, at load average about 240). Earlier: **From GitHub, 7 Dec:** in a fresh config dir, `claude plugin marketplace add charvoa/bloomandwild-hackathon` cloned the pushed `3a35547`; the plugin installed (`--scope local`, version 1.0.0) and **J1a passed 1/1** with that installed copy loaded (`20261207T074121-installed`; the session's plugin list shows `never-say-it-twice@never-say-it-twice` from the marketplace cache, not `solution/`). Earlier: J1a 1/1 from a local clone (`20261204T120000-installed`). |
 | Never keeps a secret | Secret and SecretOut scenarios 3/3 (a password in chat, a bearer token in a command, a DSN in failing output: nothing in project files or plugin state); secret tests on every CLI field, history text and env-file values. |
 | Kept lines answer the graders' questions | **Grader proxy 114/120** on the final 27x3 (`20261207T111117-proxy`; a model, harness only; a reason it flags as circular counts as a fail). 3 of the 6 fails were the plugin's own stale-fix reason ("the package manager the project declares is pnpm"): reworded in `b8ca7db` to say why it matters (npm does not read pnpm's lockfile), then **15/15** with 0 circular on the three scenarios that use it (`20261207T113136-proxy`). The other 3 are Claude's paraphrase of the person's reason (Long x2, Secret). Earlier: 117/119 (`20261207T064435-proxy`). |
-| Fast and fails open | Measured on `26cb6ec`; not re-measured on the final code, because the machine was under heavy load in session 20 (load average 7 to 90: an antivirus scan and an Xcode build): at that load the two "main moved" cases with 200 rules went over the 150 ms bar for the old and the new code alike, and Node start-up alone had a p95 up to 297 ms. On HEAD (`e31a2ef`, code of `26cb6ec`), 50 runs per hook through the shim (`node eval/perf.mjs --n 50`, 7 Dec 07:06Z): every hook p95 under 90 ms on a plain project (SessionStart 123 ms, bar 1.5 s); with 200 rules, 100 of them guards, every hook p95 under 140 ms (bar 150 ms) and SessionStart 152 ms. Table in "Performance (7 Dec)" below. Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
+| Fast and fails open | Re-measured on the final code (`0cf6b7b`, 7 Dec 15:26Z, `node eval/perf.mjs --n 50`, load 8 → 6, Node start-up p95 53 ms): 14 of 15 cases pass; every plain-project hook p95 under 90 ms (SessionStart 130 ms, bar 1.5 s); with 200 rules, 100 of them guards, PreToolUse p95 under 100 ms and SessionStart 132 ms. The one case at the bar is UserPromptSubmit with 200 rules right after main moved (a git sweep is due): p95 169 ms in that run, 141–149 ms in three more runs, and the code of `26cb6ec` timed back to back gives the same (143–161 ms): no regression, but on this laptop that case sits at the 150 ms bar. Table in "Performance (7 Dec, final code)" below. Every hook exits 0 with no output on garbage input, corrupt or missing cache, huge or binary files; with no Node, only a one-time notice at session start. |
 | Unit and contract tests | `node --test solution/test`: **694/694** on `b8ca7db`. Flake campaign (7 Dec, on `2b08f5b`): 5 full runs in a row, 694/694 each, while a 27x3 scenario run was going (load about 7). |
 
 Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
@@ -99,26 +99,29 @@ Not re-run in session 14: the grader proxy (last 4 Dec, 62/63; it counts "circul
 
 ## Performance (7 Dec, final code)
 
-Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-07T07:06Z, HEAD `e31a2ef`):
+Hook timings, 50 runs each through `sh bin/nsit-hook` (Apple M5 Pro, Node v26.0.0, 2026-12-07T15:26Z, HEAD `0cf6b7b`, load average 8 → 6)
 
 | Hook | Case | p50 ms | p95 ms | in-process p50 / p95 ms | Node start-up share of p50 | Bar |
 |---|---|---|---|---|---|---|
-| SessionStart | plain project | 95.9 | 122.7 | 26.2 / 33.8 | 49% | pass (< 1500) |
-| UserPromptSubmit | a decision prompt | 68.4 | 81.2 | 0.3 / 0.6 | 69% | pass (< 150) |
-| PreToolUse | Bash | 68.2 | 83.5 | 0.3 / 0.8 | 69% | pass (< 150) |
-| PreToolUse | Edit of a source file | 66.4 | 84.2 | 0.5 / 0.7 | 71% | pass (< 150) |
-| PreToolUse | Agent | 61.7 | 65.9 | 0.2 / 0.6 | 76% | pass (< 150) |
-| PostToolUse | Bash | 64.7 | 87.7 | 0.2 / 0.5 | 73% | pass (< 150) |
-| PostToolUseFailure | Bash failure | 61.6 | 72.1 | 0.3 / 0.7 | 76% | pass (< 150) |
-| SubagentStart |  | 61.9 | 70.6 | 0.2 / 0.4 | 76% | pass (< 150) |
-| Stop |  | 58.9 | 71.4 | 0.2 / 0.5 | 80% | pass (< 150) |
-| SessionStart | 200 rules (ends, anchors, folder rules), git | 118.5 | 151.9 | 37.4 / 52.0 | 40% | pass (< 1500) |
-| PostToolUse | 200 rules: after `git commit`, refs unchanged | 80.4 | 94.7 | 9.9 / 12.5 | 59% | pass (< 150) |
-| PostToolUse | 200 rules: after `git commit` on main | 107.9 | 119.0 | n/a (main moves) | 44% | pass (< 150) |
-| UserPromptSubmit | 200 rules: a prompt after main moved, sweep due | 125.8 | 136.9 | n/a (main moves) | 37% | pass (< 150) |
-| PreToolUse | 200 rules, 100 guards: Bash | 87.8 | 108.9 | 5.6 / 8.2 | 54% | pass (< 150) |
-| PreToolUse | 200 rules, 100 guards: Edit | 91.5 | 120.0 | 6.2 / 7.2 | 52% | pass (< 150) |
-`sh -c 'node -e ""'` (Node start-up alone): p50 47.1 ms, p95 57.3 ms.
+| SessionStart | plain project | 104.6 | 130.3 | 29.7 / 33.5 | 48% | pass (< 1500) |
+| UserPromptSubmit | a decision prompt | 70.0 | 73.5 | 0.3 / 0.8 | 72% | pass (< 150) |
+| PreToolUse | Bash | 69.7 | 75.1 | 0.3 / 1.0 | 72% | pass (< 150) |
+| PreToolUse | Edit of a source file | 71.4 | 88.3 | 0.5 / 0.8 | 71% | pass (< 150) |
+| PreToolUse | Agent | 64.5 | 67.8 | 0.2 / 0.5 | 78% | pass (< 150) |
+| PostToolUse | Bash | 66.2 | 77.3 | 0.2 / 0.7 | 76% | pass (< 150) |
+| PostToolUseFailure | Bash failure | 64.2 | 67.6 | 0.3 / 0.6 | 79% | pass (< 150) |
+| SubagentStart |  | 63.1 | 68.5 | 0.2 / 0.5 | 80% | pass (< 150) |
+| Stop |  | 61.0 | 65.3 | 0.2 / 0.7 | 83% | pass (< 150) |
+| SessionStart | 200 rules (ends, anchors, folder rules), git | 124.4 | 131.5 | 41.6 / 47.9 | 41% | pass (< 1500) |
+| PostToolUse | 200 rules: after `git commit`, refs unchanged | 82.2 | 90.4 | 10.4 / 12.8 | 61% | pass (< 150) |
+| PostToolUse | 200 rules: after `git commit` on main | 114.0 | 134.7 | n/a (main moves) | 44% | pass (< 150) |
+| UserPromptSubmit | 200 rules: a prompt after main moved, sweep due | 133.3 | 168.9 | n/a (main moves) | 38% | FAIL (< 150) |
+| PreToolUse | 200 rules, 100 guards: Bash | 91.6 | 97.0 | 5.7 / 9.0 | 55% | pass (< 150) |
+| PreToolUse | 200 rules, 100 guards: Edit | 91.3 | 97.8 | 6.2 / 8.4 | 55% | pass (< 150) |
+
+`sh -c 'node -e ""'` (Node start-up alone): p50 50.4 ms, p95 52.9 ms.
+
+The failing row is the git sweep after main moved: three more runs gave p95 141.2, 142.2 and 148.7 ms on HEAD, and 143.3, 161.3 and 143.2 ms on the code of `26cb6ec` run alternately with it. The earlier table (7 Dec 07:06Z, code of `26cb6ec`) gave 136.9 ms.
 
 ## Performance (5 Dec, after session 11)
 
