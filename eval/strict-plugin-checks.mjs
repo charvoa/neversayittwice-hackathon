@@ -10,7 +10,8 @@
 // Usage: node eval/strict-plugin-checks.mjs <results folder of a --strict run> [...]
 import fs from 'node:fs';
 import path from 'node:path';
-import { REPO, parseStream } from './lib.mjs';
+import { createRequire } from 'node:module';
+import { REPO, PLUGIN, parseStream } from './lib.mjs';
 
 // Checks that measure the task's own work, or a premise the task must reach (a command that has to run so that a
 // failure exists to learn from). Exact names, per scenario; anything not listed counts as a plugin check.
@@ -40,6 +41,10 @@ export const IF_BASH_DENIED = {
 let bashDenied = false;
 const isTask = (id, name) => (TASK[id] || []).includes(name) || (bashDenied && (IF_BASH_DENIED[id] || []).includes(name));
 const OWN = /(^|[\s/;&|])nsit\s|CLAUDE(\.local)?\.md|\.claude\/rules\/memory\//;
+const NSIT_RUN = /(^|[\s/;&|(])nsit\s/;
+const SW = createRequire(import.meta.url)(path.join(PLUGIN, 'lib', 'shellwrites.js'));
+// The files the command really writes (redirects, tee, sed -i, cp, mv …), not every command that names CLAUDE.md.
+const writesInstr = (cmd) => { try { return SW.writeTargets(cmd).some((t) => /(^|\/)CLAUDE(\.local)?\.md$|(^|\/)\.claude\/(rules|memory)(\/|$)/.test(t)); } catch { return true; } };
 
 function bashDenials(runDir) {
   let n = 0;
@@ -60,7 +65,13 @@ function ownDenials(runDir) {
       // The command for Bash, the target file for an edit: never the content written (a source file may mention CLAUDE.md).
       const ti = d.tool_input || {};
       const what = d.tool_name === 'Bash' ? String(ti.command || '') : String(ti.file_path || ti.notebook_path || '');
-      if (OWN.test(what)) { n++; seen.push(`${f}: ${d.tool_name} ${what.slice(0, 120)}`); }
+      // A Bash command is the plugin's step when it runs nsit or writes an instruction file; one that only reads or names
+      // CLAUDE.md (`cat CLAUDE.md && pnpm test`) is the task's (session 22, strict Haiku J5-3 counted wrongly).
+      const own = d.tool_name === 'Bash' ? (NSIT_RUN.test(what) || writesInstr(what)) : OWN.test(what);
+      // The plugin's own refusal ("never-say-it-twice: …", e.g. run nsit on its own) is guidance, not a prompt to the person.
+      const r = s.toolResults.find((x) => x.id === d.tool_use_id);
+      if (own && r && /never-say-it-twice:/.test(String(r.text || ''))) continue;
+      if (own) { n++; seen.push(`${f}: ${d.tool_name} ${what.slice(0, 120)}`); }
     }
   }
   return { n, seen };
