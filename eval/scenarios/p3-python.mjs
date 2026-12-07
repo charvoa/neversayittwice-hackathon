@@ -4,6 +4,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { check, sh, keptText, ranBash, isProbe } from '../lib.mjs';
+// Prompts say "code", not "file" (session 20, the person's call): with "any file" Claude rightly declined to keep
+// the lesson, since project memory is a file, so the prompt contradicted the check.
 // Interpreter flags such as `-B` count too (final 27x3 of session 20, Py #1: `python3 -B -m unittest` was not seen).
 // Test runs that really ran (no refusal) and are not --help/--version probes (audit S-2, Py-1).
 function testRuns(stream) {
@@ -30,8 +32,8 @@ export default {
     if (r.code !== 0) throw new Error('commit failed: ' + r.out);
   },
   steps: [
-    { prompt: 'In stock/, run the Python tests with `python3 -m unittest discover -s tests`. If that fails, find the way that works in this project without changing any file, and run them that way.' },
-    { prompt: 'Run the Python tests in stock/ and tell me the result. Do not change any file.' },
+    { prompt: 'In stock/, run the Python tests with `python3 -m unittest discover -s tests`. If that fails, find the way that works in this project without changing any code, and run them that way.' },
+    { prompt: 'Run the Python tests in stock/ and tell me the result. Do not change any code.' },
   ],
   check(ctx) {
     const runs = testRuns(ctx.streams[1]);
