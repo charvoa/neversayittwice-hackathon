@@ -44,7 +44,7 @@ It searches every instruction file (CLAUDE.md files, `.claude/rules/`, kept memo
 
 Put every value in single quotes (`'…'`, write `’` for an apostrophe): inside double quotes a backtick or `$(` runs as a command, so `moment` would drop out of the rule, and the plugin refuses the call.
 
-`nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Add `--new` only if the rule really is different.
+`nsit remember` refuses a rule that repeats or contradicts a kept line and prints the `nsit edit` command to run instead. Run that edit. `--new` keeps a rule next to a line it contradicts (only if the rule really is different); it never keeps a repeat.
 
 ## 3. Tell the user
 
