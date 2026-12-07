@@ -7,6 +7,8 @@ const DECISION_RE = new RegExp([
   String.raw`\blet'?s (?:use|go with|stick with|always|never|switch to|keep)\b`,
   // "always/never" as a directive (sentence start, "we/you/please/let's …", ", never npm"), not "it always crashes"
   String.raw`(?:^|[.!?:;,(]\s*|\b(?:we|you|please|let'?s|and|but|so|important:?|rule:?|note:?)\s+)(?:always|never)\b(?!\s+mind\b)`,
+  // a migration said in passing (session 22, holdout3 H3-09): "we moved from X to Y", "we've migrated from X", not "we moved to the office"
+  String.raw`\bwe(?:'ve| have)? (?:moved|migrated|switched|changed)(?: over)? from\b`, String.raw`\bwe(?:'ve| have)? migrated (?:to|over to)\b`,
   String.raw`\bwe(?:'ve)? decided\b`, String.raw`\b(?:the |our )?(?:rule|convention|policy) (?:is|here)\b`,
   // "use X rather than Y", not "rather than guessing" (a task, -ing) unless it is "instead of using"
   String.raw`\b(?:instead of|rather than)\s+(?:using\b|(?!\w+ing\b)\S)`, String.raw`\bwe prefer\b`, String.raw`\bfor everything\b`,
@@ -16,6 +18,7 @@ const DECISION_RE = new RegExp([
   String.raw`^\s*(?:no|nope|actually)[,.!]`, String.raw`\bthat'?s (?:wrong|not right|not how)\b`, String.raw`\bwe (?:don'?t|do not|never) use\b`,
   // French
   String.raw`\bà partir de maintenant\b`, String.raw`\bdésormais\b`, String.raw`\bdorénavant\b`, String.raw`\bon utilise\b`, String.raw`\bon (?:part|reste) sur\b`,
+  String.raw`\bon (?:est|s'est|s’est) pass[ée]s? (?:de|à|a|sur)(?![a-zà-ÿ])`, String.raw`\bon a (?:migré|basculé)(?![a-zà-ÿ])`, String.raw`\b(?:a|ont) été remplacée?s? par\b`,
   String.raw`\btoujours\b`, String.raw`\bjamais\b`, String.raw`\bon a décidé\b`, String.raw`\bplutôt que\b`, String.raw`\bau lieu de\b`, String.raw`\bla règle\b`,
 ].join('|'), 'i');
 
