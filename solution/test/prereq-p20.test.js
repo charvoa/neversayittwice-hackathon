@@ -104,3 +104,23 @@ test('A: generate-like steps in other stacks are prerequisites', () => {
     assert.match(ctx(o[1]), /failed here/, pre);
   }
 });
+
+// Holdout3 re-run after fixes (20261207T123237-holdout3, H3-07 #2): Claude tried sqlc in a temp copy
+// (`d=$(mktemp -d) && cp sqlc.yaml $d/ …`) before `make gen && go test`; that write outside the project counted as an
+// edit of the code, so the lesson was dropped. Only writes into the project count.
+test('A: a write into a temp folder between failure and success is not a fix in the code', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL],
+    ['d=$(mktemp -d) && cp sqlc.yaml $d/ && mkdir -p $d/internal/db && (cd $d && sqlc generate -f sqlc.yaml); ls $d', 'queries.sql.go\n'],
+    ['make gen && git status --short && go test ./...', GO_OK]]);
+  assert.match(ctx(o[2]), /failed here/);
+  assert.match(ctx(o[2]), /`make gen`/);
+});
+
+test('A: a write into the project between failure and success still means the fix was in the code', () => {
+  const dir = project();
+  const o = session(dir, [['go test ./...', null, 'Exit code 1\n' + GO_FAIL],
+    ["sed -i '' 's/Queries/Q/' internal/ledger/service.go", ''],
+    ['make gen && go test ./...', GO_OK]]);
+  assert.doesNotMatch(ctx(o[2]), /failed here/);
+});

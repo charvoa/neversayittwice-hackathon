@@ -264,6 +264,18 @@ function noteFailure(dir, st, { command, error, cls: known, session }) {
 // A lesson Claude was asked for and did not keep (stop.js): not asked for again.
 function declined(st, key) { return Array.isArray(st.declined) && st.declined.includes(key); }
 
+// Writes into the project only: a temp copy (`cp x $d/`, `> /tmp/x`, `> /dev/null`) is not a fix in the code
+// (holdout3 re-run, H3-07 #2). A target behind a variable is taken as outside: its value is unknown here.
+function projectWrites(dir, command) {
+  const root = path.resolve(dir);
+  return SW.writeTargets(command).some((t) => {
+    const x = String(t || '');
+    if (!x || x.startsWith('$') || x.startsWith('~') || /^\/dev\//.test(x)) return false;
+    const abs = path.resolve(root, x);
+    return abs === root || abs.startsWith(root + path.sep);
+  });
+}
+
 // A success: if the same job failed with another form a moment ago, ask for the lesson (once per failure).
 function noteSuccess(dir, st, { command }) {
   const pur = purpose(command);
@@ -274,7 +286,7 @@ function noteSuccess(dir, st, { command }) {
   if (preLesson) return preLesson;
   notePrep(dir, st, command, now);
   // A shell write that is not itself a prep step (`sed -i`, `> file`) is an edit too.
-  try { if (SW.writeTargets(command).length && !SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0]))).every(prepLike)) st.lastEdit = now; } catch { /* unparsable: ignore */ }
+  try { if (projectWrites(dir, command) && !SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0]))).every(prepLike)) st.lastEdit = now; } catch { /* unparsable: ignore */ }
   if (!Array.isArray(st.fails)) return null;
   const envLesson = envPair(dir, st, command, fam, now);
   if (envLesson) return envLesson;
