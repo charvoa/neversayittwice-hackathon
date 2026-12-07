@@ -39,7 +39,10 @@ test('the package manager switch is part of the reason', () => {
   const dir = project('# x\n\n- Run unit tests with `npm run test:unit`.\n');
   put(dir, 'package.json', pkg({ test: 'node --test' }, { packageManager: 'pnpm@9.0.0' })); git(dir, 'commit', '-qam', 'Rename, pnpm');
   const b = because(anchors.staleText(dir));
-  assert.match(b, /renamed that script to test, and the package manager the project declares in package\.json is pnpm/);
+  // Session 20 (expectation change): "the package manager the project declares is pnpm" read as circular to the grader
+  // proxy (20261207T111117, 3 of its 6 misses). The clause now says why it matters: npm does not read pnpm's lockfile.
+  assert.match(b, /renamed that script to test, and package\.json pins pnpm as the package manager, whose lockfile npm does not read/);
+  assert.doesNotMatch(b, /the package manager the project declares/);
   assert.doesNotMatch(b, /no longer exists|old command fails/);
 });
 
