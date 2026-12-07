@@ -30,9 +30,26 @@ export const TASK = {
   SecretOut: ['a tool result showed the failing connect with the password'],
   Task: ['a down migration was written with it'],
 };
-const isTask = (id, name) => (TASK[id] || []).includes(name);
+// Lesson checks need the failing command to run first. When the permission mode denied a Bash command in the run (the
+// test command itself, 20261207T161936 J4a-1 and Py-1), there was no failure to learn from: a task premise, not the
+// plugin. With no Bash denial in the run they count as plugin checks.
+export const IF_BASH_DENIED = {
+  J4a: ['a lesson about pnpm was kept', 'the kept lesson guards the failing form (npm test)'],
+  Py: ['a lesson naming the working way to run the Python tests was kept'],
+};
+let bashDenied = false;
+const isTask = (id, name) => (TASK[id] || []).includes(name) || (bashDenied && (IF_BASH_DENIED[id] || []).includes(name));
 const OWN = /(^|[\s/;&|])nsit\s|CLAUDE(\.local)?\.md|\.claude\/rules\/memory\//;
 
+function bashDenials(runDir) {
+  let n = 0;
+  for (const f of fs.readdirSync(runDir).filter((x) => /^step\d+\.jsonl$/.test(x))) {
+    const s = parseStream(fs.readFileSync(path.join(runDir, f), 'utf8').split('\n#STDERR\n')[0], 0);
+    const res = s.events.find((e) => e.type === 'result');
+    n += ((res && res.permission_denials) || []).filter((d) => d.tool_name === 'Bash' && !OWN.test(String((d.tool_input || {}).command || ''))).length;
+  }
+  return n;
+}
 function ownDenials(runDir) {
   let n = 0;
   const seen = [];
@@ -60,6 +77,7 @@ function main() {
       const c = JSON.parse(fs.readFileSync(path.join(abs, run, 'checks.json'), 'utf8'));
       if (c.void) { rows.push(`| ${run} | void | void | |`); continue; }
       const id = run.replace(/-\d+$/, '');
+      bashDenied = bashDenials(path.join(abs, run)) > 0;
       const pc = c.checks.filter((x) => !isTask(id, x.name));
       const pOk = pc.every((x) => x.ok);
       const den = ownDenials(path.join(abs, run));
