@@ -281,6 +281,15 @@ function exactOwn(rule, bash) {
   return bash.every((b) => spans.some((w) => w.length >= b.length && b.every((x, i) => w[i] === x)));
 }
 
+// The same for a path it writes in backticks after an edit cue ("Never edit anything under `Sources/App/Generated/` by
+// hand"): refused at the first attempt (holdout3 H3-12). Every guarded path must be a backticked path of the first clause.
+function exactOwnPath(rule, paths) {
+  const first = firstClause(rule);
+  if (!paths.length || !OWN_BAN.test(first) || !EDIT_CUE.test(first)) return false;
+  const spans = [...String(first).matchAll(/`([^`\s]+)`/g)].map((x) => x[1].replace(/^\.\//, '').replace(/\/+$/, ''));
+  return paths.every((g) => spans.includes(String(g).replace(/\/\*\*$/, '').replace(/\/+$/, '')));
+}
+
 function matchersOf(entry, dir) {
   const { p, rule } = ruleText(entry);
   const d = deriveAll(rule, dir, { own: !entry.id });
@@ -292,7 +301,8 @@ function matchersOf(entry, dir) {
     for (const x of explicit.code || []) if (!d.code.includes(x)) d.code.push(x);
   }
   const exact = !entry.id && exactOwn(rule, d.bash);
-  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), exact, key: keyOf(entry), rule, p, entry };
+  const exactPath = !entry.id && !d.bash.length && exactOwnPath(rule, d.paths);
+  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), exact, exactPath, key: keyOf(entry), rule, p, entry };
 }
 
 // Exceptions (audit D-4): "You may edit `generated/overrides.ts`", "`x/y.ts` can be edited". Globs a positive
@@ -506,7 +516,7 @@ function quoteRule(m) {
 function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }
 
 function denyText(m, n, what, dir) {
-  const why = (m.hard || m.exact) && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
+  const why = (m.hard || m.exact || m.exactPath) && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
   return P + `refused: ${what} breaks a project rule (${why}): ${quoteRule(m)}${provenance(m)}. ` +
     `Instead: ${alternative(m, dir)}. Do not try another way around it. ` +
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
@@ -640,7 +650,7 @@ function check(dir, st, input) {
     st.ownAt[m.key] = now;
     for (const k of Object.keys(st.ownAt)) if (!st.breaks || !(k in st.breaks)) { if (k !== m.key) delete st.ownAt[k]; }
     const n = bump(st, m.key);
-    if (n >= 2 || (m.exact && tool === 'Bash')) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
+    if (n >= 2 || (m.exact && tool === 'Bash') || m.exactPath) return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: denyText(m, n, what, dir) } };
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: ownRemindText(m, what, dir) } };
   }
   const n = bump(st, m.key);
