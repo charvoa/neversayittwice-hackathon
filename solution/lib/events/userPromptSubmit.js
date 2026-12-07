@@ -48,6 +48,11 @@ module.exports = function userPromptSubmit(input, { dir }) {
     parts.push(T.DECISION);
     st.pending = { kind: 'decision', at: now };
   }
+  // The decision cites a role (the backend lead, the DBA): the ask spells it, or --role user is copied as is (H3-02).
+  if (st.pending && st.pending.kind === 'decision' && st.pending.at === now) {
+    const role = capture.citedRole(prompt);
+    if (role) parts.push(`The user cites the ${role}: use --role 'user, citing the ${role.replace(/'/g, '’')}' (a role, never a name).`);
+  }
   if (st.question) delete st.question;
   // The person forbade changing tracked files: every ask this session offers --local (session 21, H3-07).
   if (capture.forbidsTracked(prompt)) {

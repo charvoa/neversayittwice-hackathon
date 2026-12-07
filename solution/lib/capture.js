@@ -70,4 +70,20 @@ function forbidsTracked(prompt) {
   return NO_TRACKED_EN.test(t) || NO_TRACKED_FR.test(t);
 }
 
-module.exports = { forbidsTracked, isDecision, hasEnd, askedQuestion, DECISION_RE, UNTIL_RE };
+// The role a decision cites ("décidée avec la lead backend", "agreed with our tech lead", "rule from our DBA"): kept as
+// --role 'user, citing the <role>' (session 22, holdout3 H3-02 Haiku #3). A role only: a name is never kept.
+const ROLE_HEAD = '(?:lead|DBA|CTO|CEO|VP|manager|architect|architecte|owner|PO|PM|responsable|chef de projet|head of [a-z]+)';
+const ROLE_ADJ = '(?:tech|technical|backend|back-end|frontend|front-end|platform|engineering|eng|product|team|security|data|infra|QA|dev|mobile|ops)';
+const ROLE_AFTER = '(?:backend|back-end|frontend|front-end|tech|technique|dev|produit|engineering|mobile|data|infra)';
+const ROLE_RE = new RegExp(`\\b(?:with|from|by|avec|par|de|du|selon|per|the|our|my|notre|mon|ma|la|le|l')\\s*((?:${ROLE_ADJ}\\s+)?${ROLE_HEAD}(?:\\s+${ROLE_AFTER})?)\\b`, 'i');
+function citedRole(text) {
+  const m = String(text || '').match(ROLE_RE);
+  if (!m) return null;
+  const role = m[1].replace(/\s+/g, ' ').trim();
+  // "lead" alone needs a person cue next to it (avec/with/our/la/the …) and is not "the lead paragraph".
+  if (/^lead$/i.test(role) && !/^(?:with|avec|our|notre|my|mon|ma|la|le)$/i.test(m[0].split(/\s+/)[0])) return null;
+  if (/^(?:owner|head of [a-z]+)$/i.test(role) && !/(?:product|team|code)/i.test(role)) return null;
+  return role;
+}
+
+module.exports = { citedRole, forbidsTracked, isDecision, hasEnd, askedQuestion, DECISION_RE, UNTIL_RE };
