@@ -566,7 +566,11 @@ function wayKey(ws) {
   const sc = require('./indirect').scriptOf(ws);
   if (sc) return 's:' + sc.name;
   if (['make', 'gmake'].includes(path.basename(ws[0]))) return 'm:' + ws.slice(1).filter((x) => !/^-/.test(x) && !x.includes('=')).join(' ');
-  return null;
+  // A tool by its name: `swiftgen` in the rule, `./.tools/swiftgen` or `bash tools/swiftgen.sh` as run (holdout3 H3-12).
+  const sh = ['sh', 'bash', 'zsh', 'dash', 'ksh'].includes(path.basename(ws[0]));
+  const tool = sh ? ws.slice(1).find((x) => !/^-/.test(x)) : ws[0];
+  const name = tool ? path.basename(tool).replace(/\.(?:sh|bash)$/, '') : '';
+  return /^[\w.-]+$/.test(name) && !['sh', 'bash', 'zsh', 'dash', 'ksh', 'env', 'sudo'].includes(name) ? 'x:' + name : null;
 }
 // The commands a rule names as the way to go (backticked, not banned): "they come from `pnpm gen`".
 function waysOf(m) {
