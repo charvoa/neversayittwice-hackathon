@@ -237,14 +237,7 @@ function endedRows(dir) {
 
 // The end the words give ("until v2 ships" -> released=2, "until the redesign branch is merged" -> branch_merged=redesign
 // when that branch exists), for the refusal to name (session 22, Haiku J2c #2 dropped the rule after a refusal without it).
-function endsSaid(dir, text) {
-  const v = text.match(/\buntil\s+(?:we\s+)?(?:ship|release|publish)\s+v?(\d+(?:\.\d+)*)\b|\buntil\s+v?(\d+(?:\.\d+)*)\s+(?:ships|is\s+(?:out|released|shipped))\b/i);
-  if (v) return `released=${v[1] || v[2]}`;
-  const b = text.match(/\buntil\s+(?:the\s+)?([\w./-]+)\s+branch\s+(?:is\s+|gets\s+)?merged\b|\buntil\s+(?:branch\s+)?([\w./-]+)\s+(?:is\s+)?merged\b/i);
-  const name = b && (b[1] || b[2]);
-  if (!name) return null;
-  try { return conditions.validate(dir, { kind: 'branch_merged', value: name }).ok ? `branch_merged=${name}` : null; } catch { return null; }
-}
+const endsSaid = (dir, text) => require('./expiry').endsSaid(dir, text);
 
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();

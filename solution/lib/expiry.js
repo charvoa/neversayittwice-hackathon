@@ -86,4 +86,15 @@ function saidEnded(dir, prompt) {
 // The sweep budget inside hooks that must answer in 150 ms (Node start-up alone is ~50 ms).
 const HOOK_BUDGET_MS = 40;
 
-module.exports = { sweep, sweepFiles, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS, HOOK_BUDGET_MS };
+// The end the words give ("until v2 ships" -> released=2; a branch only if it exists here). Used by the remember refusal
+// and the prompt-time ask (session 22, strict Haiku J2a #2).
+function endsSaid(dir, text) {
+  const v = text.match(/\buntil\s+(?:we\s+)?(?:ship|release|publish)\s+v?(\d+(?:\.\d+)*)\b|\buntil\s+v?(\d+(?:\.\d+)*)\s+(?:ships|is\s+(?:out|released|shipped))\b/i);
+  if (v) return `released=${v[1] || v[2]}`;
+  const b = text.match(/\buntil\s+(?:the\s+)?([\w./-]+)\s+branch\s+(?:is\s+|gets\s+)?merged\b|\buntil\s+(?:branch\s+)?([\w./-]+)\s+(?:is\s+)?merged\b/i);
+  const name = b && (b[1] || b[2]);
+  if (!name) return null;
+  try { return conditions.validate(dir, { kind: 'branch_merged', value: name }).ok ? `branch_merged=${name}` : null; } catch { return null; }
+}
+
+module.exports = { endsSaid, sweep, sweepFiles, sweepIfDue, saidEnded, endedText, GIT_RE, SWEEP_TTL_MS, HOOK_BUDGET_MS };

@@ -43,6 +43,9 @@ module.exports = function userPromptSubmit(input, { dir }) {
     st.pending = { kind: 'decision', at: now };
   } else if (capture.hasEnd(prompt)) {
     parts.push(T.UNTIL);
+    let said = null;
+    try { said = expiry.endsSaid(dir, prompt); } catch { said = null; }
+    if (said) parts.push(`The words give the end, checked in this repo: --ends ${said} (no need to look it up).`);
     st.pending = { kind: 'decision', at: now };
   } else if (capture.isDecision(prompt)) {
     parts.push(T.DECISION);
