@@ -220,6 +220,21 @@ function write(tool, ti, { dir }) {
   return null;
 }
 
+// A shell command that writes files in the project (a heredoc, a redirect, tee, cp): the folder rules for those files,
+// as for Write/Edit (session 22, holdout3 Sonnet H3-06 #3: a migration written with `cat > … <<'EOF'` never got its rule).
+function shellWriteRemind(input, ctx) {
+  let targets = [];
+  try { targets = require('../shellwrites').writeTargets(String((input.tool_input || {}).command || ''), { undo: false }); } catch { return null; }
+  let out = null;
+  for (const t of targets.slice(0, 5)) {
+    const abs = path.resolve(input.cwd || ctx.dir, t);
+    const rel = relPath(ctx.dir, abs);
+    if (outside(rel) || isInstruction(rel)) continue;
+    out = merge(out, remind(input, abs, ctx));
+  }
+  return out;
+}
+
 function remind(input, file, { dir }) {
   const st = state.load(dir);
   const text = moment.forEdit(dir, st, input, file);
@@ -262,7 +277,7 @@ function handle(input, ctx) {
       if (g && g.hookSpecificOutput.permissionDecision) return g;
       const e = envGuard(input, ctx.dir);
       if (e && e.hookSpecificOutput.permissionDecision) return e;
-      return merge(merge(g, e), taskReminder(input, ctx.dir));
+      return merge(merge(merge(g, e), taskReminder(input, ctx.dir)), shellWriteRemind(input, ctx));
     });
   }
   if (tool === 'Agent' || tool === 'Task') {
