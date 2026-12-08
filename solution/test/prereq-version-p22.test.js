@@ -37,6 +37,8 @@ test('a version probe chained before the generate step: the prerequisite ask nam
   assert.doesNotMatch(all, /--blocks/);
   assert.match(s.reason, /--rule 'Run `\.\/\.tools\/sqlc generate` before `go test`'/, 'the Stop reminder gives the rule to keep');
   assert.match(s.reason, /--local/, 'and keeps the no-tracked-files scope');
+  assert.match(s.reason, /needed again on every fresh checkout, so it is not a one-off/, 'a missing prep step is not a one-off (H3-07 #1, Haiku)');
+  assert.match(b, /not a one-off/, 'the first ask says so too');
 });
 
 test('a lesson with a matcher keeps the generic Stop wording', () => {

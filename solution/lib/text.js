@@ -68,7 +68,8 @@ const stopLesson = (st) => {
   if (p && p.noGuard && typeof p.rule === 'string' && p.rule) {
     return 'never-say-it-twice: a command failed, then worked once it was run the right way, and no lesson was kept. ' +
       `Keep it now (\`nsit remember --rule '${p.rule.replace(/'/g, '')}' --because '…' --situation '…' --role 'Claude, after a failed command'\`; ` +
-      'it blocks nothing), or, if the failure was a one-off, say so in one sentence.' + lessonScope(st);
+      'it blocks nothing), or, if the failure was a one-off, say so in one sentence.' +
+      (p.pre ? ' A step a command needs first is needed again on every fresh checkout, so it is not a one-off.' : '') + lessonScope(st);
   }
   return STOP_LESSON_ASK + lessonScope(st);
 };

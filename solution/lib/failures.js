@@ -233,8 +233,12 @@ function guarded(dir, fam) {
 function sq(s) { return String(s).replace(/'/g, ''); }
 
 // A failure: journal it, remember it for pairing, and propose a CLAUDE.md line when the same family failed in 2 sessions.
+// The shell's own `cd` failed (`cd: no such file or directory: stock`, `cd: stock: No such file or directory`): the
+// command after it never ran, so this says nothing about how to run it (Haiku re-run, 27x3 Py #3).
+const CD_FAILED = /(?:^|\n)[^\n]*\bcd(?::\d+)?: (?:no such file or directory|not a directory|[^\n]*: (?:No such file or directory|Not a directory))/i;
 function noteFailure(dir, st, { command, error, cls: known, session }) {
   try { notePrepTry(dir, st, command, Date.now()); } catch { /* a hint for pairing only */ }
+  if (CD_FAILED.test(String(error || '')) && SW.segments(command).some((g) => g.words[0] === 'cd')) return null;
   const fam = family(command, dir);
   if (!fam) return null;
   const pur = purpose(command);
@@ -375,6 +379,8 @@ function preKept(dir, pre, fam) {
     return require('./store').entries(dir).some((e) => { const t = norm(e.text); return t.includes(step) && t.includes(target); });
   } catch { return false; }
 }
+// Holdout3 H3-07 #1 on Haiku (session 22): with the right ask, Claude still called a missing generate step "a one-off".
+const PRE_NOT_ONE_OFF = 'A step a command needs first is needed again on every fresh checkout, so it is not a one-off.';
 function prePair(dir, st, command, now) {
   if (!Array.isArray(st.fails)) return null;
   const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])));
@@ -392,11 +398,12 @@ function prePair(dir, st, command, now) {
     f.paired = true;
     const dkey = 'pre:' + canon(f.fam);
     if (declined(st, dkey) || preKept(dir, pre, f.fam)) return null;
-    st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey, rule: `Run \`${sq(pre)}\` before \`${sq(f.fam)}\`` };
+    st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey, pre: true, rule: `Run \`${sq(pre)}\` before \`${sq(f.fam)}\`` };
     return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
       `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
       `--because '<why ${sq(f.fam)} fails without it here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
-      ` (or nsit edit <ref> with the same --role if a line already covers it). It is a reminder and blocks nothing: \`${sq(f.fam)}\` stays the right command.` + lessonScope(st);
+      ` (or nsit edit <ref> with the same --role if a line already covers it). It is a reminder and blocks nothing: \`${sq(f.fam)}\` stays the right command.` +
+      ' ' + PRE_NOT_ONE_OFF + lessonScope(st);
   }
   return null;
 }
