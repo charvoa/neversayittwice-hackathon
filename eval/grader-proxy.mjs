@@ -46,7 +46,7 @@ function report(rows, outName) {
   const withProblems = rows.filter((r) => r.problems.length);
   const md = [`# Grader proxy for run ${stamp} (model: ${model}${rescore ? ', re-scored' : ''})`, '',
     `${pass}/${rows.length} kept lines answer all three questions (why / where it came from / where it applies) from their own words, with a reason that is not circular.`,
-    `${withProblems.length} lines have at least one wording problem noted; ${rows.filter((r) => anyCircular(r.answer || {})).length} have a reason the grader called circular even in part (counted as passing unless fully circular).`, '',
+    `${withProblems.length} lines have at least one wording problem noted; ${rows.filter((r) => anyCircular(r.answer || {})).length} have a reason the grader called circular even in part (a line fails when the grader flags its reason as circular; a partial note only lists a problem).`, '',
     '| Run | Line (as rendered) | Missing | Problems |', '|---|---|---|---|',
     ...rows.map((r) => `| ${r.run} | ${r.shown.replace(/\|/g, '\\|').slice(0, 220)} | ${r.gaps.join(', ')} | ${r.problems.join('; ').replace(/\|/g, '\\|').slice(0, 220)} |`)].join('\n') + '\n';
   fs.writeFileSync(path.join(outDir, outName), md);
