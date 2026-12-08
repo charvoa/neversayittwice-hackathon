@@ -91,7 +91,7 @@ module.exports = function postToolUse(input, { dir }) {
     const t = cls ? failures.noteFailure(dir, st, { command: cmd, cls, session: input.session_id })
       : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id, cwd: input.cwd });
     if (t) parts.push(t);
-    if (/(^|[\s/])nsit\s+similar\b/.test(cmd)) { const into = failures.lessonInto(dir, st, input.tool_response); if (into) parts.push(into); }
+    if (/^\s*(?:cd\s+\S+\s*&&\s*)?(?:node\s+)?(?:\S*\/)?nsit\s+similar\b/.test(cmd)) { const into = failures.lessonInto(dir, st, input.tool_response, cmd); if (into) parts.push(into); }
     // A build step that rewrote tracked outputs Claude did not edit: asked once at Stop (session 21, H3-08).
     if (!cls) {
       // Files the command itself wrote (`sed -i … en.csv && rake i18n:build`) are Claude's edits too (session 22,

@@ -415,7 +415,7 @@ function prePair(dir, st, command, now) {
     if (i < 0) continue;
     let pre = null;
     const before = segs.slice(0, i).filter(prepLike);
-    if (before.length) pre = shownPrep(dir, before[0]);
+    if (before.length) pre = shownPrep(dir, before[0]) || (codegen(before[0].words) ? shownPrep(dir, { words: noVars(before[0].words) }) : null);
     else if (st.prep && st.prep.at >= f.at && now - st.prep.at < 30 * 60 * 1000) pre = st.prep.cmd;
     else if (st.prepTry && st.prepTry.at >= f.at && now - st.prepTry.at < 30 * 60 * 1000) pre = st.prepTry.cmd;
     if (!pre) continue;
@@ -508,14 +508,24 @@ function lessonCheck(dir, st) {
 // A lesson pending, and `nsit similar` lists a line to edit in place that does not catch the failing form: Claude may read
 // that line as "already kept" (session 22, J4a on Haiku: the stale test line had just been fixed to the working form).
 // Ask for the edit that keeps the lesson in that line, with --blocks. Once per lesson.
-function lessonInto(dir, st, resp) {
+function lessonInto(dir, st, resp, cmd) {
   const p = st.pending;
   if (!p || p.kind !== 'lesson' || !p.fam || p.noGuard || p.recorded || p.into) return null;
-  const m = /\[(?:duplicate|contradiction)\]\s+(\S+:\d+)/.exec(String((resp && resp.stdout) || ''));
+  // Only a call that names the failing form: a `nsit similar` for anything else lists lines about something else (review).
+  if (!String(cmd || '').toLowerCase().includes(String(p.fam).toLowerCase())) return null;
+  const m = /\[(?:duplicate|contradiction)\]\s+(.+?:\d+)(?=\s+m:|\s{2}|\s*$)/m.exec(String((resp && resp.stdout) || ''));
   if (!m || guarded(dir, p.fam)) return null;
+  const ref = m[1];
+  // A line with a matcher of its own: an edit with --blocks would replace it (lib/cli.js guardFor), so no ask (review).
+  try {
+    const [, file, n] = /^(.*):(\d+)$/.exec(ref);
+    const row = (require('./store').readText(dir, file) || '').split('\n')[Number(n) - 1] || '';
+    if (/<!--[^>]*\s(?:bash|path|import|code):\S/.test(row)) return null;
+  } catch { return null; }
   p.into = true;
-  return P + `a lesson is still pending: \`${sq(p.fam)}\` failed here, and the line nsit similar listed (${m[1]}) does not stop it ` +
-    `yet, so the next session could run it again. Keep the lesson in that line now: nsit edit ${m[1]} --rule '…' --because '…' ` +
+  const shown = /\s/.test(ref) ? `'${ref}'` : ref;
+  return P + `a lesson is still pending: \`${sq(p.fam)}\` failed here, and the line nsit similar listed (${ref}) does not stop it ` +
+    `yet, so the next session could run it again. Keep the lesson in that line now: nsit edit ${shown} --rule '…' --because '…' ` +
     `--situation '…' --role 'Claude, after a failed command' --blocks '${sq(p.fam)}' (same wording if it is already right, plus --blocks).`;
 }
 

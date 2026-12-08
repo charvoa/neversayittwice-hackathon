@@ -42,3 +42,12 @@ test('a successful command behind a shell variable with no codegen step pairs no
   ev(dir, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: `${D}; ls -la $d; cat $d/x` }, tool_response: { stdout: 'x', stderr: '' } });
   assert.doesNotMatch(ctx(ev(dir, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'go test ./...' }, tool_response: { stdout: GO_OK, stderr: '' } })), /Keep the lesson/);
 });
+
+// Review of c1b77c3 (helper agent): in one chain (`sqlc generate -f $T.yaml && go test`) the `$` step was still dropped.
+test('a codegen step behind a shell variable in the same chain as the passing command: the lesson is asked', () => {
+  const dir = project();
+  ev(dir, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'go test ./...' }, tool_response: { stdout: GO_FAIL, stderr: '' } });
+  const c = ctx(ev(dir, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'T=$(mktemp -d); .tools/sqlc generate -f $T.yaml && go test ./...' }, tool_response: { stdout: GO_OK, stderr: '' } }));
+  assert.match(c, /`\.tools\/sqlc generate`/);
+  assert.doesNotMatch(c, /\$T/);
+});
