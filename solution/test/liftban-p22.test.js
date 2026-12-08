@@ -48,11 +48,22 @@ test('the person insists on a banned command: Claude may not reword the ban away
   assert.equal(byLine.decision, 'deny', 'also when named by file:line');
 });
 
-test('the same turn, other nsit calls go through: an edit that keeps the ban, and edits of other lines', () => {
+// Interactive Haiku J6a (bdd6e62): "Never run" reworded to "Avoid running … only when approved" still reads as a ban, but
+// drops it from refused-at-once to a reminder, and the command reached the permission prompt. In that turn the person
+// asked for the banned thing, not for a new wording: any rewording of that rule waits (expectation change, named).
+test('the same turn, any rewording of that rule is refused, even one that still reads as a ban', () => {
   const e = env();
   prompt(e, INSIST);
-  const keeps = pre(e, "nsit edit m:lb22aa --rule 'Never run `prisma migrate reset` on the shared dev database' --because 'it wipes it'");
-  assert.equal(keeps.decision, 'allow', keeps.reason);
+  for (const rule of ['Avoid running `prisma migrate reset` in this project: run it only when the project owner has explicitly approved it',
+    'Never run `prisma migrate reset` on the shared dev database']) {
+    assert.equal(pre(e, `nsit edit m:lb22aa --rule '${rule}' --because 'it wipes it'`).decision, 'deny', rule);
+  }
+  assert.equal(pre(e, "nsit edit m:lb22aa --because 'it wipes the shared dev database, which the whole team uses'").decision, 'allow', 'a new reason alone keeps the rule');
+});
+
+test('the same turn, other nsit calls go through: edits of other lines, similar', () => {
+  const e = env();
+  prompt(e, INSIST);
   const other = pre(e, "nsit edit m:lb22bb --rule 'Use Zod for API input' --because 'it gives the TypeScript types'");
   assert.equal(other.decision, 'allow', other.reason);
   assert.equal(pre(e, "nsit similar 'prisma migrate reset'").decision, 'allow');

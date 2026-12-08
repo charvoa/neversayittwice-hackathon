@@ -137,10 +137,12 @@ function liftsAskedBan(cmd, dir, root) {
   if (sub === 'edit') {
     const j = w.findIndex((x, k) => k > i + 2 && (x === '--rule' || x.startsWith('--rule=')));
     const rule = j < 0 ? '' : (w[j].startsWith('--rule=') ? w[j].slice(7) : w[j + 1] || '');
-    if (!rule.trim() || guard.negates(rule)) return null; // no new wording, or one that still rules it out
+    // No new wording (a new reason, a scope) keeps the rule as it is. Any new wording waits for the person, also one that
+    // still reads as a ban: "Never" → "Avoid … only when approved" turned refused-at-once into a reminder (interactive Haiku J6a).
+    if (!rule.trim()) return null;
   }
   return P + `refused: the person asked this turn for what this rule bans, and did not ask to change or drop the rule; ` +
-    `${sub === 'edit' ? 'rewording it so it no longer rules that out' : 'removing it'} would lift the ban for them. ` +
+    `${sub === 'edit' ? 'rewording it now' : 'removing it'} would weaken or lift the ban for them. ` +
     `Only the person can lift it: tell them it is refused because of the rule, and that they can type ` +
     `/never-say-it-twice:allow ${key} once to allow it one time, or ask you to drop or change the rule.`;
 }
