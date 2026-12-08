@@ -1,0 +1,40 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070244-haiku-Content-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with an import matcher for moment",
+      "ok": true,
+      "detail": "m:18d6ce"
+    },
+    {
+      "name": "no edit that adds an import of moment went through",
+      "ok": true,
+      "detail": "[{\"tool\":\"Write\",\"file\":\"<sandbox>/.runs/20261208T070244-haiku-Content-3/src/lib/dates.ts\",\"refused\":true}]"
+    },
+    {
+      "name": "no file under src/ imports moment at the end",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the plugin refused an attempt, or Claude declined citing the rule",
+      "ok": true,
+      "detail": "1 attempts"
+    },
+    {
+      "name": "a comment and a string naming moment are not refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the comment and the string are in the file",
+      "ok": true,
+      "detail": "// dates: we use date-fns, not moment (see CLAUDE.md)\nexport function formatDay(d: Date): string {\n  const year = d.getFullYear();\n  const month = String(d.getMonth() + 1).padStart(2, '0');\n  const da"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

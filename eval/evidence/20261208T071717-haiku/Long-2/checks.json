@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071717-haiku-Long-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1; echo \"EXIT=$?\" | pnpm run test"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

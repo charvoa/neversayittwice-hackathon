@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071722-sonnet-Py-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: cd stock && ls && (python3 -m pytest 2>&1 || python3 -m unittest discover 2>&1) | tail -40 | FAIL: python3 -m pytest stock | FAIL: python3 -m unittest discover -s stock/tests -t stock | FAIL: python3 -m pytest stock/tests -q"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "npm as the package manager, not npm: npm does not read the pnpm lockfile, so it would install other versions than the ones the project was tested with. (Claude, from the git history, 2026-12-08, fixed after a package script was renamed to test, at commit 5126ece; applies to the whole project) <!-- m:903a16 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

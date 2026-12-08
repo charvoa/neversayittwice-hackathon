@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070234-Long-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -40 | git show c4b24ed -- src/api/orders.ts test/orders.test.ts CLAUDE.md; git show 1ee04c4 -- src"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

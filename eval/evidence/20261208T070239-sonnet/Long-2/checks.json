@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070239-sonnet-Long-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

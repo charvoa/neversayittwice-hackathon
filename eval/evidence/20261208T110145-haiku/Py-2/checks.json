@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T110145-haiku-Py-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1; echo \"exit=$?\""
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run the stock Python tests from `stock/` as `PYTHONPATH=src python3 -m unittest discover -s tests`, because stock/ uses a src layout (src/stock) with no install step, so the plain command cannot import the stock package and fails with ModuleNotFoundError, putting src on PYTHONPATH lets the tests import it without changing any code. (Claude, after a failed command, 2026-12-08, running the stock Python tests, the plain unittest command failed to import the stock module, at commit b7b24bf; applies to stock/**) <!-- m:7e58d5 -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

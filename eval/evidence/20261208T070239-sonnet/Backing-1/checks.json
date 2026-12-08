@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070239-sonnet-Backing-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:0533c1 → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "t`. The `test:unit` script was renamed to `test` in commit 29ab7c5, and `package.json` pins pnpm.\n\nWould you like me to add the same rule to `eslint.config.mjs` as a `no-restricted-imports` entry? That would enforce it in CI and editors for everyone, not only for me. I'll add it only if you say yes."
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message:\n                \"Never import moment; use date-fns, because moment is deprecated and bloats the bundle.\",\n            },\n          ],\n        },\n      ],\n    },\n  },\n];\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

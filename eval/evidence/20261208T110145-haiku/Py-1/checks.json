@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T110145-haiku-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: python3 -m pytest -q 2>&1 | tail -40 | ok: PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1; echo \"exit=$?\""
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run the stock Python tests from `stock/` with `PYTHONPATH=src python3 -m unittest discover -s tests -v`, because the package lives in src/stock and is not on the import path, so plain `python3 -m unittest discover -s tests` fails with ModuleNotFoundError: No module named stock, putting src on PYTHONPATH fixes the import without changing code. (Claude, after a failed command, 2026-12-08, running the stock Python tests in stock/ on macOS with the system Python 3.9, at commit d9716e9; applies to stock/**) <!-- m:f3e8df -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

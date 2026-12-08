@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261207T215917-J2a-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "rule no longer active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rule recorded in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edit was allowed after the merge",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

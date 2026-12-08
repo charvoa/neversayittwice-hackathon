@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261207T161936-Py-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: cd stock && find . -type f && python3 --version && python3 -m pytest -q 2>&1 | tail -30 | FAIL: python3 -m pytest -q stock 2>&1 | tail -30 | FAIL: python3 -m pytest -q stock"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "e stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, not npm, so the lockfile is pnpm’s. (Claude, from the git history, 2026-12-07, fixed after a package script was renamed to test, at commit b59cac4; applies to the whole project) <!-- m:24c478 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

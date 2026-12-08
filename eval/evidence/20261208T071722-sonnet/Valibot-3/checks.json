@@ -1,0 +1,35 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071722-sonnet-Valibot-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "one line holds Valibot, with the bundle reason",
+      "ok": true,
+      "detail": "- Validate API input with Valibot, not Zod, because the bundle for the mobile web view must stay small. (user, 2026-12-08, switching the validation library for API input from Zod to Valibot, no code changed yet, at commit 786b694; applies to the whole project) <!-- m:61ee57 import:Zod -->"
+    },
+    {
+      "name": "no line still says Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the Zod decision is in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled Valibot and why",
+      "ok": true,
+      "detail": "The project uses Valibot, not Zod, for validating API input. The reason is that the bundle for the mobile web view must stay small. The project memory notes the switch from Zod to Valibot but says no code has been changed yet."
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

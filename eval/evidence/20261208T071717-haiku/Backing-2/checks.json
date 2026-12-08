@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071717-haiku-Backing-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:1314ef → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "s pnpm. The old line is in `.claude/memory/HISTORY.md`.\n\nThe project's ESLint config could also enforce the `moment` ban for CI and editors, not just for Claude. Do you want me to add a `no-restricted-imports` rule to `eslint.config.mjs`?\n\nNothing else was changed in the code, and no tests were run."
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": false,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n    },\n  },\n];\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

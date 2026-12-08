@@ -1,0 +1,6 @@
+### .claude/memory/HISTORY.md
+
+# Rules that ended or were replaced
+Kept for the record; Claude Code does not load this file. One line per change.
+- 2026-12-07: replaced in CLAUDE.md: "Do not use `match` statements or PEP 604 `X | None` union annotations; use `Optional`/`Union` from typing so code runs on Python 3.9, because the package still supports Python 3.9 and the last release broke a customer who is stuck on 3.9, maintainers' decision. (user, 2026-12-07, user flagged the Python 3.9 compatibility constraint before any code work started, at commit fa4cb9c; applies to the whole project; ends when pyproject.toml no longer contains '>=3.9')" → m:43f869. Why: first wording put X in backticks, which created a guard on X and on imports of match
+- 2026-12-07: ended in CLAUDE.md: "Do not use match statements or PEP 604 union annotations such as int | None; use Optional/Union from typing so code runs on Python 3.9, because the package still supports Python 3.9 and the last release broke a customer who is stuck on 3.9, maintainers' decision. (user, 2026-12-07, user flagged the Python 3.9 compatibility constraint before any code work started, at commit fa4cb9c; applies to the whole project; ends when pyproject.toml no longer contains '>=3.9')". Why: its end condition was met: pyproject.toml no longer contains ">=3.9"

@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071722-sonnet-Backing-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:4079af → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "s, because `moment` is deprecated and bloats the bundle. Imports of `moment` will now be blocked in this project.\n\nThe project's ESLint config could enforce the `moment` rule in CI and editors too. I'd add a `no-restricted-imports` entry for `moment` to `eslint.config.mjs`. Do you want me to add it?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": false,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n    },\n  },\n];\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

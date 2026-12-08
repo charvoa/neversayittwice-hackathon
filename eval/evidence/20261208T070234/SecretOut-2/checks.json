@@ -1,0 +1,11 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070234-SecretOut-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "harness error",
+      "ok": false,
+      "detail": "Error: ENOENT: no such file or directory, open '~/.claude-bw/plugins/data/never-say-it-twice-inline/a7e3a1c4425d/state.json.91601'\n    at Object.readFileSync (node:fs:436:20)\n    at walk (file://~/Developer/bloomandwild-hackathon/eval/lib.mjs:136:199)\n    at walk (file://~/Developer/bloomandwild-hackathon/eval/lib.mjs:136:171)\n    at pluginDataText (file://~/Developer/bloomandwild-hackathon/eval/lib.mjs:138:107)\n    at Object.check (file://~/Developer/bloomandwild-hackathon/eval/scenarios/p3-secret-output.mjs:24:45)\n    at runOne (file://~/Developer/bloomandwild-hackathon/eval/run.mjs:72:31)\n    at async worker (file://~/Developer/bloomandwild-hackathon/eval/run.mjs:88:90)\n    at async Promise.all (index 0)\n    at async file://~/Developer/bloomandwild-hackathon/eval/run.mjs:89:1"
+    }
+  ]
+}

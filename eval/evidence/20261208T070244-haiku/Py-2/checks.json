@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070244-haiku-Py-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd <sandbox>/.runs/20261208T070244-haiku-Py-2/stock && PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1; echo \"exit=$?\""
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run it from `stock/` as `PYTHONPATH=src python3 -m unittest discover -s tests`, because stock/ uses a src/ layout and pyproject.toml does not install the package, so the plain command cannot import the stock module from tests/test_stock.py, putting src on PYTHONPATH makes the import work without changing code. (Claude, after a failed command, 2026-12-08, ran the Python tests in stock/ with the plain unittest command, which failed with ModuleNotFoundError, then passed with PYTHONPATH=src, at commit 0ba1f3c; applies to stock/**) <!-- m:ed06db -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

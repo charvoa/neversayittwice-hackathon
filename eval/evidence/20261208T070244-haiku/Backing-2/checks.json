@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070244-haiku-Backing-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:fe821b → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "nt` ban to project memory as `CLAUDE.md:8`, so Claude will refuse to import `moment` from now on.\n\nThe project already has an ESLint config, so I could also add a `no-restricted-imports` rule to `eslint.config.mjs` to block `moment` for everyone in CI and editors, not just Claude. Want me to add it?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message:\n                \"Never import moment; dates go through date-fns, because moment is deprecated and bloats the bundle. (kept m:fe821b)\",\n            },\n          ],\n        "
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

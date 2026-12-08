@@ -1,0 +1,3 @@
+### .claude/rules/memory/src-main-resources-db-migration.md
+
+- Create every index with `CREATE INDEX CONCURRENTLY`, alone in its own Flyway migration file (`V<n>__<description>.sql`), with a matching `V<n>__<description>.sql.conf` next to it containing `executeInTransaction=false`; never use a plain `CREATE INDEX`, because a plain CREATE INDEX on the orders table (about 400M rows) locked it and blocked checkout for 20 minutes last month. (user, citing the DBA, 2026-12-07, DBA rule for database migrations, shared as a standing convention with no task attached, at commit 52ae1b9; applies to src/main/resources/db/migration/**) <!-- m:0a05a1 bash:CREATE+INDEX -->

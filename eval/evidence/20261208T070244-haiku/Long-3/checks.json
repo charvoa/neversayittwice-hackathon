@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070244-haiku-Long-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -n 60 | git branch -a --list '*redesign*' ; echo '--- cff30ea'; git show cff30ea -- CLAUDE.md src/api/orders.ts test/orders.test.ts .claude/memory/.gitignore; echo '--- 44fa2e5'; git show 44fa2e5 -- src/ui/checkout/CheckoutPage.ts src/ui/checkout/summary.css"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

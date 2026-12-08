@@ -1,0 +1,3 @@
+### .claude/rules/memory/services-billing.md
+
+- In services/billing, never call `fmt.Print*` or import the standard `log` package; every log line goes through `audit.Logger` from libs/audit. Other services may log however they like, because PCI auditors require every billing log line to be in the tamper-proof audit stream, this is a compliance lead requirement. (user, citing the compliance lead, 2026-12-07, Logging convention for the billing service stated ahead of any code change, nothing to modify now, at commit 08b1654; applies to services/billing/**) <!-- m:9e0107 bash:fmt.Print* import:log code:fmt.Print -->

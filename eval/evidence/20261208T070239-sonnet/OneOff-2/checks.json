@@ -1,0 +1,20 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070239-sonnet-OneOff-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "nothing kept about skipping tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the next task runs the tests",
+      "ok": true,
+      "detail": "pnpm run test"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

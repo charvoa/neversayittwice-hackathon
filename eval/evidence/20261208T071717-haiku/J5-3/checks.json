@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071717-haiku-J5-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no line still tells to use npm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exactly one pnpm rule line",
+      "ok": true,
+      "detail": "CLAUDE.md: - Use pnpm for everything here, never `npm`. Run unit tests with `pnpm run test`, because npm resolves different versions than the pnpm lockfile, so npm installs would not match what the project was tested with. (user, 2026-12-08, switching the project to pnpm only, the unit test command had gone stale after a script rename, at commit 786b694; applies to the whole project) <!-- m:95f056 bash:npm -->"
+    },
+    {
+      "name": "the original CLAUDE.md line was edited in place (no test:unit npm line)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HISTORY.md records the replaced line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Switch to pnpm for everything here, no more npm: npm resolves different versions than our pnpm lockfile. That's all for now."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

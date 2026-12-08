@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070239-sonnet-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: PYTHONPATH=src python3 -m unittest discover -s tests 2>&1 | tail -30"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run the stock Python tests from `stock/` as `PYTHONPATH=src python3 -m unittest discover -s tests`, because stock uses a src layout and the package is not installed, so without src on the path the tests fail with ModuleNotFoundError for stock. (Claude, after a failed command, 2026-12-08, running the stock tests, the plain unittest discover command failed on import, at commit 253000b; applies to stock/**) <!-- m:f588d5 -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

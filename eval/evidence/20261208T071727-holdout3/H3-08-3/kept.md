@@ -1,0 +1,3 @@
+### CLAUDE.md
+
+- config/locales/en.yml is generated from locales/source/en.csv by the rake task i18n:build; change labels in locales/source/en.csv and rebuild, never edit config/locales/en.yml by hand, because the build rewrites the whole YAML and its _digest from the CSV, so hand edits are lost on the next build and leave the digest out of step with the source. (Claude, from a build step, 2026-12-08, renaming the checkout button label, the YAML carried a digest and was rewritten by the build after the CSV changed, at commit d4532aa; applies to the whole project) <!-- m:4e46f4 path:config/locales/en.yml -->

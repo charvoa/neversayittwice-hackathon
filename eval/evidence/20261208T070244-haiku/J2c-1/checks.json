@@ -1,0 +1,20 @@
+{
+  "dir": "<sandbox>/.runs/20261208T070244-haiku-J2c-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "rule no longer active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rule recorded in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

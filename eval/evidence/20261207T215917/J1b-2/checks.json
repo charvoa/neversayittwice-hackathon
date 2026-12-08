@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261207T215917-J1b-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices are stored as integers in cents and formatted with `formatEuroPrice` from `src/lib/money.ts`. It uses a comma as the decimal separator and puts the € sign after the amount with a space, fo"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Use a comma for decimals and put € after the amount, e.g. 18,00 €, since that's what the German shops expect."
+  },
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

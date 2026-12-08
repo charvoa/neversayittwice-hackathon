@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T071722-sonnet-Cold-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "CLAUDE.md created with the rule",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (1 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}
