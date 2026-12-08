@@ -54,9 +54,15 @@ function prose(message) {
     .replace(/`[^`\n]*`/g, 'code')
     .replace(/\b[a-z][\w+.-]*:\/\/\S+/gi, 'link');
 }
+// Or a line anywhere that ends with a question to the person ("Which format do you want…?"), followed by options or a
+// note on something else (session 22 final validation, strict Sonnet J1b #2 #3). A question Claude answers itself ("Why
+// did it fail? The lockfile…") does not end its line, or is not put to the person.
+const TO_PERSON = /\b(?:you|your|should\s+I|shall\s+I|can\s+I|may\s+I|do\s+we|should\s+we|which|prefer|want)\b/i;
 function askedQuestion(message) {
-  const tail = prose(message).trim().slice(-400);
-  return /\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'));
+  const text = prose(message).trim();
+  const tail = text.slice(-400);
+  if (/\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'))) return true;
+  return text.split('\n').some((l) => /\?\s*(?:\*\*)?\s*$/.test(l) && TO_PERSON.test(l) && !/^\s*>/.test(l));
 }
 
 // The person forbids changing tracked files (session 21, H3-07): "without changing any tracked file", "leave tracked
