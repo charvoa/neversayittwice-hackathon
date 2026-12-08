@@ -359,8 +359,19 @@ const gitLook = (w) => base(w[0]) === 'git' && GIT_LOOK.has(w.slice(1).find((x) 
 function notePrep(dir, st, command, now) {
   const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])) && !gitLook(g.words) && !probe(g.words));
   if (!segs.length || !segs.every(prepLike)) return;
-  const shown = shownPrep(dir, segs[0]);
+  // A codegen step behind a shell variable is kept like a tried one, without its `$` arguments (holdout3 H3-07 #1, Sonnet).
+  const shown = shownPrep(dir, segs[0]) || (codegen(segs[0].words) ? shownPrep(dir, { words: noVars(segs[0].words) }) : null);
   if (shown) st.prep = { cmd: shown, at: now };
+}
+const codegen = (w) => CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || '')));
+// The words without those behind a shell variable, and the option naming them (`-f $T/sqlc.yaml` goes as a whole).
+function noVars(w) {
+  const keep = [];
+  for (let i = 0; i < w.length; i++) {
+    if (/\$/.test(w[i])) { if (keep.length > 1 && /^-/.test(keep[keep.length - 1])) keep.pop(); continue; }
+    keep.push(w[i]);
+  }
+  return keep;
 }
 // A codegen step tried inside a command that failed later on (`T=$(mktemp -d) && … && sqlc generate -f $T/x.yaml && ls
 // $T/out`): its output may be there all the same, so it can pair like a prep success (session 22, H3-07 #3). Shown
@@ -370,14 +381,9 @@ function notePrepTry(dir, st, command, now) {
   try { segs = SW.segments(command); } catch { return; }
   for (const g of segs) {
     const w = g.words;
-    if (!w.length || !(CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || ''))))) continue;
+    if (!w.length || !codegen(w)) continue;
     if (probe(w)) continue; // a probe, not a step
-    const keep = [];
-    for (let i = 0; i < w.length; i++) {
-      if (/\$/.test(w[i])) { if (keep.length > 1 && /^-/.test(keep[keep.length - 1])) keep.pop(); continue; }
-      keep.push(w[i]);
-    }
-    const shown = shownPrep(dir, { words: keep });
+    const shown = shownPrep(dir, { words: noVars(w) });
     if (shown) { st.prepTry = { cmd: shown, at: now }; return; }
   }
 }
