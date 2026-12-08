@@ -41,6 +41,10 @@ export function isolate(dir) {
   const f = path.join(dir, '.claude', 'settings.local.json');
   const cur = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : {};
   cur.claudeMdExcludes = [path.join(SANDBOX, 'CLAUDE.md'), path.join(os.homedir(), '.claude', 'rules', '**'), path.join(os.homedir(), 'CLAUDE.md')];
+  // A run never installs on the host: a Haiku session brew-installed go and sqlc for holdout3 H3-07 (7 Dec), which then
+  // skewed later runs of it. The scenarios ship offline stand-ins in .tools/; nothing they check needs a host install.
+  const HOST_INSTALL = ['brew install', 'brew reinstall', 'brew upgrade', 'brew tap', 'sudo', 'port install', 'npm install -g', 'npm i -g', 'pnpm add -g', 'yarn global add'];
+  cur.permissions = { ...(cur.permissions || {}), deny: [...new Set([...((cur.permissions && cur.permissions.deny) || []), ...HOST_INSTALL.map((c) => `Bash(${c}:*)`)])] };
   fs.writeFileSync(f, JSON.stringify(cur, null, 2) + '\n');
   const ex = path.join(dir, '.git', 'info', 'exclude');
   if (fs.existsSync(ex)) fs.appendFileSync(ex, '.claude/settings.local.json\n');
