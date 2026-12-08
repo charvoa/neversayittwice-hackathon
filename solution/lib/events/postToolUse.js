@@ -89,7 +89,7 @@ module.exports = function postToolUse(input, { dir }) {
     // A pipe hides the exit code: a failure shows in the output instead (docs/spikes.md S1).
     const cls = failures.outputFailure(cmd, input.tool_response);
     const t = cls ? failures.noteFailure(dir, st, { command: cmd, cls, session: input.session_id })
-      : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id });
+      : failures.noteSuccess(dir, st, { command: cmd, session: input.session_id, cwd: input.cwd });
     if (t) parts.push(t);
     // A build step that rewrote tracked outputs Claude did not edit: asked once at Stop (session 21, H3-08).
     if (!cls) {

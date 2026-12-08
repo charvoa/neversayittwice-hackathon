@@ -282,7 +282,23 @@ function projectWrites(dir, command) {
 }
 
 // A success: if the same job failed with another form a moment ago, ask for the lesson (once per failure).
-function noteSuccess(dir, st, { command }) {
+// The folder a command ran in, relative to the project, when it is not the root: the shell's folder (`cwd` of the hook,
+// which follows an earlier `cd`) or a leading `cd <folder> &&`. "Run it from `stock/` as …": the same form fails from the
+// root (session 22 final validation, 27x3 Py #1 on Haiku).
+function ranIn(dir, command, cwd) {
+  let at = cwd && typeof cwd === 'string' ? cwd : dir;
+  try {
+    const first = SW.segments(command).find((g) => g.words.length);
+    if (first && first.words[0] === 'cd' && first.words[1] && !/\$/.test(first.words[1])) at = path.resolve(at, first.words[1]);
+  } catch { /* keep the shell's folder */ }
+  let root = dir;
+  try { root = fs.realpathSync(dir); } catch { /* keep */ }
+  try { at = fs.realpathSync(at); } catch { /* keep */ }
+  const rel = path.relative(root, at).split(path.sep).join('/');
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !/^[\w.@+\/-]+$/.test(rel)) return '';
+  return rel + '/';
+}
+function noteSuccess(dir, st, { command, cwd }) {
   const pur = purpose(command);
   const fam = family(command, dir);
   if (!fam) return null;
@@ -293,9 +309,11 @@ function noteSuccess(dir, st, { command }) {
   // A shell write that is not itself a prep step (`sed -i`, `> file`) is an edit too.
   try { if (projectWrites(dir, command) && !SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0]))).every(prepLike)) st.lastEdit = now; } catch { /* unparsable: ignore */ }
   if (!Array.isArray(st.fails)) return null;
-  const envLesson = envPair(dir, st, command, fam, now);
+  let where = '';
+  try { where = ranIn(dir, command, cwd); } catch { where = ''; }
+  const envLesson = envPair(dir, st, command, fam, now, where);
   if (envLesson) return envLesson;
-  const argLesson = argPair(dir, st, command, fam, now);
+  const argLesson = argPair(dir, st, command, fam, now, where);
   if (argLesson) return argLesson;
   if (!pur) return null;
   const f = [...st.fails].reverse().find((x) => !x.paired && x.pur === pur && canon(x.fam) !== canon(fam) && FORM.has(/^exit /.test(x.cls) ? 'failed' : x.cls) && now - x.at < 30 * 60 * 1000);
@@ -411,7 +429,7 @@ function prePair(dir, st, command, now) {
 // The same command failed a moment ago and now works with more arguments (`./mvnw test` -> `./mvnw test -pl
 // '!integration-tests'`): keep how to run it. No matcher (a prefix matcher would block the working form too), and never
 // a form that only skips the tests (holdout2 H2-03).
-function argPair(dir, st, command, fam, now) {
+function argPair(dir, st, command, fam, now, where = '') {
   const main = mainSegment(command);
   if (!main) return null;
   const have = wordHashes(command);
@@ -434,16 +452,16 @@ function argPair(dir, st, command, fam, now) {
   const vars = envOf(command).map(([n, v]) => `${n}=${v}`);
   let shown = [...vars, ...w].map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${sq(x).replace(/"/g, '')}"`)).join(' ');
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) return null;
-  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam), rule: `Run it as \`${sq(shown)}\`` };
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam), rule: `Run it ${where ? `from \`${where}\` ` : ''}as \`${sq(shown)}\`` };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with more arguments: \`${sq(shown)}\`. Keep how to run it here ` +
-    `so the next session runs it that way first: run nsit similar '${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
+    `so the next session runs it that way first: run nsit similar '${sq(fam)}', then nsit remember --rule '${sq(st.pending.rule)}' ` +
     `--because '<why it fails without those arguments here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
     ' (or nsit edit <ref> with the same --role if a line already covers it).' + lessonScope(st);
 }
 
 // The same command failed a moment ago and now works with a variable set in front of it: keep how to run it.
 // No matcher: the bare command and the right form are the same command to a prefix matcher.
-function envPair(dir, st, command, fam, now) {
+function envPair(dir, st, command, fam, now, where = '') {
   const env = envOf(command);
   if (!env.length) return null;
   const key = cmdKey(command);
@@ -463,9 +481,9 @@ function envPair(dir, st, command, fam, now) {
   let shown = `${pairs} ${words}`;
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) shown = `${pairs} ${fam} …`;
   const names = added.map(([n]) => n).join(', ');
-  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'env:' + canon(fam), rule: `Run it as \`${sq(shown)}\`` };
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'env:' + canon(fam), rule: `Run it ${where ? `from \`${where}\` ` : ''}as \`${sq(shown)}\`` };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with ${names} set: \`${sq(shown)}\`. Keep how to run it here so nobody hits ` +
-    `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
+    `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule '${sq(st.pending.rule)}' ` +
     `--because '<why it fails without ${sq(names)}, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
     ` (or nsit edit <ref> with the same --role if a line already covers it).` +
     (withheld.length ? ` Never write the value of ${withheld.join(', ')}: name the variable and where its value comes from.` : '') + lessonScope(st);
