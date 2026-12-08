@@ -147,16 +147,20 @@ function forJob(dir, st, input, prompt) {
     const p = lines.parse(e.text);
     const rule = String((p && p.rule) || lines.visible(e.text)).replace(/\s+/g, ' ').trim();
     const m = /\b[Rr]un\s+`([^`]+)`\s+(?:first\s+)?before\s+(?:running\s+)?`([^`]+)`/.exec(rule);
-    if (!m) continue;
+    // Or the plugin's own lesson on how to run it (role "Claude, after a failed command"): "Run the tests as `…`" (27x3 Py,
+    // Haiku added `-t .` to the kept form). A person's own "run tests with `…`" line is not repeated.
+    const as = !m && p && /\bafter a failed command\b/i.test(p.role || '') ? /`([^`]+)`/.exec(rule) : null;
+    const cmd = m ? m[2] : as ? as[1] : null;
+    if (!cmd) continue;
     let job = null;
-    try { job = F.purpose(m[2]); } catch { job = null; }
+    try { job = F.purpose(cmd); } catch { job = null; }
     if (!job || !jobs.includes(job) || findSecrets(rule, { projectDir: dir }).length) continue;
-    rules.push({ key: 'job:' + (e.id || rule.slice(0, 80)), row: `- ${clip(rule, 240)}` });
+    rules.push({ key: 'job:' + (e.id || rule.slice(0, 80)), row: `- ${clip(rule, 240)}${as ? ' (run it exactly so, no extra options)' : ''}` });
   }
   const fresh = take(st, 'job:' + String((input && input.session_id) || ''), rules);
   if (!fresh.length) return null;
-  return 'never-say-it-twice: a kept lesson for what this message asks; run that step first, before the first run, ' +
-    'not after a failure; it blocks nothing:\n' + fresh.map((r) => r.row).join('\n');
+  return 'never-say-it-twice: a kept lesson for what this message asks; follow it on the first run, not after a failure; ' +
+    'it blocks nothing:\n' + fresh.map((r) => r.row).join('\n');
 }
 
 module.exports = { forJob, forPrompt, forQuestion, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };
