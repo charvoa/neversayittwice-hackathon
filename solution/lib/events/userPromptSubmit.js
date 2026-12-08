@@ -24,6 +24,10 @@ module.exports = function userPromptSubmit(input, { dir }) {
   }
 
   try { usage.mark(dir, st, input); } catch { /* counts are a cache */ }
+  // This turn asks for what a kept ban rules out: Claude may not lift that ban with nsit this turn (lib/events/preToolUse.js).
+  let banned = null;
+  try { banned = guard.asksBanned(dir, prompt); } catch { banned = null; }
+  if (banned) st.bannedAsk = { ...banned, at: now }; else delete st.bannedAsk;
   const ended = expiry.sweepIfDue(dir, st, { budgetMs: expiry.HOOK_BUDGET_MS });
   if (ended) parts.push(ended);
   const said = expiry.saidEnded(dir, prompt);

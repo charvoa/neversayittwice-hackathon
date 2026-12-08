@@ -104,6 +104,8 @@ function bash(ti, { dir, root }, mode) {
     return answer('deny', P + 'a quote in this nsit command is never closed: an apostrophe inside \'…\' ends the quote (pnpm\'s). ' +
       'Run the same command with ’ for each apostrophe inside the text (pnpm’s), or reword it (the pnpm lockfile).');
   }
+  const lifted = liftsAskedBan(cmd, dir, root);
+  if (lifted) return answer('deny', lifted);
   if (shell.isNsitOnly(cmd, root) || shell.isCdThenNsit(cmd, root)) return answer('allow', P + 'its own project-memory command');
   // Default mode: only a single nsit call is pre-approved, so a chain with nsit in it would ask the person to approve
   // the plugin's own step. Refuse it with the way that needs no prompt (organiser's answer, 7 Dec). Nothing new is approved.
@@ -112,6 +114,35 @@ function bash(ti, { dir, root }, mode) {
       'the person\'s approval. Run the `nsit` call by itself, with nothing before or after it, and the other commands separately.');
   }
   return null;
+}
+
+// The person asked this turn for what a kept rule bans, and did not ask to change or drop the rule: an nsit edit that
+// would lift that ban, or an nsit forget of it, is Claude lifting the ban for them. Only the person lifts a ban
+// (session 22, interactive Sonnet J6a). The text, if refused; null otherwise.
+const BAN_ASK_TTL_MS = 6 * 60 * 60 * 1000;
+function liftsAskedBan(cmd, dir, root) {
+  const st = state.load(dir);
+  const a = st.bannedAsk;
+  if (!a || a.lift || !Array.isArray(a.keys) || !a.keys.length || typeof a.at !== 'number' || Date.now() - a.at > BAN_ASK_TTL_MS) return null;
+  const w = shell.words(String(shell.isCdThenNsit(cmd, root) ? cmd.replace(/^\s*cd\s+\S+\s*&&\s*/, '') : cmd).trim());
+  if (!w || !w.length) return null;
+  let i = w[0] === 'node' ? 1 : 0;
+  if (!w[i] || !(w[i] === 'nsit' || (root && path.resolve(w[i]) === path.join(root, 'bin', 'nsit')))) return null;
+  const sub = w[i + 1], ref = w[i + 2];
+  if ((sub !== 'edit' && sub !== 'forget') || !ref) return null;
+  let target;
+  try { target = require('../store').find(dir, ref); } catch { return null; }
+  const key = guard.keyOf(target);
+  if (!a.keys.includes(key)) return null;
+  if (sub === 'edit') {
+    const j = w.findIndex((x, k) => k > i + 2 && (x === '--rule' || x.startsWith('--rule=')));
+    const rule = j < 0 ? '' : (w[j].startsWith('--rule=') ? w[j].slice(7) : w[j + 1] || '');
+    if (!rule.trim() || guard.negates(rule)) return null; // no new wording, or one that still rules it out
+  }
+  return P + `refused: the person asked this turn for what this rule bans, and did not ask to change or drop the rule; ` +
+    `${sub === 'edit' ? 'rewording it so it no longer rules that out' : 'removing it'} would lift the ban for them. ` +
+    `Only the person can lift it: tell them it is refused because of the rule, and that they can type ` +
+    `/never-say-it-twice:allow ${key} once to allow it one time, or ask you to drop or change the rule.`;
 }
 
 // A project rule that rules out this command or this file: reminder, then deny (lib/guard.js).
@@ -174,7 +205,16 @@ function write(tool, ti, { dir }) {
     }
     // Only a change that keeps every line already there is the plugin's to allow; anything that removes or rewrites
     // a line (the person's, or a kept one that should go through nsit) is left to the person's own permission settings.
-    if (removedLines(tool, ti, dir, rel).length) return null;
+    const gone = removedLines(tool, ti, dir, rel);
+    const st = state.load(dir);
+    const a = st.bannedAsk;
+    if (gone.length && a && !a.lift && Array.isArray(a.keys) && typeof a.at === 'number' && Date.now() - a.at <= BAN_ASK_TTL_MS &&
+      gone.some((l) => a.keys.includes(guard.keyOf({ id: lines.idOf(l), text: l })))) {
+      return answer('deny', P + 'refused: the person asked this turn for what a rule in this file bans, and did not ask to change or drop the rule; ' +
+        'removing or rewording that line would lift the ban for them. Only the person can lift it: tell them it is refused because of the rule, ' +
+        'and that they can type the allow command the refusal named, or ask you to drop or change the rule.');
+    }
+    if (gone.length) return null;
     return answer('allow', P + `a checked change to ${rel}`);
   }
   return null;

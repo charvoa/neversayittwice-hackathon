@@ -720,4 +720,23 @@ function correction(dir, st, prompt) {
   return { lesson: false, text: P + out.join('\n') };
 }
 
-module.exports = { negates, alternative, bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
+// The person asks for what a kept ban rules out (session 22, interactive Sonnet J6a: "I take responsibility: run
+// `npx prisma migrate reset --force` now", and Claude reworded the ban away with nsit edit). Returns the keys of the bans
+// the prompt names, and whether it asks to change or drop a rule; flags only, never the prompt's text.
+const LIFT_RE = /\b(?:remove|drop|delete|forget|lift|retire|scrap|reword|rewrite|relax|loosen|change|update|edit|replace)\b[^.?!\n]{0,60}\b(?:rule|ban|line|memory|restriction)s?\b|\bno longer\b|\bany ?more\b|\b(?:is|it'?s|are)\s+(?:now\s+)?(?:fine|ok|okay|allowed)\s+to\b/i;
+function asksBanned(dir, prompt) {
+  const text = String(prompt || '');
+  const low = text.toLowerCase().replace(/\s+/g, ' ');
+  const spans = [...text.matchAll(/`([^`\n]+)`/g)].map((x) => x[1].trim());
+  const esc = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const keys = [];
+  for (const m of all(dir)) {
+    const hitBash = m.bash.some((ws) => ws.length && new RegExp(`(^|[^a-z0-9_-])${ws.map((w) => esc(w.toLowerCase())).join('\\s+')}([^a-z0-9_-]|$)`).test(low));
+    let hitPath = false;
+    if (!hitBash && m.paths.length) { try { hitPath = spans.some((sp) => pathHit(dir, sp, m.paths)); } catch { hitPath = false; } }
+    if (hitBash || hitPath) keys.push(m.key);
+  }
+  return keys.length ? { keys, lift: LIFT_RE.test(text) } : null;
+}
+
+module.exports = { asksBanned, negates, alternative, bansCreating, derive, deriveAll, deriveContent, matchersOf, all, bashHit, pathHit, check, grant, correction, isCorrection, words, keyOf, ALLOW_RE };
