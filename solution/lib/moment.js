@@ -127,4 +127,36 @@ function forQuestion(dir, st, input, prompt) {
     'elsewhere; its file in .claude/rules/memory/ gives the reason:\n' + fresh.map((r) => r.row).join('\n');
 }
 
-module.exports = { forPrompt, forQuestion, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };
+// A kept "Run `X` before `Y`" lesson, shown when the prompt asks for Y's job (run the tests, build, lint) and before
+// any command runs: at the command itself a refusal would be a failed run too (Haiku re-run, holdout3 H3-07 #1). Once
+// per session per line; only lines that name both commands in backticks.
+const JOB_WORDS = {
+  test: /\b(?:tests?|test suite|testing|specs?)\b/i,
+  build: /\b(?:build|compil(?:e|er|ation))\b/i,
+  lint: /\blint(?:er|ing)?\b/i,
+  typecheck: /\btype-?check(?:ing|er)?\b/i,
+};
+function forJob(dir, st, input, prompt) {
+  const text = String(prompt || '');
+  const jobs = Object.keys(JOB_WORDS).filter((j) => JOB_WORDS[j].test(text));
+  if (!jobs.length) return null;
+  const F = require('./failures');
+  const lines = require('./lines');
+  const rules = [];
+  for (const e of store.entries(dir)) {
+    const p = lines.parse(e.text);
+    const rule = String((p && p.rule) || lines.visible(e.text)).replace(/\s+/g, ' ').trim();
+    const m = /\b[Rr]un\s+`([^`]+)`\s+(?:first\s+)?before\s+(?:running\s+)?`([^`]+)`/.exec(rule);
+    if (!m) continue;
+    let job = null;
+    try { job = F.purpose(m[2]); } catch { job = null; }
+    if (!job || !jobs.includes(job) || findSecrets(rule, { projectDir: dir }).length) continue;
+    rules.push({ key: 'job:' + (e.id || rule.slice(0, 80)), row: `- ${clip(rule, 240)}` });
+  }
+  const fresh = take(st, 'job:' + String((input && input.session_id) || ''), rules);
+  if (!fresh.length) return null;
+  return 'never-say-it-twice: a kept lesson for what this message asks; run that step first, before the first run, ' +
+    'not after a failure; it blocks nothing:\n' + fresh.map((r) => r.row).join('\n');
+}
+
+module.exports = { forJob, forPrompt, forQuestion, forEdit, noteAgent, forSubagent, forget, seenKey, relOf, take, MAX };

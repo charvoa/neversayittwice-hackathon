@@ -66,6 +66,9 @@ module.exports = function userPromptSubmit(input, { dir }) {
   let answers = null;
   try { answers = moment.forQuestion(dir, st, input, prompt); } catch { /* never block the prompt */ }
   if (answers) parts.push(answers);
+  let job = null;
+  try { job = moment.forJob(dir, st, input, prompt); } catch { /* never block the prompt */ }
+  if (job) parts.push(job);
 
   state.save(dir, st);
   if (!parts.length) return null;
