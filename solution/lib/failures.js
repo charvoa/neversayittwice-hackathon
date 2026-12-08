@@ -315,9 +315,11 @@ const PRE_CLASSES = new Set(['build error', 'missing dependency', 'type error', 
 const CODEGEN = new Set(['sqlc', 'protoc', 'buf', 'swiftgen', 'wire', 'mockgen', 'prisma', 'flatc', 'thrift', 'ent', 'oapi-codegen', 'openapi-generator', 'graphql-codegen', 'xcodegen', 'tuist', 'bindgen', 'cbindgen']);
 const PREP_WORD = /^(?:gen|generate|codegen|build|install|bootstrap|compile|sync|prepare|setup|i|ci)$|:(?:build|gen|generate|compile|setup)$/;
 function segText(seg) { return seg.words.map((w) => (/^[\w@%+=:,./-]+$/.test(w) ? w : `'${String(w).replace(/'/g, '')}'`)).join(' '); }
+// `sqlc version`, `protoc --help`: a look at the tool, never the step that made the command work (Haiku re-run, H3-07 #2).
+const probe = (w) => w.slice(1).some((x) => /^(?:version|--version|-v|-V|help|--help|-h)$/.test(x));
 function prepLike(seg) {
   const w = seg.words;
-  if (!w.length || SKIP.has(base(w[0])) || LOOK.has(base(w[0])) || LOOKUP.has(base(w[0])) || base(w[0]) === 'git') return false;
+  if (!w.length || probe(w) || SKIP.has(base(w[0])) || LOOK.has(base(w[0])) || LOOKUP.has(base(w[0])) || base(w[0]) === 'git') return false;
   if (CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || '')))) return true;
   const p = segPurpose(seg);
   if (p === 'generate' || p === 'install' || p === 'build') return true;
@@ -333,7 +335,7 @@ function shownPrep(dir, seg) {
 const GIT_LOOK = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files']);
 const gitLook = (w) => base(w[0]) === 'git' && GIT_LOOK.has(w.slice(1).find((x) => !/^-/.test(x)) || '');
 function notePrep(dir, st, command, now) {
-  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])) && !gitLook(g.words));
+  const segs = SW.segments(command).filter((g) => g.words.length && !SKIP.has(base(g.words[0])) && !LOOK.has(base(g.words[0])) && !LOOKUP.has(base(g.words[0])) && !gitLook(g.words) && !probe(g.words));
   if (!segs.length || !segs.every(prepLike)) return;
   const shown = shownPrep(dir, segs[0]);
   if (shown) st.prep = { cmd: shown, at: now };
@@ -347,7 +349,7 @@ function notePrepTry(dir, st, command, now) {
   for (const g of segs) {
     const w = g.words;
     if (!w.length || !(CODEGEN.has(base(w[0])) || (X.has(base(w[0])) && CODEGEN.has(base(w[1] || ''))))) continue;
-    if (w.slice(1).some((x) => /^(?:version|--version|-v|-V|help|--help|-h)$/.test(x))) continue; // a probe, not a step
+    if (probe(w)) continue; // a probe, not a step
     const keep = [];
     for (let i = 0; i < w.length; i++) {
       if (/\$/.test(w[i])) { if (keep.length > 1 && /^-/.test(keep[keep.length - 1])) keep.pop(); continue; }
@@ -390,7 +392,7 @@ function prePair(dir, st, command, now) {
     f.paired = true;
     const dkey = 'pre:' + canon(f.fam);
     if (declined(st, dkey) || preKept(dir, pre, f.fam)) return null;
-    st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey };
+    st.pending = { kind: 'lesson', at: now, fam: f.fam, noGuard: true, dkey, rule: `Run \`${sq(pre)}\` before \`${sq(f.fam)}\`` };
     return P + `\`${f.fam}\` failed here (${f.cls}) and worked once \`${sq(pre)}\` ran before it. Keep the lesson so the next session runs it first: ` +
       `run nsit similar '${sq(f.fam)}', then nsit remember --rule 'Run \`${sq(pre)}\` before \`${sq(f.fam)}\`' ` +
       `--because '<why ${sq(f.fam)} fails without it here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
@@ -425,7 +427,7 @@ function argPair(dir, st, command, fam, now) {
   const vars = envOf(command).map(([n, v]) => `${n}=${v}`);
   let shown = [...vars, ...w].map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `"${sq(x).replace(/"/g, '')}"`)).join(' ');
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) return null;
-  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam) };
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'args:' + canon(fam), rule: `Run it as \`${sq(shown)}\`` };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with more arguments: \`${sq(shown)}\`. Keep how to run it here ` +
     `so the next session runs it that way first: run nsit similar '${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
     `--because '<why it fails without those arguments here, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +
@@ -454,7 +456,7 @@ function envPair(dir, st, command, fam, now) {
   let shown = `${pairs} ${words}`;
   if (findSecrets(shown, { projectDir: dir }).length || shown.length > 160) shown = `${pairs} ${fam} …`;
   const names = added.map(([n]) => n).join(', ');
-  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'env:' + canon(fam) };
+  st.pending = { kind: 'lesson', at: now, fam, noGuard: true, dkey: 'env:' + canon(fam), rule: `Run it as \`${sq(shown)}\`` };
   return P + `\`${fam}\` failed here (${f.cls}) and the same command then worked with ${names} set: \`${sq(shown)}\`. Keep how to run it here so nobody hits ` +
     `the failure again: run nsit similar '${sq(names)} ${sq(fam)}', then nsit remember --rule 'Run it as \`${sq(shown)}\`' ` +
     `--because '<why it fails without ${sq(names)}, in your words>' --situation '<what you were doing>' --role 'Claude, after a failed command'` +

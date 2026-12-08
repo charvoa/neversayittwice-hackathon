@@ -61,7 +61,17 @@ const STOP_LESSON = 'never-say-it-twice: a command failed and another form then 
   'or, if the failure was a one-off, say so in one sentence.' + LESSON_SCOPE;
 
 const STOP_LESSON_ASK = STOP_LESSON.slice(0, STOP_LESSON.length - LESSON_SCOPE.length);
-const stopLesson = (st) => STOP_LESSON_ASK + lessonScope(st);
+// A lesson with no matcher (run X before Y, run it with these arguments or variables): the Stop reminder gives that rule,
+// never the `--blocks` form, which would refuse the right command (Haiku re-run, holdout3 H3-07 #2).
+const stopLesson = (st) => {
+  const p = st && st.pending;
+  if (p && p.noGuard && typeof p.rule === 'string' && p.rule) {
+    return 'never-say-it-twice: a command failed, then worked once it was run the right way, and no lesson was kept. ' +
+      `Keep it now (\`nsit remember --rule '${p.rule.replace(/'/g, '')}' --because '…' --situation '…' --role 'Claude, after a failed command'\`; ` +
+      'it blocks nothing), or, if the failure was a one-off, say so in one sentence.' + lessonScope(st);
+  }
+  return STOP_LESSON_ASK + lessonScope(st);
+};
 const stopBlock = (st) => STOP_BLOCK + (st && st.noTracked ? LOCAL_SCOPE : '');
 
 const P = 'never-say-it-twice: ';
