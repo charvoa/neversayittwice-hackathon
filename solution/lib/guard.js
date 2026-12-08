@@ -170,13 +170,24 @@ function deriveAll(text, dir, opts = {}) {
   for (const x of parts) {
     if (qualified(x, opts.own)) continue;
     const d = deriveOne(x, dir, opts);
-    for (const k of Object.keys(out)) for (const v of d[k]) if (!out[k].some((y) => JSON.stringify(y) === JSON.stringify(v))) out[k].push(v);
+    if (d.onBranch) out.onBranch = d.onBranch;
+    for (const k of ['bash', 'paths', 'imports', 'code']) for (const v of d[k]) if (!out[k].some((y) => JSON.stringify(y) === JSON.stringify(v))) out[k].push(v);
   }
   return out;
+}
+// "Never commit (directly) to `main`" (session 22, holdout3 Sonnet H3-11): a place qualifier drops a matcher, but this one
+// is exact once the branch is known: `git commit` while that branch is checked out (check() reads the branch).
+const BRANCH_BAN = /\b(?:never|do\s+not|don'?t|must\s+not|mustn'?t|no)\b[^.;:]{0,30}?\bcommit(?:s|ting)?\b(?:\s+(?:anything|directly|straight|code|changes|work))*\s+(?:to|on|onto|into)\s+(?:the\s+)?`?(main|master|trunk)`?(?:\s+branch)?\b/i;
+function branchBan(raw) {
+  const m = BRANCH_BAN.exec(raw);
+  if (!m || /\b(?:unless|except|only if|only when)\b/i.test(raw)) return null;
+  return m[1].toLowerCase();
 }
 function deriveOne(text, dir, { own = false } = {}) {
   const raw = String(text || '');
   const none = { bash: [], paths: [], imports: [], code: [] };
+  const onBranch = branchBan(raw);
+  if (onBranch) return { ...none, bash: [['git', 'commit']], onBranch };
   if (qualified(raw, own)) return none;
   const masked = mask(raw);
   const bash = [], paths = [], imports = [], code = [];
@@ -300,9 +311,10 @@ function matchersOf(entry, dir) {
     for (const x of explicit.imports || []) if (!d.imports.includes(x)) d.imports.push(x);
     for (const x of explicit.code || []) if (!d.code.includes(x)) d.code.push(x);
   }
-  const exact = !entry.id && exactOwn(rule, d.bash);
+  const exact = !entry.id && (exactOwn(rule, d.bash) || !!d.onBranch);
   const exactPath = !entry.id && !d.bash.length && exactOwnPath(rule, d.paths);
-  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, hard: !!(entry.id && p && HARD.test(rule) && !KEPT_QUALIFIED.test(firstClause(rule))), exact, exactPath, key: keyOf(entry), rule, p, entry };
+  const hard = !!(entry.id && p && HARD.test(rule) && (!KEPT_QUALIFIED.test(firstClause(rule)) || d.onBranch));
+  return { bash: d.bash, paths: d.paths, imports: d.imports, code: d.code, onBranch: d.onBranch || null, hard, exact, exactPath, key: keyOf(entry), rule, p, entry };
 }
 
 // Exceptions (audit D-4): "You may edit `generated/overrides.ts`", "`x/y.ts` can be edited". Globs a positive
@@ -474,6 +486,7 @@ const CUE_BEFORE = /\b(?:use|using|prefer|default to|go with|stick to|stick with
 const CUE_AFTER = /^\s*(?:instead|rather)\b/i;
 const PATH_ITEM = /^[^\s]*\/[^\s]*$|^[^\s/]+\.(?:ts|tsx|js|jsx|mjs|cjs|json|md|py|ya?ml|toml|lock|sh|css|html|prisma|sql|go|rs|rb|txt|env)$/i;
 function alternative(m, dir) {
+  if (m.onBranch) return `commit on a branch of its own: \`git switch -c <short-name>\`, then commit there (the rule bans commits on ${m.onBranch} only)`;
   const raw = m.rule, masked = mask(raw);
   const pos = [], where = [];
   const negSeen = (i) => NEG.test(masked.slice(0, i));
@@ -601,9 +614,20 @@ function check(dir, st, input) {
     // Paths are read from the hook's cwd, not the project root (audit D-6).
     const base = input.cwd && path.isAbsolute(String(input.cwd)) ? String(input.cwd) : dir;
     const allows = allowsOf(dir);
+    // A branch ban counts only on that branch, and not when the command switches branch first (git switch -c x && commit).
+    let branch;
+    const onIt = (m, c) => {
+      if (!m.onBranch) return true;
+      if (/\bgit\s+(?:switch|checkout)\b/.test(c)) return false;
+      if (branch === undefined) {
+        const r = require('node:child_process').spawnSync('git', ['-C', base, 'rev-parse', '--abbrev-ref', 'HEAD'], { encoding: 'utf8', timeout: 2000 });
+        branch = r.status === 0 ? String(r.stdout).trim() : null;
+      }
+      return branch === m.onBranch;
+    };
     const direct = (c, from = base) => {
       const t = SW.writeTargets(c, { undo: false }).map((x) => path.resolve(from, x));
-      return (m) => bashHit(c, m.bash) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths) && !excepted(dir, allows, m, x)));
+      return (m) => (bashHit(c, m.bash) && onIt(m, c)) || (m.paths.length && t.some((x) => pathHit(dir, x, m.paths) && !excepted(dir, allows, m, x)));
     };
     const here = direct(cmd);
     hits = ms.filter(here);
