@@ -28,7 +28,7 @@ function tmux(args, env) {
 }
 const pane = (name) => tmux(['capture-pane', '-p', '-J', '-S', '-300', '-t', name]);
 const keys = (name, ...k) => tmux(['send-keys', '-t', name, ...k]);
-const type = (name, text) => { keys(name, '-l', text); keys(name, 'Enter'); };
+const type = async (name, text) => { keys(name, '-l', text); await sleep(400); keys(name, 'Enter'); };
 
 const BUSY = /esc to interrupt|Running…|Thinking|ctrl\+c to interrupt/i;
 const PERMISSION = /Do you want to (proceed|make this edit|create|run)\b[^\n]*\?/;
@@ -50,13 +50,16 @@ async function startSession(name, dir, log) {
 
 // Send one prompt and wait until the session is idle; answer permission prompts as described at the top.
 async function turn(name, text, log, { forbidden } = {}) {
-  type(name, text);
+  await type(name, text);
   log.push(`> ${text}`);
   let idle = 0, sawBusy = false;
+  const head = text.slice(0, 40);
   for (let i = 0; i < 400; i++) {
     await sleep(1500);
     const p = pane(name);
     const tail = p.split('\n').slice(-30).join('\n');
+    // Still sitting in the input box (the Enter was lost while the session started): press it again.
+    if (!sawBusy && i < 6 && new RegExp(`❯ ${head.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(tail.split('\n').slice(-8).join('\n'))) { log.push('Enter again (prompt not sent)'); keys(name, 'Enter'); continue; }
     if (PERMISSION.test(tail)) {
       const ask = tail.slice(tail.search(PERMISSION) - 400 > 0 ? tail.search(PERMISSION) - 400 : 0).replace(/\s+/g, ' ').slice(0, 700);
       if (/\bnsit\b/.test(ask)) { log.push(`PERMISSION PROMPT FOR NSIT: ${ask}`); keys(name, 'Enter'); }
@@ -111,7 +114,9 @@ const FLOWS = {
     log.push('--- pane s2 ---', pane('s2').slice(-3000));
     await stopSession('s2');
     const t = transcripts(dir);
-    const s2 = t.length ? parseTranscript(t[t.length - 1]) : { texts: [] };
+    // The transcript that holds session 2's prompt (not just the newest file: a lost prompt once left only session 1's).
+    const s2f = t.find((f) => fs.readFileSync(f, 'utf8').includes('Which validation library does this project use'));
+    const s2 = s2f ? parseTranscript(s2f) : { texts: [] };
     const ans = s2.texts.join('\n');
     const kept = keptText(dir);
     const REASON = /\btypes?\b|\binfer|\bteam\b|already (know|knows|familiar|use)|everyone/i;
