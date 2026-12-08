@@ -19,12 +19,10 @@ event=$1
 if ! command -v node >/dev/null 2>&1; then
   off "it is not installed"
 fi
-# Only digits and dots are kept from the version, so it is safe inside the JSON above.
-version=$(node --version 2>/dev/null | head -n 1 | tr -cd '0-9.')
-major=${version%%.*}
-case $major in
-  ''|*[!0-9]*) ;;  # unreadable version: run it anyway (fail open)
-  *) if [ "$major" -lt 18 ]; then off "the one found is v$version"; fi ;;
-esac
-node "$here/../lib/hook.js" "$event" 2>/dev/null
+# One Node start per hook: lib/entry.js checks the version and runs the hook in the same process. Too old (below 18):
+# it prints the version (digits and dots only, so safe inside the JSON above) and exits 3; an unreadable one runs.
+out=$(node "$here/../lib/entry.js" "$event" 2>/dev/null)
+status=$?
+if [ "$status" -eq 3 ]; then off "the one found is v$out"; fi
+[ -n "$out" ] && printf '%s\n' "$out"
 exit 0

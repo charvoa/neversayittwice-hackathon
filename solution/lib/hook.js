@@ -52,7 +52,7 @@ function run(event, raw) {
   return capped(load()(input, { dir: projectDir(input), root: process.env.CLAUDE_PLUGIN_ROOT || require('node:path').join(__dirname, '..') }));
 }
 
-if (require.main === module) {
+function main() {
   try {
     let raw = '';
     try { raw = fs.readFileSync(0, 'utf8'); } catch { raw = ''; }
@@ -64,4 +64,6 @@ if (require.main === module) {
   process.exitCode = 0;
 }
 
-module.exports = { run, fit, MAX_TEXT };
+if (require.main === module) main();
+
+module.exports = { run, main, fit, MAX_TEXT };

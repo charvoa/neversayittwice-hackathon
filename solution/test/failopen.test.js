@@ -175,11 +175,17 @@ test('without Node on PATH every event exits 0; only SessionStart says so', (t) 
   }
 });
 
-// A fake `node` that prints a version for --version and leaves a marker when asked to run a script.
+// A fake `node` standing in for one version. Handed lib/entry.js, it answers the way entry.js does on that version:
+// below 18, the version's digits and exit 3 (the hook code never runs); otherwise it "runs the hook" (leaves a marker).
+// entry.js's own check is tested on its own below (one Node start per hook, session 22).
 function fakeNode(version) {
   const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'nsit-fakenode-'));
   const marker = path.join(bin, 'ran');
-  fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo '${version}'; exit 0; fi\ntouch '${marker}'\nexit 0\n`);
+  const { tooOld } = require('../lib/entry');
+  const digits = String(version).replace(/[^0-9.]/g, '');
+  const old = tooOld(String(version));
+  fs.writeFileSync(path.join(bin, 'node'), `#!/bin/sh\nif [ "$1" = "--version" ]; then echo '${version}'; exit 0; fi\n` +
+    (old ? `printf '%s' '${digits}'\nexit 3\n` : `touch '${marker}'\nexit 0\n`));
   fs.chmodSync(path.join(bin, 'node'), 0o755);
   return { PATH: `${bin}:/usr/bin:/bin`, marker };
 }
@@ -214,6 +220,24 @@ test('Node 18+ on PATH, or a version the shim cannot read: the hook runs on it (
     assert.equal(r.stdout, '', v);
     assert.equal(fs.existsSync(f.marker), true, v);
   }
+});
+
+test('entry.js: only versions below 18 are too old; an unreadable one runs (fails open)', () => {
+  const { tooOld } = require('../lib/entry');
+  for (const v of ['16.20.2', 'v16.20.2', '8.0.0', '17.9.1']) assert.equal(tooOld(v), true, v);
+  for (const v of ['18.0.0', 'v22.11.0', '26.1.0', 'weird', '']) assert.equal(tooOld(v), false, v);
+});
+
+test('entry.js parses on any Node: plain ES5 (no arrow, let/const, node: prefix, catch without a binding)', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'lib', 'entry.js'), 'utf8');
+  assert.doesNotMatch(src, /=>|\blet\s|\bconst\s|node:|catch\s*\{|`/);
+  assert.doesNotThrow(() => new Function('require', 'module', 'process', src));
+});
+
+test('the shim starts Node once per hook (no `node --version` before the hook)', () => {
+  const src = fs.readFileSync(SHIM, 'utf8');
+  assert.doesNotMatch(src, /node --version/);
+  assert.match(src, /lib\/entry\.js/);
 });
 
 test('installed under a folder whose package.json says "type": "module": nsit and the hooks still run', () => {
