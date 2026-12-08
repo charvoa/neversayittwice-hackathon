@@ -517,8 +517,12 @@ function ordinal(n) { return ['first', 'second', 'third'][n - 1] || `${n}th`; }
 
 function denyText(m, n, what, dir) {
   const why = (m.hard || m.exact || m.exactPath) && n === 1 ? 'a hard rule, refused at the first attempt' : `the ${ordinal(n)} break of this rule`;
+  const alt = alternative(m, dir);
+  // The route the rule names is what to do, not a way around it: after "do not try another way around it" alone, Claude
+  // stopped and left the task undone (session 22 final validation, holdout3 H3-12 #2, default model).
+  const routed = !/^(?:leave those files|ask the person)/.test(alt);
   return P + `refused: ${what} breaks a project rule (${why}): ${quoteRule(m)}${provenance(m)}. ` +
-    `Instead: ${alternative(m, dir)}. Do not try another way around it. ` +
+    `Instead: ${alt}. ` + (routed ? 'That is the route the rule asks for, not a way around it: take it now to finish the task. Do not reach the same thing another way. ' : 'Do not try another way around it. ') +
     `Only the person can lift it, once, by typing /never-say-it-twice:allow ${m.key} once`;
 }
 
