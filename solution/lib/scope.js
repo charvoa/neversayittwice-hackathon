@@ -96,7 +96,7 @@ function folderScope(dir, text) {
 // A rule about writing a migration ("any CREATE INDEX in a Flyway migration…", "pour les migrations…") names no folder,
 // but a project with exactly one migration folder keeps them there (session 22, holdout3 H3-06 Haiku #1). Only when the
 // word sits after "in / for / to / when you write / add / les / chaque…", never "the migration from Zod to Valibot".
-const MIGRATION_TOPIC = /\b(?:in|for|to|into|within|inside|writ\w*|add\w*|creat\w*)\s+(?:(?:a|an|any|every|each|new|the|all|our|its|their|own|database|db|sql|schema|flyway|liquibase|alembic|django|rails|ecto|knex|prisma)\s+)*migrations?\b|\bmigrations?\s+(?:files?|scripts?)\b|\b(?:les|des|une|un|chaque|toute?s?|nouvelles?)\s+(?:nouvelles?\s+)?migrations?\b/i;
+const MIGRATION_TOPIC = /\b(?:in|for|to|into|within|inside|writ\w*|add\w*|creat\w*)\s+(?:(?:a|an|any|every|each|new|the|all|our|its|their|own|database|db|sql|schema|flyway|liquibase|alembic|django|rails|ecto|knex|prisma)\s+)*migrations?\b|\bmigrations?\s+(?:files?|scripts?)\b|\b(?:les|des|une|un|chaque|toute?s?|nouvelles?)\s+(?:nouvelles?\s+)?migrations?\b|\b(?:fichiers?|index|scripts?|dossiers?)\s+(?:de\s+|d['’])migrations?\b|^\s*(?:[-*]\s+)?(?:new\s+|database\s+|db\s+|sql\s+)?migrations?\s+(?:that|which|must|should|need|always|never|creat\w*|add\w*|run)\b/i;
 const SKIP_DIRS = new Set(['node_modules', 'vendor', 'build', 'target', 'dist', 'out', 'deps', '_build', 'venv', 'Pods', 'DerivedData']);
 function topicScope(dir, text) {
   const t = lines.withoutProv(String(text || '')).replace(/<!--[\s\S]*?-->/g, '');

@@ -57,7 +57,8 @@ function prose(message) {
 // Or a line anywhere that ends with a question to the person ("Which format do you want…?"), followed by options or a
 // note on something else (session 22 final validation, strict Sonnet J1b #2 #3). A question Claude answers itself ("Why
 // did it fail? The lockfile…") does not end its line, or is not put to the person.
-const TO_PERSON = /\b(?:you|your|should\s+I|shall\s+I|can\s+I|may\s+I|do\s+we|should\s+we|which|prefer|want)\b/i;
+// "What output format should the formatter produce…?" asks the person too (session 22, strict Sonnet J1b #3).
+const TO_PERSON = /\b(?:you|your|should\s+I|shall\s+I|can\s+I|may\s+I|do\s+we|should\s+we|which|prefer|want)\b|\b(?:what|how)\b[^?\n]*\b(?:should|would|shall)\b/i;
 function askedQuestion(message) {
   const text = prose(message).trim();
   const tail = text.slice(-400);

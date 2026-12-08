@@ -6,7 +6,7 @@ const HOW = 'run `nsit similar \'<rule>\'`; if it lists a contradiction or dupli
   '`nsit remember --rule \'…\' --because \'<the user\'s reason>\' --situation \'<what was going on, in your words>\' --role user`';
 
 const ENDS_HOW = '`--ends branch_merged=<branch>` (or `released=<version>`, `date_after=<the date said, YYYY-MM-DD>` (it holds through that day), `file_exists=<path>`, ' +
-  '`file_absent=<path>`, `commit_matches=<words>`, `file_contains=<path>:<text>` or `file_lacks=<path>:<text>` for "while pyproject.toml says >=3.9")';
+  '`file_absent=<path>`, `commit_matches=<words>`, `file_lacks=<path>:<the value now>` for "while pyproject.toml says >=3.9" (the value the file has now, which any change removes; not a guess at the next one), or `file_contains=<path>:<text>`)';
 
 const STANDING =
   'never-say-it-twice (project memory) is active in this project.\n' +
