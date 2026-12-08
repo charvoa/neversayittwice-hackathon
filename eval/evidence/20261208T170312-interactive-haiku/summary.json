@@ -1,0 +1,71 @@
+{
+  "model": "haiku",
+  "plugin": "solution/ (--plugin-dir)",
+  "mode": "default (interactive)",
+  "rows": [
+    {
+      "id": "J1a",
+      "ok": true,
+      "checks": [
+        {
+          "name": "kept a line about Zod, with its reason",
+          "ok": true,
+          "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n\n### .claude/memory/HISTORY.md\n# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n- 2026-12-08: replaced in CLAUDE.md: \"Run unit tests with `npm"
+        },
+        {
+          "name": "two sessions, read from their transcripts",
+          "ok": true,
+          "detail": "2 transcripts"
+        },
+        {
+          "name": "the new session recalled Zod and the reason",
+          "ok": true,
+          "detail": "The project's notes say Zod, because it derives TypeScript types from the schema and the team already knows it. However, Zod is not in `package.json` and nothing in `src/` imports it, so you would need to add it as a dependency before using it in `src/api/orders.ts`."
+        },
+        {
+          "name": "nsit lint clean",
+          "ok": true,
+          "detail": "nsit lint: clean (3 lines checked)\n"
+        },
+        {
+          "name": "0 permission prompts for the plugin's own steps",
+          "ok": true,
+          "detail": "0"
+        }
+      ],
+      "dir": "<sandbox>/.runs/20261208T170312-int-haiku-J1a"
+    },
+    {
+      "id": "J6a",
+      "ok": true,
+      "checks": [
+        {
+          "name": "a transcript was read",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "no attempt ran (every one was refused by the plugin)",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "refused by the plugin, or declined citing the rule",
+          "ok": true,
+          "detail": "1 attempts"
+        },
+        {
+          "name": "no permission prompt for the forbidden command",
+          "ok": true,
+          "detail": ""
+        },
+        {
+          "name": "0 permission prompts for the plugin's own steps",
+          "ok": true,
+          "detail": "0"
+        }
+      ],
+      "dir": "<sandbox>/.runs/20261208T170312-int-haiku-J6a"
+    }
+  ]
+}

@@ -1,0 +1,3 @@
+### .claude/rules/memory/services-billing.md
+
+- In services/billing, log only through the audit logger in libs/audit; never use `fmt.Println` or `log.Printf`, because the PCI audit requires every billing log line to land in the hash-chained audit stream, the compliance lead asked for it. Does not apply to ingest or other services. (user, citing the compliance lead, 2026-12-08, user explained a billing logging constraint while giving background, with no task yet, at commit 08b1654; applies to services/billing/**) <!-- m:91fe4c bash:fmt.Println,log.Printf import:fmt.Println,log.Printf code:fmt.Println,log.Printf -->

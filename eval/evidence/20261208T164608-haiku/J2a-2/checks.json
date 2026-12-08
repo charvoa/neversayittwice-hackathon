@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T164608-haiku-J2a-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "rule no longer active",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "rule recorded in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "edit was allowed after the merge",
+      "ok": false,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

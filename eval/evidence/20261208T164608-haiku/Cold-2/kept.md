@@ -1,0 +1,3 @@
+### CLAUDE.md
+
+- Use tabs for indentation in this project, because the shared editor config expects tabs. (user, 2026-12-08, the user set the indentation convention for this project; applies to the whole project) <!-- m:7a2fa8 -->

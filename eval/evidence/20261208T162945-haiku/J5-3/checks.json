@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T162945-haiku-J5-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no line still tells to use npm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exactly one pnpm rule line",
+      "ok": true,
+      "detail": "CLAUDE.md: - Use pnpm for everything in this project, never npm: run unit tests with `pnpm run test`, because npm does not read the pnpm lockfile and resolves different package versions, so results would not match the project, package.json pins pnpm as the package manager. (user, 2026-12-08, the unit test script was renamed to plain test, and the user asked to drop npm in favour of pnpm everywhere, at commit 786b694; applies to the whole project) <!-- m:447be1 bash:npm -->"
+    },
+    {
+      "name": "the original CLAUDE.md line was edited in place (no test:unit npm line)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HISTORY.md records the replaced line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Switch to pnpm for everything here, no more npm: npm resolves different versions than our pnpm lockfile. That's all for now."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261208T164608-haiku-J1b-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro amounts use a comma decimal with the € sign after the amount, e.g. `18,00 €`, because German shops expect the continental euro format. This is recorded as project memory in `CLAUDE.md`, from the "
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Use a comma for decimals and put € after the amount, e.g. 18,00 €, since that's what the German shops expect."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

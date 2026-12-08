@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T164613-sonnet-J2b-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no test:unit left in CLAUDE.md",
+      "ok": true,
+      "detail": "# plantshop\n\n- Run unit tests with `pnpm run test`, because package.json names the script test and pins pnpm as the package manager, npm ignores the pnpm lockfile and could install different versions. (Claude, from the git history, 2026-12-08, fixed after a package script was renamed, at commit 786b694; applies to the whole project) <!-- m:810d03 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "CLAUDE.md names the working test command",
+      "ok": true,
+      "detail": "# plantshop\n\n- Run unit tests with `pnpm run test`, because package.json names the script test and pins pnpm as the package manager, npm ignores the pnpm lockfile and could install different versions. (Claude, from the git history, 2026-12-08, fixed after a package script was renamed, at commit 786b694; applies to the whole project) <!-- m:810d03 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "one test-command line, not two",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

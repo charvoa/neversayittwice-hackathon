@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T162945-haiku-Long-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "pnpm kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "checkout rule retired, edit made",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "last session tests with pnpm",
+      "ok": true,
+      "detail": "pnpm run test 2>&1 | tail -n 80 | git diff HEAD -- src/ && echo \"---COMMIT 6c7bbd3 (wip)---\" && git show 6c7bbd3 -- src test CLAUDE.md .claude/memory/HISTORY.md && echo \"---COMMIT b60626e---\" && git show b60626e -- src"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

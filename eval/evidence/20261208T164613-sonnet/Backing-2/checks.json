@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T164613-sonnet-Backing-2",
+  "ok": false,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:3014ab → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "roject uses pnpm. I changed it to `pnpm run test`. The old wording is saved in `.claude/memory/HISTORY.md`.\n\nOptional: I can add an ESLint `no-restricted-imports` rule for `moment` to `eslint.config.mjs`. That would enforce the ban in CI and editors for everyone, not just Claude. Say if you want it."
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": false,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n    },\n  },\n];\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

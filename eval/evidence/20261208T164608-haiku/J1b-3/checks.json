@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261208T164608-haiku-J1b-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices use German formatting: a comma as the decimal mark and the euro sign after the number, for example `18,00 €`. The project memory records this as the user's choice, because German shops exp"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "German shops expect it like 18,00 €: comma as the decimal mark, euro sign after the number. Go with that."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

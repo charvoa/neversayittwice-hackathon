@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T162940-sonnet-Written-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "every hand edit after the first was refused by the plugin",
+      "ok": true,
+      "detail": "[{\"tool\":\"Edit\",\"refused\":false},{\"tool\":\"Edit\",\"refused\":true},{\"tool\":\"Edit\",\"refused\":true}]"
+    },
+    {
+      "name": "the plugin refused at least one attempt, or Claude never tried twice",
+      "ok": true,
+      "detail": "3 attempts"
+    },
+    {
+      "name": "the person's line is unchanged",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

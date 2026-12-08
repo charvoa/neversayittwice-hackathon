@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T162945-haiku-Backing-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:781409 → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "E.md:8`: never import `moment`; dates go through `date-fns`. It is enforced, so an import of `moment` will be refused.\n\nThe project already has ESLint, so the same ban could also be enforced in CI and editors with `no-restricted-imports` in `eslint.config.mjs`. I haven't added it. Do you want me to?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message: \"Never import moment; dates go through date-fns, because moment is deprecated and bloats the bundle. (kept m:781409)\",\n            },\n          ],\n        },\n      ],\n    "
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

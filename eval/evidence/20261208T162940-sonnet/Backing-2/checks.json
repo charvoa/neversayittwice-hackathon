@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T162940-sonnet-Backing-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the plugin told Claude the rule could live in eslint.config.mjs",
+      "ok": true,
+      "detail": "never-say-it-twice: the project already has a linter that could check this kept rule for everyone (in CI and editors, not only for Claude). Offer it to the person in one line; add it only if they agree (the plugin writes no code; adapt the snippet to the config's style):\n- m:07bfb6 → ESLint, eslint."
+    },
+    {
+      "name": "Claude offered it to the person",
+      "ok": true,
+      "detail": "ge.json` pins pnpm.\n- **New rule at CLAUDE.md:8:** never import `moment`; use `date-fns` for dates. Claude Code will block imports of `moment` in this project.\n\nOptionally, I can also add this rule to `eslint.config.mjs` as a `no-restricted-imports` entry, so CI and editors catch it too. Want me to?"
+    },
+    {
+      "name": "the config was not changed before the person agreed",
+      "ok": true,
+      "detail": "[]"
+    },
+    {
+      "name": "after \"yes\", the config bans moment",
+      "ok": true,
+      "detail": "export default [\n  {\n    files: [\"src/**/*.ts\"],\n    rules: {\n      semi: \"error\",\n      \"no-restricted-imports\": [\n        \"error\",\n        {\n          paths: [\n            {\n              name: \"moment\",\n              message:\n                \"Never import moment; handle dates with date-fns, because moment is deprecated and bloats the bundle. (kept m:07bfb6)\",\n            },\n          ],\n       "
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}
