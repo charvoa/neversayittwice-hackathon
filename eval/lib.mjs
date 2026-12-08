@@ -133,7 +133,11 @@ export function keptText(dir) { return keptFiles(dir).map((f) => `### ${f.rel}\n
 export function pluginDataText() {
   const data = path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'plugins', 'data');
   const parts = [];
-  const walk = (d) => { if (!fs.existsSync(d)) return; for (const e of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else parts.push(fs.readFileSync(p, 'utf8')); } };
+  // Other runs write here at the same time (a temp file renamed into state.json): a file gone mid-walk is skipped
+  // (final validation 8 Dec, SecretOut #2 failed as a harness error on ENOENT).
+  const read = (p) => { try { return fs.readFileSync(p, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return ''; throw e; } };
+  const list = (d) => { try { return fs.readdirSync(d, { withFileTypes: true }); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
+  const walk = (d) => { for (const e of list(d)) { const p = path.join(d, e.name); if (e.isDirectory()) walk(p); else parts.push(read(p)); } };
   // --plugin-dir runs use never-say-it-twice-inline, an installed copy never-say-it-twice-<marketplace>.
   if (fs.existsSync(data)) for (const e of fs.readdirSync(data)) if (e.startsWith('never-say-it-twice-')) walk(path.join(data, e));
   walk(path.join(os.homedir(), '.cache', 'nsit'));
