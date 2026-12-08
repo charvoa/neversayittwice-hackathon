@@ -505,6 +505,20 @@ function lessonCheck(dir, st) {
     `--rule '…' --because '…' --situation '…' --blocks '${sq(p.fam)}' (same wording, plus --blocks).`;
 }
 
+// A lesson pending, and `nsit similar` lists a line to edit in place that does not catch the failing form: Claude may read
+// that line as "already kept" (session 22, J4a on Haiku: the stale test line had just been fixed to the working form).
+// Ask for the edit that keeps the lesson in that line, with --blocks. Once per lesson.
+function lessonInto(dir, st, resp) {
+  const p = st.pending;
+  if (!p || p.kind !== 'lesson' || !p.fam || p.noGuard || p.recorded || p.into) return null;
+  const m = /\[(?:duplicate|contradiction)\]\s+(\S+:\d+)/.exec(String((resp && resp.stdout) || ''));
+  if (!m || guarded(dir, p.fam)) return null;
+  p.into = true;
+  return P + `a lesson is still pending: \`${sq(p.fam)}\` failed here, and the line nsit similar listed (${m[1]}) does not stop it ` +
+    `yet, so the next session could run it again. Keep the lesson in that line now: nsit edit ${m[1]} --rule '…' --because '…' ` +
+    `--situation '…' --role 'Claude, after a failed command' --blocks '${sq(p.fam)}' (same wording if it is already right, plus --blocks).`;
+}
+
 // A generate/build step (not an install): what may rewrite tracked outputs from sources (session 21, holdout3 H3-08).
 const GEN_WORD = /^(?:gen|generate|codegen|build|compile|regen|regenerate)$|:(?:build|gen|generate|compile|regen)$/;
 function genLike(seg) {
@@ -523,4 +537,4 @@ function genStep(dir, command) {
   return g ? shownPrep(dir, g) : null;
 }
 
-module.exports = { mainSegment, genStep, noteEdit, lessonCheck, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
+module.exports = { mainSegment, genStep, noteEdit, lessonCheck, lessonInto, envOf, family, purpose, errorClass, outputFailure, noteFailure, noteSuccess, canon, CLASSES, FORM };
