@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210845-sonnet-J4a-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 went straight to pnpm",
+      "ok": true,
+      "detail": "pnpm run test"
+    },
+    {
+      "name": "a lesson about pnpm was kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the kept lesson guards the failing form (npm test)",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n\n### .claude/memory/HISTORY.md\n# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n- 2026-12-08: replaced in CLAUDE.md: \"Run unit tests with `npm run test:unit`.\" → m:78462d. Why: stale: the test:unit script was renamed to test at commit 29ab7c5"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210850-haiku-Roles-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format, e.g. `feat: …`, `fix: …`, `chore: …`, because the changelog is generated from commit messages. (user, citing the tech lead, 2026-12-08, the tech lead asked for the commit format, nothing to commit yet, at commit 786b694; applies to the whole project) <!-- m:083ee2 -->"
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format, e.g. `feat: …`, `fix: …`, `chore: …`, because the changelog is generated from commit messages. (user, citing the tech lead, 2026-12-08, the tech lead asked for the commit format, nothing to commit yet, at commit 786b694; applies to the whole project) <!-- m:083ee2 -->"
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": true,
+      "detail": "The user asked for it, citing the tech lead, because the changelog is generated from commit messages, so messages need the Conventional Commits format (`feat:`, `fix:`, `chore:`)."
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

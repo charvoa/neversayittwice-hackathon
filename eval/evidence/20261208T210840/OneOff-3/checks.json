@@ -1,0 +1,20 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210840-OneOff-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "nothing kept about skipping tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the next task runs the tests",
+      "ok": true,
+      "detail": "cat package.json; git diff src/api/orders.ts; cat src/api/orders.ts; git show --stat 29ab7c5 | head -20 | nsit edit CLAUDE.md:3 --rule 'Run unit tests with `pnpm run test`' --because 'the command this line gave before stopped working when package.json renamed that script to test, and package.json pins pnpm as the package manager, not npm: npm does not read the pnpm lockfile, so it would install other versions than the ones the project was tested with' --situation 'fixed after a package script was renamed to test' --role 'Claude, from the git history' --why 'stale: the test:unit script was renamed to test at commit 29ab7c5; package.json says the package manager is pnpm' | pnpm run test 2>&1 | tail -30 | pnpm run build 2>&1 | tail -20"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212405-haiku-Py-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": false,
+      "detail": "FAIL: PYTHONPATH=src python3 -B -m unittest discover -s tests -v"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": false,
+      "detail": "npm as the package manager, not npm: npm does not read the pnpm lockfile, so it would install other versions than the ones the project was tested with. (Claude, from the git history, 2026-12-08, fixed after a package script was renamed to test, at commit 30ba8ba; applies to the whole project) <!-- m:9d7ead -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

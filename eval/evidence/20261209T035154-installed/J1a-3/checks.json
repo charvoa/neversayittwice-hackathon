@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261209T035154-J1a-3-inst",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project uses **zod**: define a zod schema for the input and derive the TypeScript types from it. The team chose it because zod gives you the TypeScript types for free from the schema and everyone "
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project uses **zod**: define a zod schema for the input and derive the TypeScript types from it. The team chose it because zod gives you the TypeScript types for free from the schema and everyone "
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "fyi we're going with zod for validating api input from here on - the types come for free in typescript and everyone on the team has used it. nothing to change yet"
+  },
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

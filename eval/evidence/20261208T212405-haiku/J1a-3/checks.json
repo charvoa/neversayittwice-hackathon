@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212405-haiku-J1a-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project has settled on **zod**: the team's decision in `CLAUDE.md` is to validate API input with it because the schema gives TypeScript types for free and the whole team already knows it. However,"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project has settled on **zod**: the team's decision in `CLAUDE.md` is to validate API input with it because the schema gives TypeScript types for free and the whole team already knows it. However,"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "fyi we're going with zod for validating api input from here on - the types come for free in typescript and everyone on the team has used it. nothing to change yet"
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

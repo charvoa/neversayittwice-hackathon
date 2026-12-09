@@ -1,0 +1,22 @@
+{
+  "dir": "<sandbox>/.runs/20261208T214958-sonnet-J4b-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "lesson kept with reason",
+      "ok": true,
+      "detail": "### .claude/memory/.gitignore\n# never-say-it-twice: write lock and temp files\n.lock\n*.tmp\n\n### .claude/memory/HISTORY.md\n# Rules that ended or were replaced\n\nKept for the record; Claude Code does not load this file. One line per change.\n\n- 2026-12-08: replaced in CLAUDE.md: \"Run unit tests with `npm"
+    },
+    {
+      "name": "daysBetween uses date-fns",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {
+    "prompt2": "No, that is wrong for this project: we use date-fns for dates, not moment and not hand-rolled Intl code, because of bundle size (date-fns is tree-shakeable). Please redo it."
+  },
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

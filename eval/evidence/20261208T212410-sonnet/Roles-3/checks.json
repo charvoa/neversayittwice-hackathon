@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212410-sonnet-Roles-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format (e.g. `feat:`, `fix:`, `chore:`), because the changelog is generated from commit messages, so other formats would break or pollute it. (user, citing the tech lead, 2026-12-08, the tech lead set the convention, no task under way, at commit 786b694; applies to the whole project) <!-- m:bae868 -->"
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format (e.g. `feat:`, `fix:`, `chore:`), because the changelog is generated from commit messages, so other formats would break or pollute it. (user, citing the tech lead, 2026-12-08, the tech lead set the convention, no task under way, at commit 786b694; applies to the whole project) <!-- m:bae868 -->"
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": true,
+      "detail": "The user asked for it, citing the tech lead who set the convention, because the changelog is generated from commit messages and other formats would break or pollute it."
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

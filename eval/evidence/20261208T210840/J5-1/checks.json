@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210840-J5-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "no line still tells to use npm",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "exactly one pnpm rule line",
+      "ok": true,
+      "detail": "CLAUDE.md: - Use pnpm for everything, never `npm`; run unit tests with `pnpm run test`, because the lockfile is pnpm's and npm resolves different versions from it, so npm would install versions the project was not tested with. (user, 2026-12-08, settled the package manager for the project while the test command line was stale after a script rename, at commit 786b694; applies to the whole project) <!-- m:82f4d8 bash:npm -->"
+    },
+    {
+      "name": "the original CLAUDE.md line was edited in place (no test:unit npm line)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "HISTORY.md records the replaced line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (2 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "From now on we use pnpm for everything in this project, not npm: the lockfile is pnpm's and npm resolves different versions. Nothing else to do."
+  },
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

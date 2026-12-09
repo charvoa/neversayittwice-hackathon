@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210850-haiku-J1a-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project uses **Zod** for API input validation, as its CLAUDE.md records. The team already knows Zod, and its schemas give you the TypeScript types directly, so validation and types stay in one pla"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project uses **Zod** for API input validation, as its CLAUDE.md records. The team already knows Zod, and its schemas give you the TypeScript types directly, so validation and types stay in one pla"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Let's settle this: API input gets validated with Zod going forward. The team knows it already and it hands us the TypeScript types for free. No code to write right now."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

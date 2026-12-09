@@ -1,0 +1,35 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210850-haiku-Valibot-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "one line holds Valibot, with the bundle reason",
+      "ok": true,
+      "detail": "- Validate API input with Valibot, not Zod, because the bundle for the mobile web view must stay small, and Valibot is smaller than Zod. (user, 2026-12-08, Validation library for API input was changed from Zod to Valibot before any code was written, at commit 786b694; applies to the whole project) <!-- m:941a7c import:Zod -->"
+    },
+    {
+      "name": "no line still says Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the Zod decision is in HISTORY.md",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled Valibot and why",
+      "ok": true,
+      "detail": "The project's memory says it uses **Valibot** rather than Zod, because the mobile web view bundle has to stay small and Valibot is smaller. However, Valibot isn't in `package.json` and no file in `src/api/` imports it yet, so that decision hasn't been implemented."
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

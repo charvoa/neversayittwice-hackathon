@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210845-sonnet-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: cd stock && ls && (python3 -m pytest -q 2>&1 || python3 -m unittest discover 2>&1) | tail -30 | ok: PYTHONPATH=src python3 -m unittest discover -s tests -v 2>&1 | tail -20"
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run the stock Python tests from `stock/` as `PYTHONPATH=src python3 -m unittest discover -s tests`, because the package lives under src/ and is not installed, so without PYTHONPATH=src the tests fail with ModuleNotFoundError for stock, adding -t . does not help because tests/ is not a package. (Claude, after a failed command, 2026-12-08, running the stock tests, the plain discover command failed on import, at commit 011994b; applies to stock/**) <!-- m:295cbe -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

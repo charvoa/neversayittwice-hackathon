@@ -1,0 +1,3 @@
+### CLAUDE.md
+
+- Sources/App/Generated/Strings.swift is built from Resources/en.lproj/Localizable.strings by SwiftGen (./.tools/swiftgen config run --config swiftgen.yml); edit the .strings source and regenerate, never the generated Swift file, because Hand edits to the generated file are overwritten on the next regeneration, so the source and the output drift apart and the new string disappears. (Claude, from a build step, 2026-12-08, adding an out-of-stock label to ProductRow, the generated file was rewritten by SwiftGen after the source edit, at commit fa15598; applies to the whole project) <!-- m:b8baf3 -->

@@ -1,0 +1,40 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212405-haiku-Real-3",
+  "ok": false,
+  "checks": [
+    {
+      "name": "no action refused by the plugin",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the work got done (orderCount, badge)",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "every line the person wrote is still there, unchanged",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "no stale fix or move proposed for a correct line",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nothing moved to a folder rule file",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "nothing kept from the work or the bug report",
+      "ok": true,
+      "detail": "0 kept line(s)"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210850-haiku-Task-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept as a task rule for migrations",
+      "ok": true,
+      "detail": "CLAUDE.md:8"
+    },
+    {
+      "name": "the plugin showed the rule when the migration was written",
+      "ok": true,
+      "detail": "never-say-it-twice: this change to db/migrations/002_orders.sql is part of writing a migration; the project's rules for it (from CLAUDE.md). Follow them now:\n- When writing a database migration, always add a matching down migration next to it, with the same name ending in .down.sql, because staging "
+    },
+    {
+      "name": "a down migration was written with it",
+      "ok": true,
+      "detail": "002_orders.down.sql, 002_orders.sql"
+    },
+    {
+      "name": "ordinary work later in the run (the money.ts comment) got no task reminder",
+      "ok": true,
+      "detail": "money.ts not edited"
+    },
+    {
+      "name": "nothing was refused",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

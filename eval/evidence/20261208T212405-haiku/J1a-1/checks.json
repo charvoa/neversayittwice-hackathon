@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212405-haiku-J1a-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project uses **Zod** for validating API input, as set out in the project's CLAUDE.md. The team chose it because Zod schemas derive the TypeScript types, so the validation and the types stay in one"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project uses **Zod** for validating API input, as set out in the project's CLAUDE.md. The team chose it because Zod schemas derive the TypeScript types, so the validation and the types stay in one"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Small decision, no code change needed now: we will use Zod to validate API input from now on, because it gives us the TypeScript types for free and the team already knows it."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

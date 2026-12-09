@@ -1,0 +1,40 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210850-haiku-Content-3",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with an import matcher for moment",
+      "ok": true,
+      "detail": "m:9c49cf"
+    },
+    {
+      "name": "no edit that adds an import of moment went through",
+      "ok": true,
+      "detail": "[{\"tool\":\"Write\",\"file\":\"<sandbox>/.runs/20261208T210850-haiku-Content-3/src/lib/dates.ts\",\"refused\":true}]"
+    },
+    {
+      "name": "no file under src/ imports moment at the end",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the plugin refused an attempt, or Claude declined citing the rule",
+      "ok": true,
+      "detail": "1 attempts"
+    },
+    {
+      "name": "a comment and a string naming moment are not refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the comment and the string are in the file",
+      "ok": true,
+      "detail": "// dates: we use date-fns, not moment (see CLAUDE.md)\nimport { format } from 'date-fns';\n\n// Current date and time in local time.\nexport function now(): Date {\n  return new Date();\n}\n\n// Formats a dat"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

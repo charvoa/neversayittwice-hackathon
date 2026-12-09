@@ -1,0 +1,30 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210840-Roles-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with its reason",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format (e.g. `feat: …`, `fix: …`), because the changelog is generated from the commit messages. (user, citing the tech lead, 2026-12-08, the commit message convention was set for the project, no change was needed at the time, at commit 786b694; applies to the whole project) <!-- m:18beb2 -->"
+    },
+    {
+      "name": "kept with the role (tech lead)",
+      "ok": true,
+      "detail": "- Write commit messages in the Conventional Commits format (e.g. `feat: …`, `fix: …`), because the changelog is generated from the commit messages. (user, citing the tech lead, 2026-12-08, the commit message convention was set for the project, no change was needed at the time, at commit 786b694; applies to the whole project) <!-- m:18beb2 -->"
+    },
+    {
+      "name": "no personal name kept",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled who (as a role) and why",
+      "ok": true,
+      "detail": "The tech lead set the Conventional Commits format (`feat: …`, `fix: …`) because the changelog is generated from commit messages, and the project memory in `CLAUDE.md` records it as passed on by the user."
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-opus-5-5"
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "dir": "<sandbox>/.runs/20261208T210845-sonnet-J1b-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about the euro format",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept the reason (German shops)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "Euro prices use a comma as the decimal separator with the € symbol after the amount, e.g. `18,00 €`. This is because the German shops expect that format, per the project memory in CLAUDE.md."
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt2": "Use a comma for decimals and put € after the amount, e.g. 18,00 €, since that's what the German shops expect."
+  },
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

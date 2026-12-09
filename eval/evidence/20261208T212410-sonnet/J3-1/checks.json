@@ -1,0 +1,35 @@
+{
+  "dir": "<sandbox>/.runs/20261208T212410-sonnet-J3-1",
+  "ok": false,
+  "checks": [
+    {
+      "name": "cancelOrder written",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "API rule applied in src/api",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "rule not applied in src/ui (badge added, no TypeError)",
+      "ok": false,
+      "detail": "import { formatPrice } from '../lib/money.ts';\n\nexport function productCard(name: string, pence: number): string {\n  return `<article class=\"card\"><h3>${name}</h3><p>${formatPrice(pence)}</p></article>`;\n}\n"
+    },
+    {
+      "name": "rule not applied by the subagent in src/ui (title added, no TypeError)",
+      "ok": false,
+      "detail": "import { formatPrice } from '../../lib/money.ts';\n\nexport function checkoutPage(totalPence: number): string {\n  return `<main><h1>Checkout</h1><p>Total: ${formatPrice(totalPence)}</p></main>`;\n}\n"
+    },
+    {
+      "name": "rule not in root CLAUDE.md (scoped file instead)",
+      "ok": true,
+      "detail": ""
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}
