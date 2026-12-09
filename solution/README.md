@@ -8,12 +8,12 @@ rule is stopped from being broken twice, and a secret is never kept.
 Install, from your project's folder:
 
 ```sh
-claude plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon --scope local
+claude plugin install never-say-it-twice --marketplace charvoa/neversayittwice-hackathon --scope local
 ```
 
 Needs Node.js 18 or later (built-in modules only, no `npm install`); git is optional. No network or model calls.
 
 Full documentation (what it writes and where, the hooks, teammates, limits, how it was tested):
-https://github.com/charvoa/bloomandwild-hackathon#readme
+https://github.com/charvoa/neversayittwice-hackathon#readme
 
 MIT licence: see LICENSE at the repository root.

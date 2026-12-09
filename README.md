@@ -3,7 +3,7 @@
 Project memory for Claude Code. When you settle something once ("we use pnpm, not npm, because the lockfile is pnpm's"), Claude keeps it in the project's own instruction files with **why**, **who** (as a role), **when**, **the situation it came from** and **where it applies**. It edits an old line in place instead of piling up a new one, retires a rule when its end comes, stops a kept rule being broken twice, and never keeps a secret.
 
 ```
-/plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon
+/plugin install never-say-it-twice --marketplace charvoa/neversayittwice-hackathon
 ```
 
 > Hackathon entry ("Never say it twice", Dec 2026). What was tested and the results, with run ids: [docs/STATUS.md](docs/STATUS.md). Design: [docs/PLAN.md](docs/PLAN.md). Brief: [docs/CHALLENGE.md](docs/CHALLENGE.md).
@@ -37,14 +37,14 @@ Install Node if `node --version` does not print v18 or later: macOS `brew instal
 **From inside Claude Code**, in your project:
 
 ```
-/plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon
+/plugin install never-say-it-twice --marketplace charvoa/neversayittwice-hackathon
 ```
 
 **From a terminal**, run from your project's folder (one command: it adds the marketplace first if needed):
 
 ```sh
 cd /path/to/your/project
-claude plugin install never-say-it-twice --marketplace charvoa/bloomandwild-hackathon --scope local
+claude plugin install never-say-it-twice --marketplace charvoa/neversayittwice-hackathon --scope local
 ```
 
 Then start Claude Code in that project as usual. To check it is on: `claude plugin list` shows `never-say-it-twice@never-say-it-twice` with `Status: ✔ enabled`, and the `/` menu inside Claude Code lists `/never-say-it-twice:allow`. (The start-of-session briefing goes to Claude, not to your screen.)
