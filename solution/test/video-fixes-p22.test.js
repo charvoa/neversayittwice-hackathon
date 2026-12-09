@@ -44,3 +44,57 @@ test('1b. the usage text no longer offers src/api as the example folder', () => 
   const r = nsit(project().dir, '--help');
   assert.doesNotMatch(r.stdout + r.stderr, /src\/api\/\*\*/);
 });
+
+const { run } = require('../lib/hook');
+function ev(dir, name, extra) {
+  process.env.CLAUDE_PROJECT_DIR = dir;
+  try { return run(name, JSON.stringify({ session_id: 's1', cwd: dir, hook_event_name: name, permission_mode: 'acceptEdits', ...extra })); } finally { delete process.env.CLAUDE_PROJECT_DIR; }
+}
+const BAN = '- Never edit files in `generated/` by hand; change `data/prices.csv` and run `pnpm gen` instead, because pnpm gen overwrites generated/. (user, 2026-12-09, said in chat; applies to the whole project) <!-- m:gen001 -->';
+function buildFlow(withBan) {
+  const { dir, g } = project();
+  fs.writeFileSync(path.join(dir, 'data', 'prices.csv'), 'sku,pence\nfern,1499\n');
+  fs.writeFileSync(path.join(dir, 'generated', 'prices.js'), 'export const P = { fern: 1499 };\n');
+  if (withBan) fs.writeFileSync(path.join(dir, 'CLAUDE.md'), `# plantshop\n\n## Project memory\n\n${BAN}\n`);
+  g('add', '-A'); g('commit', '-q', '-m', 'prices');
+  ev(dir, 'UserPromptSubmit', { prompt: 'Change the fern price to 1599.' });
+  fs.writeFileSync(path.join(dir, 'data', 'prices.csv'), 'sku,pence\nfern,1599\n');
+  ev(dir, 'PostToolUse', { tool_name: 'Edit', tool_input: { file_path: path.join(dir, 'data', 'prices.csv'), old_string: '1499', new_string: '1599' }, tool_response: {} });
+  fs.writeFileSync(path.join(dir, 'generated', 'prices.js'), 'export const P = { fern: 1599 };\n');
+  ev(dir, 'PostToolUse', { tool_name: 'Bash', tool_input: { command: 'pnpm gen' }, tool_response: { stdout: '> node scripts/gen-prices.mjs', stderr: '' } });
+  const o = ev(dir, 'Stop', { last_assistant_message: 'The fern price is now 1599.' });
+  return JSON.stringify(o || {});
+}
+
+test('2. a build step rewrote outputs a kept rule already guards: no "keep it" ask at Stop', () => {
+  assert.doesNotMatch(buildFlow(true), /rewrote generated\/prices\.js/);
+});
+test('2b. the same with no rule about generated/: the ask still comes', () => {
+  assert.match(buildFlow(false), /rewrote generated\/prices\.js/);
+});
+
+const { askedQuestion } = require('../lib/capture');
+test('4. an open "what next?" is not a question to settle; a real choice still is', () => {
+  for (const m of ['The redesign branch has been merged and deleted.\n\nWhat would you like to do next?',
+    'Done. Anything else?', 'All set. Is there anything else you want me to do?', 'Merged. What should I work on next?'])
+    assert.equal(askedQuestion(m), false, m);
+  for (const m of ['Should the quote endpoint use Zod or Valibot?', 'Which package manager do you want: pnpm or npm?',
+    'Merged. Do you want me to delete the remote branch too?'])
+    assert.equal(askedQuestion(m), true, m);
+});
+
+test('3. a branch merged outside Claude\'s tools (the ! shell) retires its rule at the very next prompt, within the sweep TTL', () => {
+  const { dir, g } = project();
+  g('switch', '-qc', 'redesign'); g('commit', '-q', '--allow-empty', '-m', 'wip'); g('switch', '-q', 'main');
+  const kept = nsit(dir, 'remember', '--rule', 'Do not edit `src/money.js` until the redesign branch is merged', '--because', 'the redesign rewrites it',
+    '--situation', 'said in chat', '--role', 'user', '--ends', 'branch_merged=redesign');
+  assert.equal(kept.status, 0, kept.stdout + kept.stderr);
+  const id = (kept.stdout.match(/m:([0-9a-f]{6})/) || [])[1];
+  g('add', '-A'); g('commit', '-q', '-m', 'rule');
+  const first = JSON.stringify(ev(dir, 'UserPromptSubmit', { prompt: 'Thanks, nothing else for now.' }) || {});
+  assert.doesNotMatch(first, /kept rule ended/);
+  g('merge', '-q', '--no-ff', 'redesign', '-m', 'Merge redesign'); g('branch', '-q', '-d', 'redesign');
+  const next = JSON.stringify(ev(dir, 'UserPromptSubmit', { prompt: 'In src/money.js, make formatPrice return "free" for 0 pence.' }) || {});
+  assert.match(next, /kept rule ended/);
+  assert.ok(id && !fs.readFileSync(path.join(dir, 'CLAUDE.md'), 'utf8').includes('m:' + id));
+});

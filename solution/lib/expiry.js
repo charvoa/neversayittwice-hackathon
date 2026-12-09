@@ -34,6 +34,7 @@ function askText(asks, st) {
 
 function sweep(dir, st, { budgetMs } = {}) {
   st.sweptAt = Date.now();
+  try { const m = gitMark(dir); if (m !== null) st.gitMark = m; } catch { /* a cache */ }
   const named = (e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; };
   const asks = [];
   if (!st.sweepCache || typeof st.sweepCache !== 'object' || Array.isArray(st.sweepCache)) st.sweepCache = {};
@@ -53,10 +54,32 @@ function sweepFiles(dir, st) {
   return ended.length ? endedText(ended.map((e) => { const p = lines.parse(e.text || ''); return { ...e, rule: (p && p.rule) || e.visible.replace(/, because[\s\S]*$/, '') }; })) : null;
 }
 
-// An unfinished sweep (budget spent) is due at once; a finished one waits SWEEP_TTL_MS.
+// What git moved since the last sweep, from a few stats and no git process: the HEAD reflog (every commit, merge,
+// checkout, reset), the branch refs folder (a branch made or deleted) and packed-refs. A merge typed in the person's own
+// shell (`!git merge …`, another terminal) never reaches a hook, so it used to wait out SWEEP_TTL_MS (the video take).
+function gitMark(dir) {
+  const fs = require('node:fs'), path = require('node:path');
+  let g = path.join(dir, '.git');
+  try {
+    if (fs.statSync(g).isFile()) {
+      const m = fs.readFileSync(g, 'utf8').match(/^gitdir:\s*(.+)$/m);
+      if (!m) return null;
+      g = path.resolve(dir, m[1].trim());
+    }
+  } catch { return null; }
+  return ['logs/HEAD', 'HEAD', 'refs/heads', 'packed-refs'].map((f) => {
+    try { const s = fs.statSync(path.join(g, f)); return `${s.mtimeMs}:${s.size}`; } catch { return '-'; }
+  }).join('|');
+}
+
+// An unfinished sweep (budget spent) is due at once; so is one after git moved; otherwise a finished one waits SWEEP_TTL_MS.
 function sweepIfDue(dir, st, opts) {
-  if (st.sweepDone !== false && typeof st.sweptAt === 'number' && Date.now() - st.sweptAt < SWEEP_TTL_MS) return null;
-  return sweep(dir, st, opts);
+  const mark = gitMark(dir);
+  const moved = mark !== null && typeof st.gitMark === 'string' && st.gitMark !== mark;
+  if (!moved && st.sweepDone !== false && typeof st.sweptAt === 'number' && Date.now() - st.sweptAt < SWEEP_TTL_MS) return null;
+  const out = sweep(dir, st, opts);
+  if (mark !== null) st.gitMark = mark;
+  return out;
 }
 
 function words(v) {

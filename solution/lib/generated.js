@@ -50,6 +50,12 @@ function noteBuild(dir, st, command) {
   if (!outs.length) return;
   const kept = store.entries(dir).map((e) => e.text || '').join('\n');
   if (outs.some((o) => kept.includes(o))) return;
+  // A kept rule already guards the outputs ("Never edit files in `generated/` by hand"): the lesson is kept (the video take).
+  try {
+    const G = require('./guard');
+    const guards = G.all(dir).filter((m) => m.paths.length);
+    if (outs.every((o) => guards.some((m) => G.pathHit(dir, path.join(dir, o), m.paths)))) return;
+  } catch { /* no guard read: ask as before */ }
   const srcs = edits.map((e) => e.f).filter((f) => !outs.includes(f));
   st.genAsk = { cmd, key, outs: outs.slice(0, 5), srcs: srcs.slice(-3), at: Date.now() };
 }

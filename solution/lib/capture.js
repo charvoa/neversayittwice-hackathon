@@ -59,9 +59,13 @@ function prose(message) {
 // did it fail? The lockfile…") does not end its line, or is not put to the person.
 // "What output format should the formatter produce…?" asks the person too (session 22, strict Sonnet J1b #3).
 const TO_PERSON = /\b(?:you|your|should\s+I|shall\s+I|can\s+I|may\s+I|do\s+we|should\s+we|which|prefer|want)\b|\b(?:what|how)\b[^?\n]*\b(?:should|would|shall)\b/i;
+// An open "what next?" settles nothing: the next prompt is a new task, not an answer to keep (the video take, 9 Dec).
+const OPEN_NEXT = /^(?:[^?]*[.!:]\s+)?(?:so,?\s+)?(?:what\s+(?:would|do|should|shall)\s+(?:you\s+like\s+(?:me\s+)?to\s+do|you\s+want\s+(?:me\s+)?to\s+do|I\s+(?:do|work\s+on|look\s+at|tackle))(?:\s+next|\s+now)?|(?:is\s+there\s+)?anything\s+else(?:\s+(?:you\s+(?:want|would\s+like|need)(?:\s+me)?(?:\s+to\s+do)?|I\s+can\s+(?:do|help\s+with)))?|how\s+(?:else\s+)?can\s+I\s+help(?:\s+next)?|what(?:'s|\s+is)\s+next)\s*\?\s*$/i;
 function askedQuestion(message) {
   const text = prose(message).trim();
   const tail = text.slice(-400);
+  const asked = tail.split('\n').filter((l) => /\?/.test(l));
+  if (asked.length && asked.every((l) => OPEN_NEXT.test(l.trim()))) return false;
   if (/\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'))) return true;
   return text.split('\n').some((l) => /\?\s*(?:\*\*)?\s*$/.test(l) && TO_PERSON.test(l) && !/^\s*>/.test(l));
 }

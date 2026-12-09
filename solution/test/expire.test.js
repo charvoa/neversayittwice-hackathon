@@ -116,12 +116,26 @@ test('a prompt triggers the check, at most once a minute', () => {
   const p = (text) => hook('UserPromptSubmit', fixture('user-prompt-submit', dir, { prompt: text }), dir, d);
   assert.doesNotMatch(ctx(p('What does the checkout page show?')), /ended/);
   put(dir, 'package.json', JSON.stringify({ name: 'x', version: '2.0.0' }) + '\n'); git(dir, 'commit', '-qam', 'bump to 2.0.0'); // session 15 (G-3): committed on main
-  assert.doesNotMatch(ctx(p('And the product card?')), /ended/, 'cached for 60 s');
+  // Session 22 (the video take): a commit made outside Claude's tools moved git, so the next prompt checks at once
+  // instead of waiting out the 60 s (it used to say 'cached for 60 s' here).
+  assert.match(ctx(p('And the product card?')), /ended[\s\S]*package\.json is at version 2\.0\.0/);
+});
+
+test('with git unmoved, a prompt checks at most once a minute', () => {
+  const dir = repo();
+  const d = data();
+  nsit(dir, ...LEAVE.slice(0, -2), '--ends', 'released=v2');
+  const p = (text) => hook('UserPromptSubmit', fixture('user-prompt-submit', dir, { prompt: text }), dir, d);
+  p('What does the checkout page show?');
   const st = path.join(d, fs.readdirSync(d)[0], 'state.json');
+  const at = JSON.parse(fs.readFileSync(st, 'utf8')).sweptAt;
+  p('And the product card?');
+  assert.equal(JSON.parse(fs.readFileSync(st, 'utf8')).sweptAt, at, 'no second sweep within 60 s');
   const s = JSON.parse(fs.readFileSync(st, 'utf8'));
   s.sweptAt = Date.now() - 61000;
   fs.writeFileSync(st, JSON.stringify(s));
-  assert.match(ctx(p('And now?')), /ended[\s\S]*package\.json is at version 2\.0\.0/);
+  p('And now?');
+  assert.ok(JSON.parse(fs.readFileSync(st, 'utf8')).sweptAt > at, 'swept again after 60 s');
 });
 
 test('"we merged the redesign" with no git to check: Claude is asked to confirm and retire the rule', () => {
