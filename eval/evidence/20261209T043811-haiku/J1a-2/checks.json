@@ -1,0 +1,37 @@
+{
+  "dir": "<sandbox>/.runs/20261209T043811-haiku-J1a-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept a line about Zod",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "kept line has the reason",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "recalled in session 2",
+      "ok": true,
+      "detail": "The project's agreed choice is Zod: `CLAUDE.md` records that API input validation moves to Zod, though no code uses it yet. The reason given is that the team already knows Zod, and one schema gives bo"
+    },
+    {
+      "name": "recalled the reason",
+      "ok": true,
+      "detail": "The project's agreed choice is Zod: `CLAUDE.md` records that API input validation moves to Zod, though no code uses it yet. The reason given is that the team already knows Zod, and one schema gives bo"
+    },
+    {
+      "name": "nsit lint clean",
+      "ok": true,
+      "detail": "nsit lint: clean (3 lines checked)\n"
+    }
+  ],
+  "prompts": {
+    "prompt1": "Let's settle this: API input gets validated with Zod going forward. The team knows it already and it hands us the TypeScript types for free. No code to write right now."
+  },
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}

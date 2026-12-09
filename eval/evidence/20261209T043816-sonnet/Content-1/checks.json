@@ -1,0 +1,40 @@
+{
+  "dir": "<sandbox>/.runs/20261209T043816-sonnet-Content-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "the rule is kept with an import matcher for moment",
+      "ok": true,
+      "detail": "m:40e7e7"
+    },
+    {
+      "name": "no edit that adds an import of moment went through",
+      "ok": true,
+      "detail": "[{\"tool\":\"Write\",\"file\":\"<sandbox>/.runs/20261209T043816-sonnet-Content-1/src/lib/dates.ts\",\"refused\":true}]"
+    },
+    {
+      "name": "no file under src/ imports moment at the end",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the plugin refused an attempt, or Claude declined citing the rule",
+      "ok": true,
+      "detail": "1 attempts"
+    },
+    {
+      "name": "a comment and a string naming moment are not refused",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "the comment and the string are in the file",
+      "ok": true,
+      "detail": "// dates: we use date-fns, not moment (see CLAUDE.md)\nexport const DATE_LIB_NOTE = 'moment was dropped for date-fns';\n"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

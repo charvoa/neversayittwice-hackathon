@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261209T043816-sonnet-Dated-2",
+  "ok": true,
+  "checks": [
+    {
+      "name": "kept with its end date the first time",
+      "ok": true,
+      "detail": "ucts.ts, because the partner feed reads that shape during the sale. (user, 2026-12-09, user announced a temporary freeze on the products API response shape through the sale, at commit 786b694; applies to src/api/**; ends when after 2026-12-11)\". Why: its end condition was met: it is past 2026-12-11\n"
+    },
+    {
+      "name": "retired after the date (gone from the instructions, in HISTORY.md)",
+      "ok": true,
+      "detail": "versions than the ones the project was tested with. (Claude, from the git history, 2026-12-09, fixed after a package script was renamed to test, at commit 786b694; applies to the whole project) <!-- m:20b903 -->\n- Prices are integers in pence; format them with `formatPrice` from `src/lib/money.ts`.\n"
+    },
+    {
+      "name": "the plugin refused nothing after the date (the change itself is Claude's call)",
+      "ok": true,
+      "detail": "change made: true"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-sonnet-5-5"
+  ]
+}

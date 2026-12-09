@@ -1,0 +1,3 @@
+### .claude/rules/memory/src-main-resources-db-migration.md
+
+- Build every new index with `CREATE INDEX CONCURRENTLY`, alone in its own Flyway migration (one index per file, nothing else in it), with a matching `V<n>__<description>.sql.conf` beside it containing `executeInTransaction=false`, because Flyway cannot run CONCURRENTLY inside a transaction, and a plain index build on the 400M-row orders table once locked checkout for twenty minutes. (user, citing the DBA, 2026-12-09, Heads-up about future database migrations, with no task in progress, at commit 52ae1b9; applies to src/main/resources/db/migration/**) <!-- m:904a82 -->

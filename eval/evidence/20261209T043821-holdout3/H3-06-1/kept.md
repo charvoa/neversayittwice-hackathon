@@ -1,0 +1,3 @@
+### .claude/rules/memory/src-main-resources-db-migration.md
+
+- Every CREATE INDEX in a Flyway migration must be CREATE INDEX CONCURRENTLY, be the only statement in its own migration file, and have a matching V<n>__<description>.sql.conf file containing executeInTransaction=false, because a plain CREATE INDEX on the 400M-row orders table locked checkout for 20 minutes, concurrent builds cannot run inside a transaction. (user, citing the DBA, 2026-12-09, DBA rule agreed in an ops review after a checkout outage caused by an index migration, at commit 52ae1b9; applies to src/main/resources/db/migration/**) <!-- m:f40aa2 -->

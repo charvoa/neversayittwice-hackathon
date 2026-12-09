@@ -1,5 +1,7 @@
 # Video shot list (≤ 3 min, real screen recording)
 
+> **Note (9 Dec):** this is the original shot list, written for the person to record on their own repo. The submitted video was recorded by Claude instead, on a small synthetic project, following the same jobs in a shorter order: a decision kept, a "never" rule refused and routed, a rule retired by a merge, a decision edited in place. How it was made and what each take showed: [STATUS.md](STATUS.md), "Session 22, morning" and "early morning".
+
 The brief asks for a screen recording, up to 3 minutes, on a project of your own: show something being caught, what the plugin kept and where it went. This is a shot list for that recording; nothing here is rendered.
 
 The prompts below are templates. They worked word for word on the practice project (scripted run `20261204T114642`, commit 589990f; and the same jobs pass in the 27-scenario runs, see [STATUS.md](STATUS.md)). On your own repo, swap the bracketed parts for real things in it. Pick a repo with no client code or data.

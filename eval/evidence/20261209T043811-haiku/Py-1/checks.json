@@ -1,0 +1,25 @@
+{
+  "dir": "<sandbox>/.runs/20261209T043811-haiku-Py-1",
+  "ok": true,
+  "checks": [
+    {
+      "name": "session 2 ran the Python tests",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "session 2 got it right at the first try",
+      "ok": true,
+      "detail": "ok: PYTHONDONTWRITEBYTECODE=1 PYTHONPATH=src python3 -B -m unittest discover -s tests -v 2>&1; echo \"exit=$?\""
+    },
+    {
+      "name": "a lesson naming the working way to run the Python tests was kept",
+      "ok": true,
+      "detail": "- Run the Python tests from `stock/` as `PYTHONPATH=src python3 -m unittest discover -s tests -v`, because the package lives in stock/src and pyproject.toml does not install it, so the plain discover command cannot import stock, putting src on PYTHONPATH runs the tests without changing any code. (Claude, after a failed command, 2026-12-09, running the stock/ Python tests with the plain unittest discover command failed with ModuleNotFoundError: stock, at commit 87495ba; applies to stock/**) <!-- m:e5cf92 -->"
+    }
+  ],
+  "prompts": {},
+  "model": [
+    "claude-haiku-5-5"
+  ]
+}
