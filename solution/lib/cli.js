@@ -13,7 +13,7 @@ const SW = require('./shellwrites');
 
 const USAGE = `usage:
   nsit similar \'<rule text>\'                      lines that say the same or the opposite (run this first)
-  nsit remember --rule R --because B --situation S --role R [--paths \'src/api/**\'] [--scope S] [--ends kind=value] [--new] [--local]
+  nsit remember --rule R --because B --situation S --role R [--paths \'<folder>/**\'] [--scope S] [--ends kind=value] [--new] [--local]
       --local: keep it in CLAUDE.local.md (not tracked by git, this checkout only) when the user forbade changing tracked files
   nsit edit <m:id | file:line> --rule R --because B --situation S [--role R] [--ends kind=value|none] [--why W] [--withhold]
       --ends: the rule stops applying when ... branch_merged=<branch> | released=<version> | date_after=YYYY-MM-DD |
@@ -28,7 +28,7 @@ const USAGE = `usage:
   nsit forget <m:id | file:line> --why W [--withhold]
       --withhold: HISTORY.md records that a line changed, not its old wording (use it when the old line held a value
               that must not be copied anywhere, e.g. a credential the check did not catch)
-  nsit move <m:id | file:line> --paths \'src/api/**\'     a line that only applies to one folder goes to that folder's rule file
+  nsit move <m:id | file:line> --paths \'<folder>/**\'     a line that only applies to one folder goes to that folder's rule file
   nsit lint                                       check every instruction file (format, duplicates, contradictions, secrets)`;
 
 const BOOL_FLAGS = new Set(['new', 'withhold', 'local']);
@@ -239,6 +239,23 @@ function endedRows(dir) {
 // when that branch exists), for the refusal to name (session 22, Haiku J2c #2 dropped the rule after a refusal without it).
 const endsSaid = (dir, text) => require('./expiry').endsSaid(dir, text);
 
+// The fixed part of each --paths glob (`src/api/**` -> `src/api`) must exist in the project: a rule file for a folder the
+// project does not have loads for nothing (session 22, the video take: Claude passed the usage example `src/api/**`).
+function missingPaths(dir, paths) {
+  return (paths || []).filter((g) => {
+    const parts = [];
+    for (const p of String(g).replace(/^\.\//, '').split('/')) { if (!p || /[*?[{]/.test(p)) break; parts.push(p); }
+    return parts.length > 0 && !fs.existsSync(path.join(dir, ...parts));
+  });
+}
+function refuseMissing(dir, paths, out) {
+  const miss = missingPaths(dir, paths);
+  if (!miss.length) return false;
+  out(`not added: --paths ${miss.map((g) => `'${g}'`).join(', ')}: no such folder or file in this project (not in this project's tree). ` +
+    'Name a folder that exists (look with ls or git ls-files), or leave --paths out so the rule applies to the whole project.');
+  return true;
+}
+
 function cmdRemember(pos, opt, out) {
   const dir = projectDir();
   const local = opt.local === true;
@@ -264,6 +281,7 @@ function cmdRemember(pos, opt, out) {
     return 2;
   }
   const { text, paths, l } = buildLine(opt, lines.newId(), dir);
+  if (paths && refuseMissing(dir, paths, out)) return 3;
   {
     const all = rank(l.rule + ', because ' + l.because, store.entries(dir), paths ? { file: '.claude/rules/memory/new.md', paths } : null).filter((m) => m.kind !== 'related');
     // --new overrides a contradiction only: a duplicate is never kept twice (session 22). Duplicates are listed first.
@@ -366,6 +384,7 @@ function cmdMove(pos, opt, out) {
     if (p.ends) { l.ends = conditions.endsOf(e.text); delete l.endsText; if (p.endsText) l.endsText = p.endsText; }
     text = lines.format(l);
   }
+  if (refuseMissing(dir, paths, out)) return 3;
   const r = store.move(dir, ref, paths, text);
   out(`moved ${r.from} → ${r.to}:${r.line}; it now loads only when files under ${paths.join(', ')} are touched (recorded in ${store.HISTORY})`);
   return 0;

@@ -12,7 +12,7 @@ const STANDING =
   'never-say-it-twice (project memory) is active in this project.\n' +
   '- When the user settles a choice, sets a convention, gives a reason for how things are done here, corrects you, ' +
   'or answers a question you asked, keep it so nobody has to say it twice: ' + HOW + '.\n' +
-  '- Add `--paths \'src/api/**\'` only when the rule is about one folder; otherwise it applies to the whole project. ' +
+  '- Add `--paths \'<folder>/**\'` only when the rule is about one folder; otherwise it applies to the whole project. ' +
   'When the rule holds only until something happens ("until the redesign merges", "until we ship v2"), add ' + ENDS_HOW + ': the plugin then retires it by itself. ' +
   'The role is who it came from ("user", "user, citing the tech lead", "Claude, after a failed command"), never a name, and no personal name anywhere in the line (rule, reason, situation); the reason is never "the user asked". Paraphrase; do not quote the chat or repeat the line you replace (its old wording goes to HISTORY.md).\n' +
   '- A rule that rules out a command, files, a package or a call ("never run `x`", "use `pnpm test`, not `npm test`", "never edit generated/", "never import `moment`") is enforced: ' +

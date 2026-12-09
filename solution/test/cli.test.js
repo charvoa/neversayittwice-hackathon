@@ -30,7 +30,7 @@ test('remember writes a full line under Project memory', () => {
 });
 
 test('remember with --paths writes a scoped rule file', () => {
-  const dir = project({ 'CLAUDE.md': SANDBOX_MD });
+  const dir = project({ 'CLAUDE.md': SANDBOX_MD, 'src/api/index.js': '' }); // the folder exists (session 22: --paths for a missing folder is refused)
   const r = nsit(dir, 'remember', '--role', 'user', '--rule', 'Return 422 on invalid input', '--because', 'the mobile app expects it', '--situation', 'agreed in chat', '--paths', 'src/api/**');
   assert.equal(r.code, 0, r.out);
   assert.match(read(dir, '.claude/rules/memory/src-api.md'), /paths:\n  - "src\/api\/\*\*"[\s\S]*applies to src\/api\/\*\*\)/);
