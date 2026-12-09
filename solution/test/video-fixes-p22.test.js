@@ -76,10 +76,14 @@ test('2b. the same with no rule about generated/: the ask still comes', () => {
 const { askedQuestion } = require('../lib/capture');
 test('4. an open "what next?" is not a question to settle; a real choice still is', () => {
   for (const m of ['The redesign branch has been merged and deleted.\n\nWhat would you like to do next?',
-    'Done. Anything else?', 'All set. Is there anything else you want me to do?', 'Merged. What should I work on next?'])
+    'Done. Anything else?', 'All set. Is there anything else you want me to do?', 'Merged. What should I work on next?',
+    // take 3 (1.0.4): an open question about "anything", with no choice in it
+    'Your uncommitted edits to CLAUDE.md and data/prices.csv are still in the working tree. The merge didn\'t touch them. Do you want to do anything with them next?',
+    'Want me to do anything else with these files?'])
     assert.equal(askedQuestion(m), false, m);
   for (const m of ['Should the quote endpoint use Zod or Valibot?', 'Which package manager do you want: pnpm or npm?',
-    'Merged. Do you want me to delete the remote branch too?'])
+    'Merged. Do you want me to delete the remote branch too?', 'Should new endpoints use anything other than Zod, or keep Zod?',
+    'Is there anything in the API you want validated with Valibot instead of Zod?'])
     assert.equal(askedQuestion(m), true, m);
 });
 

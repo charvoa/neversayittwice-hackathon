@@ -301,8 +301,11 @@ function ranIn(dir, command, cwd) {
 function noteSuccess(dir, st, { command, cwd }) {
   const pur = purpose(command);
   const fam = family(command, dir);
-  if (!fam) return null;
   const now = Date.now();
+  // A codegen step inside a command that worked but is not all prep (`T=$(mktemp -d); … && sqlc generate -f $T/x.yaml;
+  // echo rc=$?; ls $T`): its output may be what made the later success, so it can pair (session 22, holdout3 H3-07 on 1.0.4).
+  try { notePrepTry(dir, st, command, now); } catch { /* a hint for pairing only */ }
+  if (!fam) return null;
   const preLesson = prePair(dir, st, command, now);
   if (preLesson) return preLesson;
   notePrep(dir, st, command, now);

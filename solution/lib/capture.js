@@ -65,7 +65,9 @@ function askedQuestion(message) {
   const text = prose(message).trim();
   const tail = text.slice(-400);
   const asked = tail.split('\n').filter((l) => /\?/.test(l));
-  if (asked.length && asked.every((l) => OPEN_NEXT.test(l.trim()))) return false;
+  // "Do you want to do anything with them next?" offers no choice either (take 3, 1.0.4); one naming options still asks.
+  const openAny = (l) => /\banything\b[^?]*\?\s*$/i.test(l) && !/\bor\b|\binstead\s+of\b|\brather\s+than\b|\bvs\.?\b|\bversus\b/i.test(l);
+  if (asked.length && asked.every((l) => OPEN_NEXT.test(l.trim()) || openAny(l.trim().split(/(?<=[.!])\s+/).pop()))) return false;
   if (/\?\s*(?:\*\*)?\s*$/.test(tail) || /\?[^\n]*\n?\s*$/.test(tail) || /\?/.test(tail.split('\n').slice(-3).join('\n'))) return true;
   return text.split('\n').some((l) => /\?\s*(?:\*\*)?\s*$/.test(l) && TO_PERSON.test(l) && !/^\s*>/.test(l));
 }
