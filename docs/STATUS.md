@@ -1,4 +1,4 @@
-# Status (hand-in; session 22, last round Tue 8 Dec 22:00 to Wed 9 Dec 06:00 CET, after the 20:00 freeze: plugin code `0f8cb14` (version 1.0.4); 27 scenarios x2 on Haiku and Sonnet, holdout3, unit, unseen and perf on `0f8cb14`; full 27x3 validation on `52924c7`)
+# Status (hand-in; session 22, last round Tue 8 Dec 22:00 to Wed 9 Dec 06:30 CET, after the 20:00 freeze: plugin code `21ffc43` (version 1.0.5); holdout3 and targeted runs on `21ffc43`; 27 scenarios x2 on Haiku and Sonnet, unit, unseen and perf on `0f8cb14`; full 27x3 validation on `52924c7`)
 
 ## Summary: what was proven
 
@@ -21,6 +21,15 @@ Every result below comes from a script that ran and whose output was read; run i
 Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
 
 **Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal (except an unqualified ban on an exact command in backticks, refused at once), and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
+
+## Session 22, morning (9 Dec): the last H3-07 gap and one more open question; version 1.0.5
+
+Two fixes, each test-first (`21ffc43`):
+
+- **H3-07 on 1.0.4 (#1, #3):** Claude ran `sqlc generate` inside a mixed command that exited 0 (`T=$(mktemp -d); … && sqlc generate -f $T/sqlc.yaml; echo rc=$?; ls $T`). Only commands that were all prep steps, or that failed, were noted, so the later test success paired with nothing and no "run it first" lesson was asked. A codegen step inside any command that worked is now noted the same way (probes such as `sqlc version` excepted). The new test replays the run's exact command sequence.
+- **The video's third take:** "Do you want to do anything with them next?" offers no choice; a question about "anything" that names no options (no "or", "instead of", "rather than") is now open, like "what next?".
+
+Results on `21ffc43`: `node --test solution/test` **826/826**; holdout3 on the default model **35/36 frozen, 36/36 with errata** (`20261209T050725-holdout3`; H3-07 **3/3**); Sonnet H3-07, H3-08, H3-12 x3 **9/9** (`20261209T050735-holdout3-sonnet`); Haiku the same three, 5/9 frozen, 6/9 with errata (`20261209T050730-holdout3-haiku`): H3-07 #1 and #2 are the named Haiku limit (session 1 never gets the tests passing, so there is no lesson to keep), and in H3-12 #2 the plugin refused the hand edit of Generated/ and named the route, then Haiku stopped and its changes were gone at the end; J1b, J4a, J2a, Real, Long x3: Haiku **15/15** (`20261209T050740-haiku`), Sonnet **15/15** (`20261209T050745-sonnet`).
 
 ## Session 22, early morning (9 Dec): four mistakes seen while recording the video, fixed; version 1.0.4
 
