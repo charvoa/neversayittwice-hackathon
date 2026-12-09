@@ -1,5 +1,7 @@
 # The demo video
 
+**Watch it: https://youtu.be/m9wWl4TRlCQ**
+
 About 2.5 minutes, silent, with captions. It is a real interactive Claude Code session on a small synthetic project (a plant shop price list), with the plugin installed from GitHub on camera. Claude recorded it itself, window-only with macOS `screencapture`, in tmux. The left pane is Claude Code; the right pane shows the files the plugin writes, live. Waits while Claude works play at 2× and are marked "⏩ waiting for Claude: sped up 2×"; nothing else is cut. Version 1.0.5, take 6 (see [STATUS.md](STATUS.md), "Session 22, morning" and "early morning", for what the earlier takes showed and what was fixed because of them).
 
 | Time | What you see |

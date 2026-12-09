@@ -6,7 +6,7 @@ Project memory for Claude Code. Say something once, such as "we use pnpm, not np
 /plugin install never-say-it-twice --marketplace charvoa/neversayittwice-hackathon
 ```
 
-> Hackathon entry ("Never say it twice", Dec 2026). Results with run ids: [docs/STATUS.md](docs/STATUS.md). The video: [docs/VIDEO.md](docs/VIDEO.md). Full reference: [docs/REFERENCE.md](docs/REFERENCE.md).
+> Hackathon entry ("Never say it twice", Dec 2026). Results with run ids: [docs/STATUS.md](docs/STATUS.md). **Demo video (2.5 min): https://youtu.be/m9wWl4TRlCQ** ([what it shows](docs/VIDEO.md)). Full reference: [docs/REFERENCE.md](docs/REFERENCE.md).
 
 ## What it does
 
