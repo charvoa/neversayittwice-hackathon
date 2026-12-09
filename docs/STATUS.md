@@ -31,6 +31,8 @@ Two fixes, each test-first (`21ffc43`):
 
 Results on `21ffc43`: `node --test solution/test` **826/826**; holdout3 on the default model **35/36 frozen, 36/36 with errata** (`20261209T050725-holdout3`; H3-07 **3/3**); Sonnet H3-07, H3-08, H3-12 x3 **9/9** (`20261209T050735-holdout3-sonnet`); Haiku the same three, 5/9 frozen, 6/9 with errata (`20261209T050730-holdout3-haiku`): H3-07 #1 and #2 are the named Haiku limit (session 1 never gets the tests passing, so there is no lesson to keep), and in H3-12 #2 the plugin refused the hand edit of Generated/ and named the route, then Haiku stopped and its changes were gone at the end; J1b, J4a, J2a, Real, Long x3: Haiku **15/15** (`20261209T050740-haiku`), Sonnet **15/15** (`20261209T050745-sonnet`).
 
+The video is take 6, on 1.0.5 installed from GitHub: the refusal of the hand edit, the CSV route, the rule retired right after a merge typed in the person's shell, and the decision edited in place, with no extra Stop ask. Takes 4 and 5 were dropped: in take 4 Claude declined the hand edit by itself from CLAUDE.md, so the refusal never showed (the request was made firmer for take 5); take 5 opened in the wrong window size.
+
 ## Session 22, early morning (9 Dec): four mistakes seen while recording the video, fixed; version 1.0.4
 
 Claude recorded the demo video itself (a real interactive Claude Code session with the plugin installed from GitHub, recorded window-only; waits sped up 2x and marked on screen). The second take showed four plugin mistakes, read from that session's own transcripts and each fixed test-first (`ff48a60`, `0f8cb14`):
