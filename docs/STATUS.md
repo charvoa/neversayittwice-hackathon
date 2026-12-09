@@ -1,4 +1,4 @@
-# Status (hand-in; session 22, last round Tue 8 Dec 22:00 to Wed 9 Dec 05:00 CET, after the 20:00 freeze: plugin code `4f68502` (version 1.0.3), full validation on `52924c7`, targeted re-runs, interactive and install on `4f68502`)
+# Status (hand-in; session 22, last round Tue 8 Dec 22:00 to Wed 9 Dec 06:00 CET, after the 20:00 freeze: plugin code `0f8cb14` (version 1.0.4); 27 scenarios x2 on Haiku and Sonnet, holdout3, unit, unseen and perf on `0f8cb14`; full 27x3 validation on `52924c7`)
 
 ## Summary: what was proven
 
@@ -21,6 +21,17 @@ Every result below comes from a script that ran and whose output was read; run i
 Job by job, the scenarios that show it: remember (J1a, J1b, Roles, Cold, OneOff as negative), ends and staleness (J2a squash merge, J2c tagless release, Dated, J2b rename in git, Mono as negative), right place (J3 folder and subagent, Task), lessons (J4a failed command, J4b correction, Py), clean files (J5, Valibot, Real as negative), stop a repeat (J6a command, J6b files, Indirect via make/scripts, Content import, Written for the person's own line). Teammates: the teammate unit test. Extensions: Backing scenario; retire never-used by hook-level tests only (it needs 6+ real sessions).
 
 **Limits found and stated in the README:** no model of its own (pattern cues, English and some French); guards see what Claude does, not the person's terminal; the person's own lines get a reminder before a refusal (except an unqualified ban on an exact command in backticks, refused at once), and a qualified ban in their words gets no matcher; code bans read JS/TS and Python; git ends never fetch; one practice project (TypeScript/pnpm, plus a small Python one) for the scenarios, and five real open-source projects for the model-free check.
+
+## Session 22, early morning (9 Dec): four mistakes seen while recording the video, fixed; version 1.0.4
+
+Claude recorded the demo video itself (a real interactive Claude Code session with the plugin installed from GitHub, recorded window-only; waits sped up 2x and marked on screen). The second take showed four plugin mistakes, read from that session's own transcripts and each fixed test-first (`ff48a60`, `0f8cb14`):
+
+- `nsit remember --paths` for a folder the project does not have is refused (refuses more); Claude had copied the usage example `src/api/**` into a project with only `src/api.js`. The examples now say `<folder>/**`.
+- A build step whose rewritten outputs a kept rule already guards no longer asks at Stop for a lesson about them.
+- A merge typed in the person's own shell (`!git merge`) never reaches a hook, so the prompt-time check waited out its 60 s and the first edit got a reminder from a rule that had ended. The check now runs again whenever git moved since the last one (a few file stats, no git process). Expectation change, named: a commit is no longer "cached for 60 s".
+- An open "What would you like to do next?" no longer makes the next task read as an answer to keep.
+
+Results on `0f8cb14`: `node --test solution/test` **823/823**; `eval/unseen.mjs` **5/5**; perf **15/15** under the bars; 27 scenarios x2: Haiku **54/54** (`20261209T043811-haiku`), Sonnet **54/54** (`20261209T043816-sonnet`); holdout3 on the default model 33/36 frozen, **34/36 with errata** (`20261209T043821-holdout3`); both misses are H3-07, the named limit (sqlc run in a temp folder, then `go test` first in session 2), no new code involved. The third take, on 1.0.4 installed from GitHub, shows none of the four. One Stop ask remains in it: Claude had asked "Do you want to do anything with them next?" (a real yes/no question), so the plugin asked whether the next prompt settled a choice; Claude answered in one line that it was a one-off.
 
 ## Session 22, evening (8-9 Dec, after the 20:00 CET freeze): two lesson fixes, a review, a last round
 
